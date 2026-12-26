@@ -23,11 +23,11 @@ const deck = (id: string) => STANDARD_POOL_DECKS.find(d => d.id === id)!;
 export const TROJANS = ['Chromatophores', 'Stowaway', 'Pichação', 'Hush', 'Monkeywrench', 'Slap Vandal'];
 const PROGRAMS = [...TROJANS, 'Umbrella', 'Propeller', 'Revolver', 'Coalescence'];
 const PLAYS = [...PROGRAMS, 'Muse', 'Self-modifying Code', 'Simulchip', 'DZMZ Optimizer', 'LilyPAD', 'Creative Commission'];
-const isAgenda = (c: any) => cardDef(c).type_code === 'agenda';
+export const isAgenda = (c: any) => cardDef(c).type_code === 'agenda';
 const points = (c: any) => cardDef(c).agenda_points ?? 0;
 export interface Node { s: GameState; line: string[]; tools: string; plays: number; arissana: boolean; steps: Step[] }
 /** A play and the answers it was given, by name; `run`: made during the run. */
-interface Step { a: any; label: string; run: boolean }
+export interface Step { a: any; label: string; run: boolean }
 let asked = 0;
 let budget = 0;
 class Over extends Error {}
@@ -147,6 +147,8 @@ function run(n: Node, allow: string, ids: string[]): { id: string; pts: number; 
   for (const id of ids) { const p = gets(rich, id); if (p) return { id, pts: p, tools: withTool(n.tools, 'O'), how: `OVERCLOCK ${id}` }; }
   return null;
 }
+/** Resets the count of walks asked. */
+export const fresh = (max: number): void => { asked = 0; budget = max; };
 export interface Found { line: string[]; tools: string; id: string; pts: number; credits: number; node: Node }
 /** The line with the fewest plays, then credits, that the tools allow. */
 export function find(s0: GameState, ids: string[], allow: string, max: number): Found | 'budget' | null {
@@ -182,25 +184,25 @@ export function turns(g: any): { at: GameState; i: number; states: GameState[] }
 export const guess = (s: GameState, j: number): GameState => { const seed = (decisionSeedFor(s, 'runner') ^ Math.imul(j + 1, 0x9e3779b9)) >>> 0; return withPricing({ decisionSeed: seed } as any, () => guessRunnerView(s, HIDDEN_DRAW_SAMPLE)); };
 
 /** The board after a step made on another deal of the hidden cards: the same play, answered the same way. */
-function redo(s: GameState, step: Step, ids: string[]): GameState | null {
+export function redo(s: GameState, step: Step, ids: string[]): GameState | null {
   const ice = new Set(ids.flatMap(id => s.corp.servers[id]?.ice.map(i => i.instanceId) ?? []));
   if (!isLegalAction(s, step.a)) return null;
   return ends(s, step.a, ice).find(e => e.label === step.label)?.s ?? null;
 }
-/** The points the run takes from here, with up to two installs made during it where `allow` has them. */
-function adapt(s: GameState, ids: string[], allow: string): number {
+/** The run from here that steals, with up to two installs made during it where `allow` has them. */
+export function adapt(s: GameState, ids: string[], allow: string): { pts: number; how: string; steps: Step[] } | null {
   let layer: Node[] = [{ s, line: [], tools: '', plays: 0, arissana: false, steps: [] }];
   for (let d = 0; d <= (allow.includes('I') ? 2 : 0); d++) {
-    for (const n of layer) { const r = run(n, allow, ids); if (r) return r.pts; }
+    for (const n of layer) { const r = run(n, allow, ids); if (r) return { pts: r.pts, how: r.how, steps: n.steps }; }
     layer = layer.flatMap(n => (allow.includes('I') ? next(n, allow, ids, true) : []));
   }
-  return 0;
+  return null;
 }
 /**
  * A line the Runner could fairly pick: found on one of two guessed boards, its set-up plays then made on eight other
  * guesses, where it takes a point or more a board on average. Installs during the run answer the ice of each board.
  */
-export function fair(at: GameState, ids: string[], allow: string, max: number): { line: string[]; pts: number; credits: number } | null {
+export function fair(at: GameState, ids: string[], allow: string, max: number): { line: string[]; pts: number; credits: number; id: string; prep: Step[] } | null {
   let looked = 0;
   for (let j = 0; j < 5 && looked < 2; j++) {
     const b = guess(at, j);
@@ -217,11 +219,11 @@ export function fair(at: GameState, ids: string[], allow: string, max: number): 
         asked = 0; budget = max;
         let s: GameState | null = guess(at, 20 + k);
         for (const x of prep) s = s && redo(s, x, [f.id]);
-        if (s && s.runner.clicks > f.credits) sum += adapt({ ...s, runner: { ...s.runner, clicks: s.runner.clicks - f.credits, credits: s.runner.credits + f.credits } }, [f.id], allow);
+        if (s && s.runner.clicks > f.credits) sum += adapt({ ...s, runner: { ...s.runner, clicks: s.runner.clicks - f.credits, credits: s.runner.credits + f.credits } }, [f.id], allow)?.pts ?? 0;
         if (sum + 3 * (7 - k) < 8) break;
       }
     } catch (e) { if (!(e instanceof Over)) throw e; }
-    if (sum / 8 >= 1) return { line: f.line, pts: +(sum / 8).toFixed(2), credits: f.credits };
+    if (sum / 8 >= 1) return { line: f.line, pts: +(sum / 8).toFixed(2), credits: f.credits, id: f.id, prep };
   }
   return null;
 }
@@ -242,7 +244,7 @@ export function analyse(g: any, max: number, emit: (row: any) => void): void {
     }
     const row: any = { seed: g.seed, corp: g.corp, win: g.win === 'runner', turn: at.turnNumber, i, credits: at.runner.credits, grip: at.runner.grip.length, remotes: remotes.length, hqPts: +hqPts.toFixed(2), stole, ranHq, corpPts: at.corp.score, runnerPts: at.runner.score, horizon: remotes.some(id => at.corp.servers[id].ice.some(c => cardDef(c).title === 'Event Horizon')), found: {}, fair: {} };
     const ask = (key: string, ids: string[], allow: string) => { const f = find(at, ids, allow, max); row.found[key] = f && f !== 'budget' ? { line: f.line, tools: f.tools, pts: +f.pts.toFixed(2) } : f; return !!f && f !== 'budget'; };
-    const guessed = (key: string, ids: string[], allow: string) => { const f = fair(at, ids, allow, max); row.fair[key] = f; return !!f; };
+    const guessed = (key: string, ids: string[], allow: string) => { const f = fair(at, ids, allow, max); row.fair[key] = f && { line: f.line, pts: f.pts, credits: f.credits, id: f.id }; return !!f; };
     const ladder = (go: typeof ask, pre: string, ids: string[]) => { if (go(pre + 'base', ids, '')) return; let any = false; for (const t of TOOLS) any = go(pre + t, ids, t) || any; if (!any) go(pre + 'all', ids, TOOLS.join('')); };
     if (!stole && remotes.length) ladder(ask, '', remotes);
     if (!stole && facedown.length) ladder(guessed, '', facedown);
