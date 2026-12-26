@@ -710,6 +710,8 @@ describe('UI component smoke renders', () => {
         variant="desktop"
         sound
         onSoundChange={() => {}}
+        soundVol={0.75}
+        onSoundVolChange={() => {}}
         music
         onMusicChange={() => {}}
         musicVol={0.5}
@@ -722,6 +724,9 @@ describe('UI component smoke renders', () => {
     );
     expect(withFlipHtml).toContain('Flip boards at turn end');
     expect(withFlipHtml).toContain('data-testid="setting-flip-hotseat"');
+    expect(withFlipHtml).toContain('SFX volume');
+    expect(withFlipHtml).toContain('75%');
+    expect(withFlipHtml).toContain('data-testid="setting-sound-volume"');
     expect(withFlipHtml).toContain('data-testid="setting-music-track"');
     expect(withFlipHtml).toContain('data-testid="setting-music-next"');
 

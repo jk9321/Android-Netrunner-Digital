@@ -19,7 +19,7 @@ import { showConfirm } from '../components/Dialog';
 import { legalFor } from '../seat';
 import { hostedCardActions } from '../legal';
 import { corpBoardOnBottom, useFlipHotseatBoards } from '../boardFlip';
-import { setSoundEnabled, soundEnabled } from '../sound';
+import { setSoundEnabled, setSoundVolume, soundEnabled, soundVolume } from '../sound';
 import { musicEnabled, musicVolume, setMusicEnabled, setMusicVolume } from '../music';
 import { animationsEnabled, setAnimationsEnabled } from '../animations';
 import { useGameOverFinale } from '../tableFx';
@@ -124,6 +124,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
 
   // Settings state for GameMenuDrawer
   const [sound, setSound] = useState(soundEnabled);
+  const [soundVol, setSoundVol] = useState(soundVolume);
   const [music, setMusic] = useState(musicEnabled);
   const [musicVol, setMusicVol] = useState(musicVolume);
   const [animations, setAnimations] = useState(animationsEnabled);
@@ -675,6 +676,11 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
           onSoundChange={next => {
             setSoundEnabled(next);
             setSound(next);
+          }}
+          soundVol={soundVol}
+          onSoundVolChange={next => {
+            setSoundVolume(next);
+            setSoundVol(next);
           }}
           music={music}
           onMusicChange={next => {
