@@ -397,6 +397,7 @@ describe('AI code health (audit guards)', () => {
       ['iceCosts.ts', 'if (!run || run.icePosition === null) return new Set();', 'bypassesAhead: a null check'],
       ['iceCosts.ts', 'const current = state.corp.servers[run.server]?.ice[run.icePosition];', "bypassesAhead: the outward ice counts as one more encounter, the same \"to be safe\" count it makes for the ice just passed"],
       ['runs.ts', 'const pos = run.icePosition;', "runRestWorth: `i < pos` is the ice inward; `i === pos` only with the position not empty"],
+      ['cards/midnightSun.ts', "const at = run.phase === 'initiation' ? ice : run.icePosition === null ? 0 : run.icePosition + (run.phase === 'movement' || run.positionEmpty ? 0 : 1);", "Into the Depths' ice still ahead: the ice at the position counts only with the position not empty"],
       ['playout.ts', 'server.ice[run.icePosition] ? [server.ice[run.icePosition]] : []', 'rezCandidates: the legality filter after it drops the outward ice (no rez at an empty position)'],
     ];
     const comment = (t: string) => /^(\/\/|\*|\/\*\*)/.test(t);

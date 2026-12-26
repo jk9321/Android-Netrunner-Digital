@@ -58,6 +58,19 @@ function bestRootElsewhere(state: GameState, serverId?: string): { value: number
   }
   return best.card ? best : { value: 0 };
 }
+/**
+ * The ice a run on `serverId` has passed once it succeeds: before the run, the ice on the server; in it, the engine's own count
+ * (ice that left after it was passed stays in it) and the ice still ahead. A run that is moved, or an ice that leaves first, passes fewer.
+ */
+function icePassedAtSuccess(state: GameState, serverId: string): number {
+  const ice = state.corp.servers[serverId]?.ice.length ?? 0;
+  const run = state.activeRun;
+  if (run?.server !== serverId) return ice;
+  // At an ice, that one is still to pass; in the Movement Phase or an emptied position it is behind (rules 6.2.4, 6.9.4)
+  const at = run.phase === 'initiation' ? ice : run.icePosition === null ? 0 : run.icePosition + (run.phase === 'movement' || run.positionEmpty ? 0 : 1);
+  return run.icePassed + Math.min(ice, at);
+}
+
 export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // ---- Runner ----
   // Esâ Afontov: Eco-Insurrectionist (the first core damage each turn: a card and sabotage 2, its prompt the generic chain's)
@@ -193,11 +206,14 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     synergy: { gives: { rd: 2 }, wants: { hq: 1, rd: 1, archives: 1 }, when: ['successfulRun'] },
     runFacts: { playsAfterSuccessfulRuns: ['hq', 'rd', 'archives'] },
   },
-  // Into the Depths: run any server; on success, one reward for each ice passed (4 credits, a program, a charge)
+  // Into the Depths: run any server; on success, one reward for each ice passed, up to 3 (4 credits, a program, a charge), at
+  // one average price each though the first taken is the best
   '33023': {
     mulliganKeep: true,
     synergy: { gives: { runs: 1, econ: 1, install: 0.5 } },
-    run: (state?: GameState): RunOptions => ({ successBonus: state ? 0.5 * (4 + cardRate(state, 'runner', 'now')) : 2 }),
+    run: (state?: GameState, serverId?: string): RunOptions => ({
+      successBonus: (state ? 0.5 * (4 + cardRate(state, 'runner', 'now')) : 2) * (state && serverId ? Math.min(3, icePassedAtSuccess(state, serverId)) : 1),
+    }),
   },
   // Rigging Up: install a program or hardware 3 credits cheaper, and charge it
   '33024': { synergy: { gives: { install: 2, econ: 1 } } },
