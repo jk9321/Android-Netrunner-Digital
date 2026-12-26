@@ -728,9 +728,12 @@ export function playForAction(
   const beat2Delay = choreography?.beat2SoundDelayMs ?? 0;
 
   if (gameEnded && holdMs > 0) {
-    // Beat 1: play the triggering action's sound (skip duplicating Beat 2 if Beat 2 handles damage/tag)
+    // Beat 1: play the triggering action's sound (skip duplicating Beat 2 if Beat 2 handles damage/tag,
+    // and avoid a premature score/steal fanfare before the full victory/defeat fanfare lands on banner reveal)
     const beat1 = actionSoundFor(prev, next);
-    if (beat1 && !(beat2 && beat2Delay > 0 && beat1 === beat2)) {
+    if (beat1 && (beat1 === 'score' || beat1 === 'steal')) {
+      play(actionActor(prev, next) === 'corp' ? 'corp_click' : 'click', 1);
+    } else if (beat1 && !(beat2 && beat2Delay > 0 && beat1 === beat2)) {
       play(beat1, beat1 === 'corp_advance' ? advancedCounterLevel(prev, next) : 1);
     } else if (beat1 && beat2 && beat2Delay > 0 && beat1 === beat2) {
       // Played operation/event that deals damage or tags: soft click on Beat 1, impact on Beat 2
