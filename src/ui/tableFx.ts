@@ -455,9 +455,10 @@ export const BEAT2_RESOURCE_DELAY_MS = 450;
 const LOCKDOWN_PULSE_MS = 820;
 const IDENTITY_FLIP_MS = 1500;
 const FLATLINE_VIGNETTE_MS = 1350;
-const GAME_OVER_BREATH_MS = 260;
-const GAME_OVER_FALLBACK_HOLD_MS = 950;
-const GAME_OVER_MAX_HOLD_MS = 2350;
+const GAME_OVER_TAIL_OVERLAP_MS = 240;
+const GAME_OVER_MIN_HOLD_MS = 760;
+const GAME_OVER_FALLBACK_HOLD_MS = 480;
+const GAME_OVER_MAX_HOLD_MS = 2150;
 const STAT_CALLOUT_MS = 1600;
 const SCORE_CALLOUT_MS = 1850;
 export const LAST_ACTED_MS = 1650;
@@ -3110,7 +3111,7 @@ export function emitTableFx(
       !canAnimate || isConcede
         ? 0
         : sequenceEndMs > 0
-          ? Math.min(GAME_OVER_MAX_HOLD_MS, sequenceEndMs + GAME_OVER_BREATH_MS)
+          ? Math.min(GAME_OVER_MAX_HOLD_MS, Math.max(GAME_OVER_MIN_HOLD_MS, sequenceEndMs - GAME_OVER_TAIL_OVERLAP_MS))
           : GAME_OVER_FALLBACK_HOLD_MS;
     if (gameOverHoldTimer) {
       clearTimeout(gameOverHoldTimer);
