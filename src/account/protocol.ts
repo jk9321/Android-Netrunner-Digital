@@ -73,7 +73,7 @@ export type AccountError =
   | 'bad-request'
   | 'server';
 
-export const MAX_DECKS = 200;
+export const MAX_DECKS = 100;
 export const MAX_CHANGES = 50;
 export const MAX_DECK_BYTES = 8_000;
 export const MAX_SYNC_BYTES = MAX_CHANGES * (MAX_DECK_BYTES + 200);
