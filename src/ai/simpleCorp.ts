@@ -137,8 +137,8 @@ export const SIMPLE = {
   wideCopies: 3,
   /**
    * The engine plan (corp/deckPlan.ts): a deck whose starting decklist holds this many damage engine cards (Bladderwort,
-   * Phật Gioan Baotixita) plays it. Five, not the trait rule's three: of 106 published AU Co. lists, 71 hold six and 16
-   * five, while the lists with three hold one kind only, and the plan lost wins on one of those.
+   * Phật Gioan Baotixita) plays it. Five, not the trait rule's three: the plan is for decks all in on the engine, not
+   * ones that splash it (of 106 published AU Co. lists, 71 hold six and 16 five).
    */
   engineCopies: 5,
   /** The wide plan's steps in order (STEPS); the default is PLAN_STEPS. */
