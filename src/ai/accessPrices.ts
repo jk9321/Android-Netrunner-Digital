@@ -364,6 +364,15 @@ export const spendOn = (purse: BreachPurse, spend: { clicks: number; credits: nu
   const { after } = purseSpend(purse, spend.credits);
   return { ...after, clicks: after.clicks - spend.clicks };
 };
+/** The board once an installed root card has been stolen (memo: every steal price of the board asks for it); `state` for any other card. */
+function withoutRootCard(state: GameState, serverId: string, card: CardInstance): GameState {
+  const server = state.corp.servers[serverId];
+  if (!card.instanceId || !server?.root.some(c => c.instanceId === card.instanceId)) return state;
+  return memo(state, `withoutRootCard:${card.instanceId}`, () => ({
+    ...state,
+    corp: { ...state.corp, servers: { ...state.corp.servers, [serverId]: { ...server, root: server.root.filter(c => c.instanceId !== card.instanceId) } } },
+  }));
+}
 /**
  * The one owner of what stealing `agenda` does to the Runner (registry "What a steal does to the Runner"): the
  * agenda's own damage (stealDamage: Fujii Asset Retrieval's "When this agenda is scored or stolen, do 2 net damage") plus
@@ -374,13 +383,17 @@ export const spendOn = (purse: BreachPurse, spend: { clicks: number; credits: nu
  * toll is paid or taken, whichever is cheaper; paid only where its cost and the steal's own can all be paid (1.16.1;
  * stealTax on the purse, or the access's clicks and credits with none). A steal that wins takes none of it
  * (accessSteal's `wins`: 10.3.1a, c). `cost`: the steal's own additional cost (stealCost; the stand-in's for an unseen one).
+ * The damage is read on the board without the stolen root card (withoutRootCard): the Corp can't score it any more, so
+ * its score is no part of the danger at the smaller grip. A card the Runner has not seen comes as a stand-in
+ * (unseenSteal) and stays on the board: taking it off would tell the hidden pool which card it is (10.2.2a).
  */
 export function stealHit(state: GameState, serverId: string, agenda: CardInstance, grip: number, purse?: BreachPurse, at: StealAt = {}, cost0?: ReturnType<typeof stealCost>): StealHit {
   const own = agenda.cardCode ? stealDamage(agenda.cardCode, state) : 0;
   const tolls = freshStealTolls(state, at.tolled);
-  if (!tolls.length) return own > 0 ? { price: damageWorth(state, own, false, grip, true), damage: own } : NO_STEAL_HIT;
+  if (!tolls.length) return own > 0 ? { price: damageWorth(withoutRootCard(state, serverId, agenda), own, false, grip, true), damage: own } : NO_STEAL_HIT;
   fire('toll');
   const cost = cost0 ?? stealCost(state, agenda);
+  const gone = withoutRootCard(state, serverId, agenda);
   let n = own;
   let core = 0;
   let tags = 0;
@@ -429,7 +442,7 @@ export function stealHit(state: GameState, serverId: string, agenda: CardInstanc
       if (tax === null) continue;
       pay = tax - ownTax;
     }
-    const price = pay + hurtPrice(state, dn, dc, tags, g, () => tagCost(state));
+    const price = pay + hurtPrice(gone, dn, dc, tags, g, () => tagCost(state));
     if (!best || price < best.price) best = { price, damage: dn, ...(mask ? { spend } : {}), used };
   }
   return best!;
