@@ -389,8 +389,11 @@ describe('Deck picker format badges', () => {
 
   it('renders official NSG faction Corner Crests on non-neutral decks and asymmetric Corp/Runner deck slots', () => {
     const beta = betaDefaultDecks();
-    const hbDeck = beta.find(d => d.side === 'corp' && summarize(d).faction === 'haas-bioroid')!;
-    const shaperDeck = beta.find(d => d.side === 'runner' && summarize(d).faction === 'shaper')!;
+    // As the player's own decks, so they are listed on every build: only beta's picker has the test decks (__ALL_DECKS__)
+    const own = (id: string, side: SideCode, faction: string): DeckList => ({ ...beta.find(d => d.side === side && summarize(d).faction === faction)!, id, source: 'custom' });
+    const hbDeck = own('custom-hb', 'corp', 'haas-bioroid');
+    const shaperDeck = own('custom-shaper', 'runner', 'shaper');
+    stubStorage({ 'netrunner.customDecks.v1': JSON.stringify([hbDeck, shaperDeck]) });
     const html = renderToStaticMarkup(
       <DeckPicker
         initialCorpDeckId={hbDeck.id}
