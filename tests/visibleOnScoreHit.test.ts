@@ -5,7 +5,8 @@ import '../src/ai';
 import { CARDS } from '../src/ai/cards';
 import { trashClockStep } from '../src/ai/accessPrices';
 import { damageClock, evaluate } from '../src/ai/evaluate';
-import { agendaScorable, flatlineOdds, scoreOdds, threatDamage } from '../src/ai/damageClock';
+import { agendaScorable, flatlineOdds, threatDamage } from '../src/ai/damageClock';
+import { scoreOdds } from '../src/ai/scoreChance';
 import { runOutcome } from '../src/ai/runner/read';
 import { installCorpForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
@@ -127,7 +128,7 @@ describe('a visible on-score hit is read at the chance the Corp scores', () => {
     Object.assign(s.corp.servers['remote-8'].root.find(c => c.instanceId === id)!, { runnerKnows: true, advancementCounters: 3 });
     ask(s, () => {
       expect(scoreOdds(s, 0)).toBe(1);
-      expect(scoreOdds(s, 0, 'remote-9')).toBe(0);
+      expect(scoreOdds(s, 0, { serverId: 'remote-9' })).toBe(0);
       expect(flatlineOdds(s, 0, true)).toBe(0);
     });
   });

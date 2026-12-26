@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { GameState } from '../src/core';
 import { agendaScorable, damageThreat, flatlineOdds, threatDamage } from '../src/ai/damageClock';
+import { scoreOdds } from '../src/ai/scoreChance';
 import { installCorpForTest, newGame, startRunnerTurn } from './helpers';
 
 /**
@@ -45,11 +46,13 @@ describe('R-396: an agenda is a damage-clock threat only when the Corp can score
     expect(threatDamage(installed(ORBITAL, 0), ORBITAL, true)).toBe(0);
   });
 
-  it('a facedown remote card with 2 counters (2 advances to go, 3 clicks, 5 credits): Orbital counts its 4 meat', () => {
+  it('a facedown remote card with 2 counters (2 advances to go, 3 clicks, 5 credits): Orbital counts its 4 meat, at the chance of the score', () => {
     const s = installed(ORBITAL, 2);
     expect(agendaScorable(s, ORBITAL)).toBe(true);
-    expect(threatDamage(s, ORBITAL, true)).toBe(4);
-    expect(damageThreat(s, true).burst).toBe(4);
+    const odds = scoreOdds(s, 3);
+    expect(odds).toBeGreaterThan(0);
+    expect(flatlineOdds(s, 3, true)).toBeCloseTo(odds);
+    expect(flatlineOdds(s, 4, true)).toBe(0);
   });
 
   it('the Corp\'s money counts: 2 advances to go on 0 credits and 3 clicks is one advance (5.2.6a), not scorable', () => {
@@ -58,8 +61,8 @@ describe('R-396: an agenda is a damage-clock threat only when the Corp can score
   });
 
   it('the class, not the card: Sting! (requirement 3) is a threat from a 1-counter remote card, not from R&D', () => {
-    expect(threatDamage(board(STING), STING, true)).toBe(0);
-    expect(threatDamage(installed(STING, 1), STING, true)).toBeGreaterThan(0);
+    expect(flatlineOdds(board(STING), 0, true)).toBe(0);
+    expect(flatlineOdds(installed(STING, 1), 0, true)).toBeGreaterThan(0);
   });
 
   it('the clock falls with it: a tagged 1-card grip faces no Orbital kill from R&D, and does once a card is advanced', () => {

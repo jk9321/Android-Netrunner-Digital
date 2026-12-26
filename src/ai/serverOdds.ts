@@ -6,7 +6,7 @@ import { advancesFrom, corpNextTurn } from './nextTurnMoney';
 import { accessDamage } from './effectValues';
 import { memo } from './valueModel';
 import { P } from './pricing';
-import { countersOneUsePlaces } from './cards';
+import { countersOneUsePlaces, placesCountersOf } from './cards';
 import { K } from './params';
 import { runFactsOf } from './subroutineCosts';
 
@@ -140,6 +140,7 @@ function liveThreat(state: GameState, p: HiddenPool): boolean {
 export function advanceReach(state: GameState, p: HiddenPool, { clicks, credits }: { clicks: number; credits: number }): number {
   let reach = advancesFrom(clicks, credits);
   for (const code of p.codes) {
+    if (!placesCountersOf(code)) continue;
     const def = getCardDefinition(code);
     const places = def.type_code === 'operation' ? countersOneUsePlaces(code, state) : 0;
     const rest = places > 1 && clicks > 0 ? advancesFrom(clicks - 1, credits - (def.cost ?? 0)) : -1;

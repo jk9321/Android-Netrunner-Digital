@@ -59,12 +59,18 @@ export function onePool(state: GameState, viewer: SideCode): HiddenPool {
  * (sureInHand), as hqKnown below counts them. Known approximation (step 0's note 2, kept): the count is by class,
  * so the code taken out can be a copy that left; it only removes a code present in a hidden zone, so it never adds a card.
  */
-export function sureHqCodes(state: GameState): string[] {
+export function sureHqCodes(state: GameState): readonly string[] {
+  const entries = stateEntries(sureHq, state);
+  const kept = entries.get('');
+  if (kept) return kept;
   const seen = seenInHand(state, 'corp').map(e => e.code);
   const agendas = seen.filter(isAgenda).slice(0, sureInHand(state, 'corp', isAgenda));
   const rest = seen.filter(c => !isAgenda(c)).slice(0, sureInHand(state, 'corp', c => !isAgenda(c)));
-  return [...agendas, ...rest];
+  const codes = [...agendas, ...rest];
+  entries.set('', codes);
+  return codes;
 }
+const sureHq = new WeakMap<GameState, Map<string, readonly string[]>>();
 
 /**
  * HQ's size and the HQ cards the Runner surely knows are there (sureInHand; 10.2.2b, 1.12.3): the agendas, all of
