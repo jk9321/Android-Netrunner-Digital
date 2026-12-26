@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import '../src/ai';
 import { GameAction, GameState, createCardInstance, executeAction, getLegalActions } from '../src/core';
 import { beginCorpTurn } from '../src/core/engine/actions/turn';
 import { SIMPLE, SimpleCorpAI, engineOverrides } from '../src/ai/simpleCorp';
@@ -15,6 +16,7 @@ const REAPER = '33107'; // asset with a paid damage ability, no turn trigger
 const ICE = '34044'; // Tatu-Bola, rez 2
 const HEDGE = '30075';
 const AGENDA = '33040'; // Regenesis
+const ORBITAL = '30068'; // Orbital Superiority, 4 to advance
 
 function deck(hq: string[], rd: string[]): GameState {
   let s = newGame();
@@ -131,6 +133,37 @@ describe('where the engine play may stand (engineOverrides) and the agent', () =
     s.runner.grip = s.runner.grip.slice(0, 1);
     expect(engineOverrides(s, s, false)).toBe(true);
     expect(new SimpleCorpAI().chooseAction(structuredClone(s))).toMatchObject({ type: 'REZ_CARD', cardInstanceId: reaper });
+  });
+  /** Orbital Superiority one counter short of its score in remote-2, Phật in HQ, an open iced remote for it. */
+  const scoring = (counters: number) => {
+    const s = engine();
+    const id = installCorpForTest(s, ORBITAL, 'remote-2', false);
+    s.corp.servers['remote-2'].root[0].advancementCounters = counters;
+    return { s, id };
+  };
+  it('a line that scores this turn stands from its first click, a credit for the last advance (rule 1.17.3a)', () => {
+    const { s, id } = scoring(3);
+    s.corp.credits = 0;
+    s.corp.clicks = 2;
+    for (const search of [false, true]) {
+      const ai = new SimpleCorpAI({ search });
+      let now = structuredClone(s);
+      for (const move of [{ type: 'GAIN_CREDIT' }, { type: 'ADVANCE_CARD', cardInstanceId: id }, { type: 'SCORE_AGENDA', cardInstanceId: id }]) {
+        const a = ai.chooseAction(now);
+        expect(a).toMatchObject(move);
+        now = executeAction(now, a);
+      }
+    }
+  });
+  it('with the clicks spent, Phật is rezzed before a score that is ready, so the score sets it off', () => {
+    const { s, id } = scoring(4);
+    const phat = installCorpForTest(s, PHAT, 'remote-1', false);
+    s.corp.clicks = 0;
+    s.corp.credits = 6;
+    const ai = new SimpleCorpAI({ search: false });
+    const rez = ai.chooseAction(structuredClone(s));
+    expect(rez).toMatchObject({ type: 'REZ_CARD', cardInstanceId: phat });
+    expect(ai.chooseAction(executeAction(structuredClone(s), rez))).toMatchObject({ type: 'SCORE_AGENDA', cardInstanceId: id });
   });
   it('never in a prompt or a run', () => {
     const s = engine();

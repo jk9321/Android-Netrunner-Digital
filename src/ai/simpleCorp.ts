@@ -607,8 +607,8 @@ export class SimpleCorpAI implements Agent {
   private freeKey = '';
   private freeCount = 0;
   /**
-   * Whether this decision's pick stands over the engine play: it starts a line that wins this turn (winNow.ts), or it is
-   * the run-stopper upgrade's install (corp/stopperHome.ts).
+   * Whether this decision's pick stands over the engine play: it starts a line that wins or scores this turn (winNow.ts),
+   * or it is the run-stopper upgrade's install (corp/stopperHome.ts).
    */
   private firm = false;
   /** This decision is the agent's own, with all of the turn's starting clicks unspent (untouchedTurn). */
@@ -650,10 +650,11 @@ export class SimpleCorpAI implements Agent {
 
   /**
    * The engine deck's play (enginePlay) stands over the look-ahead's pick, which gets no vote, only where engineOverrides
-   * allows it and never over a firm pick: one that starts a line winning this turn (its money or click may be the win's)
-   * or the run-stopper upgrade's turn, whether the install or a kill set-up the look-ahead picked over it is played
-   * (a kill being set up is not replaced by an engine install). The look-ahead's remembered line for the pick it replaced is not followed after: turnPlanner.ts planTurn follows a
-   * remembered step only at the board key it was planned for, and the replaced move leaves another board.
+   * allows it and never over a firm pick: one that starts a line winning or scoring this turn (its money or click may be
+   * the line's) or the run-stopper upgrade's turn, whether that pick or a kill set-up the look-ahead picked over it is
+   * played (a kill being set up is not replaced by an engine install). The look-ahead's remembered line for the pick it
+   * replaced is not followed after: turnPlanner.ts planTurn follows a remembered step only at the board key it was planned
+   * for, and the replaced move leaves another board.
    */
   private engine(state: GameState, view: GameState, own: GameAction): GameAction {
     if (this.firm || !engineOverrides(state, view, this.playout)) return own;
@@ -1260,8 +1261,8 @@ export function rulesIceServers(state: GameState, card: CardInstance): string[] 
 
 /**
  * The main phase's candidates: `reflex`, the first is played unjudged; `wins`, it starts a line that wins this turn;
- * `firm`, the engine play does not stand over the decision's pick (the run-stopper upgrade's install, or a kill set-up
- * the look-ahead picked over it).
+ * `firm`, the engine play does not stand over the decision's pick (a line that scores this turn, the run-stopper upgrade's
+ * install, or a kill set-up the look-ahead picked over either).
  */
 interface Candidates {
   actions: GameAction[];
@@ -1302,8 +1303,9 @@ function mainCandidates(ctx: Ctx, k: number): Candidates {
   if (scoreNow) return one(scoreNow);
   const score = scoreNowPlan(s, ctx.near);
   const scoreFirst = score && isLegalAction(ctx.state, score.first) ? score.first : undefined;
-  // A score-this-turn line that doesn't win: forced
-  if (scoreFirst) return one(scoreFirst);
+  // A score-this-turn line that doesn't win: forced, and firm, since its money or click is the score's. A score ready now
+  // (above) is not firm: Phật's rez at the turn's last window may go before it, so the score sets it off
+  if (scoreFirst) return { ...one(scoreFirst), firm: true };
   // A run-stopper upgrade into a remote behind STOPPER_ICE or more ice as the turn's first click (corp/stopperHome.ts),
   // on the agent's own decision, when the turn has no win or score. It isn't unjudged: a kill set-up the look-ahead
   // finds (addKillSetups) joins it as a second candidate and the look-ahead then picks between the two
