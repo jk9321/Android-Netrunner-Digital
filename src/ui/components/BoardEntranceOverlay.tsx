@@ -37,6 +37,19 @@ export function collectGameStartArtUrls(
   return [...urls];
 }
 
+/**
+ * True when a match is freshly starting (initial Turn 1 mulligan state, not a resumed save or mid-game reload)
+ * and motion is enabled.
+ */
+export function shouldPlayBoardEntrance(
+  state: Pick<import('../../core').GameState, 'turnNumber' | 'pendingPrompts' | 'winner'>,
+  resumedFromSave: boolean,
+  reducedMotion: boolean,
+): boolean {
+  if (resumedFromSave || reducedMotion || state.winner) return false;
+  return state.turnNumber <= 1 && state.pendingPrompts.some(p => p.kind === 'mulligan');
+}
+
 export interface BoardEntranceOverlayProps {
   corpIdentity: CardInstance;
   runnerIdentity: CardInstance;

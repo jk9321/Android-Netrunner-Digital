@@ -1,9 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { BoardEntranceOverlay, collectGameStartArtUrls } from '../src/ui/components/BoardEntranceOverlay';
+import {
+  BoardEntranceOverlay,
+  collectGameStartArtUrls,
+  shouldPlayBoardEntrance,
+} from '../src/ui/components/BoardEntranceOverlay';
 import { DEFAULT_CORP_DECK, DEFAULT_RUNNER_DECK, getDeck } from '../src/data/decks';
 import { FLIP_CARDS, getCardImageUrl } from '../src/data/cards';
-import { newGame } from './helpers';
+import { newGame, newGameAtSetup } from './helpers';
+
+describe('shouldPlayBoardEntrance', () => {
+  it('returns true on a fresh newGameAtSetup() (turn 1 mulligan), and false on resumed, post-mulligan, finished, or reduced-motion games', () => {
+    const fresh = newGameAtSetup();
+    expect(shouldPlayBoardEntrance(fresh, false, false)).toBe(true);
+    expect(shouldPlayBoardEntrance(fresh, true, false)).toBe(false);
+    expect(shouldPlayBoardEntrance(fresh, false, true)).toBe(false);
+    expect(shouldPlayBoardEntrance(newGame(), false, false)).toBe(false);
+    expect(shouldPlayBoardEntrance({ ...fresh, turnNumber: 2 }, false, false)).toBe(false);
+    expect(shouldPlayBoardEntrance({ ...fresh, winner: 'corp' }, false, false)).toBe(false);
+  });
+});
 
 describe('BoardEntranceOverlay (Aperture Split & Deal)', () => {
   it('places Corp blue curtain on top and Runner red/pink curtain on bottom for Runner POV (corpOnBottom=false)', () => {
