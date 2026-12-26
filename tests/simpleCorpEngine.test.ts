@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { GameAction, GameState, createCardInstance, executeAction, getLegalActions } from '../src/core';
-import { SimpleCorpAI, enginePlay, engineDamageDeck, engineOverrides } from '../src/ai/simpleCorp';
+import { beginCorpTurn } from '../src/core/engine/actions/turn';
+import { SIMPLE, SimpleCorpAI, engineOverrides } from '../src/ai/simpleCorp';
+import { deckPlan } from '../src/ai/corp/deckPlan';
+import { enginePlay } from '../src/ai/corp/enginePlan';
 import { installCorpForTest, installIceForTest, newGame } from './helpers';
 
 // The AU Co. engine plan (Jeff: "put the plan on beta"): a deck with 3+ copies of an engine card that damages on the
@@ -26,6 +29,8 @@ function deck(hq: string[], rd: string[]): GameState {
 /** An engine deck (three Bladderwort in R&D besides `rd`) in its action phase. */
 const engineDeck = (hq: string[], rd: string[] = []) => deck(hq, [BLADDERWORT, BLADDERWORT, BLADDERWORT, ...rd, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE]);
 const credit: GameAction = { type: 'GAIN_CREDIT', player: 'corp' };
+/** The engine deck trait, through the one reader of the plan traits. */
+const engineDamageDeck = (s: GameState) => deckPlan(s, SIMPLE.wideCopies) === 'engine';
 
 describe('the engine deck trait counts damage engine cards in the starting decklist (engineDamageDeck)', () => {
   it('3 copies combined across the cards switch it on, 2 do not', () => {
@@ -35,6 +40,17 @@ describe('the engine deck trait counts damage engine cards in the starting deckl
   it('a turn-start asset with no damage (Cohort) or a paid damage asset with no turn trigger (Reaper Function) does not count', () => {
     expect(engineDamageDeck(deck([], [COHORT, COHORT, COHORT, HEDGE]))).toBe(false);
     expect(engineDamageDeck(deck([], [REAPER, REAPER, REAPER, HEDGE]))).toBe(false);
+  });
+});
+
+describe("a deck's one plan (deckPlan)", () => {
+  const FLOOD = '36053'; // Flood the Market: the wide plan's scoring card
+  const THREE_POINTS = '30069'; // Send a Message: three scores win
+  it('a deck with both plan traits plays the first in order, the engine plan', () => {
+    const wide = [FLOOD, FLOOD, FLOOD, THREE_POINTS, THREE_POINTS, THREE_POINTS];
+    expect(deckPlan(deck([], wide), SIMPLE.wideCopies)).toBe('wide');
+    expect(deckPlan(deck([], [BLADDERWORT, BLADDERWORT, BLADDERWORT, ...wide]), SIMPLE.wideCopies)).toBe('engine');
+    expect(deckPlan(deck([], [HEDGE, HEDGE, HEDGE]), SIMPLE.wideCopies)).toBe('none');
   });
 });
 
@@ -99,6 +115,19 @@ describe('where the engine play may stand (engineOverrides) and the agent', () =
     const s = engine();
     expect(engineOverrides(s, s, true)).toBe(false);
     expect(pick(s, true)).toMatchObject({ type: 'GAIN_CREDIT' });
+  });
+  it('a pick that starts a win this turn stands: the kill\'s rez at the turn start, not the engine card\'s', () => {
+    // Rule 5.6.1: non-ice cards are rezzed in the window before the turn begins. With 3 credits and one card in the grip,
+    // Reaper Function's rez is the kill (2 net damage as the turn begins); Bladderwort's rez first would leave 2 credits
+    const s = deck([HEDGE], [BLADDERWORT, BLADDERWORT, HEDGE, HEDGE, HEDGE, HEDGE, HEDGE]);
+    installIceForTest(s, ICE, 'remote-1', true);
+    installCorpForTest(s, BLADDERWORT, 'remote-1', false);
+    const reaper = installCorpForTest(s, REAPER, 'remote-2', false);
+    beginCorpTurn(s);
+    s.corp.credits = 3;
+    s.runner.grip = s.runner.grip.slice(0, 1);
+    expect(engineOverrides(s, s, false)).toBe(true);
+    expect(new SimpleCorpAI().chooseAction(structuredClone(s))).toMatchObject({ type: 'REZ_CARD', cardInstanceId: reaper });
   });
   it('never in a prompt or a run', () => {
     const s = engine();

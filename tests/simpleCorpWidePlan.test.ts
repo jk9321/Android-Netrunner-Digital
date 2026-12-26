@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CardInstance, GameState, cardDef, createInitialGameState, executeAction, getLegalActions } from '../src/core';
-import { PLAN_STEPS, SIMPLE, SimpleCorpAI, widePlanDeck } from '../src/ai/simpleCorp';
+import { PLAN_STEPS, SIMPLE, SimpleCorpAI } from '../src/ai/simpleCorp';
+import { deckPlan } from '../src/ai/corp/deckPlan';
 import { deckGameSetup } from '../src/data/decks';
 import { STANDARD_HELD_BACK, STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 import { cont, installCorpForTest, installIceForTest, installProgramForTest, play, run, scoreForTest, useAbility } from './helpers';
@@ -24,7 +25,10 @@ function game(corp: string): GameState {
   return s;
 }
 
-describe('the wide plan trait reads both facts in the starting decklist (widePlanDeck)', () => {
+/** The wide plan trait, through the one reader of the plan traits. */
+const widePlanDeck = (s: GameState) => deckPlan(s, SIMPLE.wideCopies) === 'wide';
+
+describe('the wide plan trait reads both facts in the starting decklist (deckPlan)', () => {
   it('High Speed Rail and butts in seats play the plan; decks without both facts do not', () => {
     expect(widePlanDeck(game('High Speed Rail'))).toBe(true);
     expect(widePlanDeck(game('butts in seats'))).toBe(true);
