@@ -23,7 +23,8 @@ const placeable = (s: GameState): CardInstance[] => {
 };
 // The engine plan's numbers: it stops placing engine cards at ENGINE_HOMES engine remotes and digs for them until ENGINE_DIG
 // are out; it digs in place of a credit only with DIG_CREDITS or more; and it installs ice whose rez cost is within its
-// credits or DIG_CREDITS, whichever is more (ice it can rez by its next turn's money)
+// credits or DIG_CREDITS, whichever is more (ice it can rez by its next turn's money). They are one fixed set, the play
+// script's that was tested whole against today's Corp, so they are not learnable settings: a new value is a new play to test
 const ENGINE_HOMES = 3;
 const ENGINE_DIG = 2;
 const DIG_CREDITS = 5;
@@ -65,7 +66,8 @@ const installOf = ({ legal }: EngineBoard, card: CardInstance, server: string | 
 
 /**
  * The ice from HQ to install on `server`, in order: one the Runner's rig can't break (iceFitsRig), then one that ends the
- * run, then one it can rez now, then the strongest; only ice whose rez is within reach (DIG_CREDITS) with the kill's money kept.
+ * run, then one it can rez now, then the strongest; only ice whose rez is within reach (DIG_CREDITS). None while the credits
+ * are short of a kill's cost: the install is free but its click is not, and today's credit for the kill stands.
  */
 function engineIce({ s, keep }: EngineBoard, server: string | null): CardInstance | undefined {
   const have = s.corp.credits;

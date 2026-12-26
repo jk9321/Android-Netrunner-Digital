@@ -2,7 +2,7 @@ import { CardInstance, GameAction, GameState, ServerState, getLegalActions } fro
 import { stopsHere } from './hold';
 import { remotes, typeOf } from './kinds';
 
-/** The ice a remote holds before the run-stopper upgrade goes into it. */
+/** The ice a remote holds before the run-stopper upgrade goes into it: part of the rule as it was tested, not a learnable setting. */
 export const STOPPER_ICE = 2;
 
 /** A run-stopper upgrade: an upgrade that ends a run on its own server (hold.ts stopsHere: Anoetic Void). */
