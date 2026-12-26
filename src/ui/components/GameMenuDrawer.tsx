@@ -32,6 +32,8 @@ interface GameMenuDrawerProps {
   onStops?: (level: PersonStops) => void;
   sound: boolean;
   onSoundChange: (enabled: boolean) => void;
+  soundVol?: number;
+  onSoundVolChange?: (volume: number) => void;
   music: boolean;
   onMusicChange: (enabled: boolean) => void;
   musicVol: number;
@@ -67,6 +69,8 @@ export function GameMenuDrawer({
   onStops,
   sound,
   onSoundChange,
+  soundVol,
+  onSoundVolChange,
   music,
   onMusicChange,
   musicVol,
@@ -215,6 +219,8 @@ export function GameMenuDrawer({
               variant="mobile"
               sound={sound}
               onSoundChange={onSoundChange}
+              soundVol={soundVol}
+              onSoundVolChange={onSoundVolChange}
               music={music}
               onMusicChange={onMusicChange}
               musicVol={musicVol}

@@ -6,6 +6,7 @@ import { FACTION_COLOR, FACTION_LABEL } from '../cardLabels';
 import { AI_SPEEDS, AI_SPEED_LABELS, setAiSpeed, useAiSpeed } from '../aiSpeed';
 import { CardSize } from '../cardSize';
 import { getMusicTrackSnapshot, nextMusicTrack, subscribeMusicState } from '../music';
+import { setSoundVolume, soundVolume } from '../sound';
 import { PAYMENT_MODE_LABELS, setPaymentMode, usePaymentMode } from '../paymentMode';
 import type { OnlineInfo } from '../useOnlineController';
 import { ViewMode } from '../viewer';
@@ -222,6 +223,8 @@ interface AudioFxControlsProps {
   variant: 'desktop' | 'mobile';
   sound: boolean;
   onSoundChange: (enabled: boolean) => void;
+  soundVol?: number;
+  onSoundVolChange?: (volume: number) => void;
   music: boolean;
   onMusicChange: (enabled: boolean) => void;
   musicVol: number;
@@ -239,6 +242,8 @@ export function AudioFxControls({
   variant,
   sound,
   onSoundChange,
+  soundVol,
+  onSoundVolChange,
   music,
   onMusicChange,
   musicVol,
@@ -251,6 +256,15 @@ export function AudioFxControls({
 }: AudioFxControlsProps) {
   const desktop = variant === 'desktop';
   const isCorpTheme = themeSide === 'corp';
+  const [localSoundVol, setLocalSoundVol] = useState(soundVolume);
+  const currentSoundVol = soundVol ?? localSoundVol;
+  const handleSoundVolChange = (nextVol: number) => {
+    if (onSoundVolChange) onSoundVolChange(nextVol);
+    else {
+      setSoundVolume(nextVol);
+      setLocalSoundVol(nextVol);
+    }
+  };
   const musicState = useSyncExternalStore(subscribeMusicState, getMusicTrackSnapshot, getMusicTrackSnapshot);
   const trackFactionLabel = musicState.track.factionFlavor ? FACTION_LABEL[musicState.track.factionFlavor] : 'Classic';
   const trackFactionColor = musicState.track.factionFlavor
@@ -273,6 +287,23 @@ export function AudioFxControls({
         />
         <span>Mute sound effects</span>
       </label>
+      <div className="space-y-1 pb-1">
+        <div className="flex items-center justify-between text-[11px] text-slate-400">
+          <span>SFX volume</span>
+          <span className="font-bold text-cyan-400">{Math.round(currentSoundVol * 100)}%</span>
+        </div>
+        <input
+          type="range"
+          min="0"
+          max="1"
+          step="0.05"
+          value={currentSoundVol}
+          disabled={!sound}
+          onChange={e => handleSoundVolChange(parseFloat(e.target.value))}
+          className="w-full accent-cyan-400 cursor-pointer disabled:opacity-40"
+          data-testid={desktop ? 'setting-sound-volume' : undefined}
+        />
+      </div>
       <label className={labelClass}>
         <input
           type="checkbox"
