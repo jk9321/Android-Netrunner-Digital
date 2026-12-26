@@ -1,4 +1,5 @@
 /**
+ * R-491: with search=1 each game's Runner turns are searched for missed steals too (search.ts), one more line a turn.
  * R-491: games of one Runner list against every open Corp of the Standard pool, one JSON line a game with its moves. Measurement only.
  *   ARGS="from=48340000 per=10" SHARD=0/64 bun scripts/r491/play.ts
  */
@@ -8,6 +9,7 @@ import { createAgent } from '../../src/ai';
 import { GameRunner } from '../../src/ai/playout';
 import { deckGameSetup } from '../../src/data/decks';
 import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
+import { analyse } from './search';
 
 const arg = (k: string, d: string): string => (process.env.ARGS ?? '').match(new RegExp(`(?:^|\\s)${k}=(\\S+)`))?.[1] ?? d;
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
@@ -27,5 +29,7 @@ for (let i = 0; i < corps.length * per; i++) {
   const moves: GameAction[] = [];
   for (let k = 0; k < 20000 && !g.state.winner && g.step(); k++) moves.push(g.last!);
   const s = g.state;
-  console.log(JSON.stringify({ seed: from + i, corp: corp.id, runner: runner.id, win: s.winner, why: s.winReason, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, moves }));
+  const row = { seed: from + i, corp: corp.id, runner: runner.id, win: s.winner, why: s.winReason, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, moves };
+  console.log(JSON.stringify(row));
+  if (arg('search', '')) analyse(row, 600, x => console.log(JSON.stringify(x)));
 }
