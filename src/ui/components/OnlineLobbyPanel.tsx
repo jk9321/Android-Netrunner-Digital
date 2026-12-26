@@ -1,5 +1,5 @@
 import React from 'react';
-import { Loader2, Search } from 'lucide-react';
+import { Cpu, Globe, Loader2, Play, Search, Users } from 'lucide-react';
 import { FormatId, SideCode, getFormat } from '../../core';
 import { shouldReduceMotion } from '../animations';
 import { getCardImageUrl } from '../../data/cards';
@@ -21,6 +21,12 @@ import {
   remember,
   sideName,
 } from '../deckPickerUtils';
+
+const MODE_ICONS: Record<PlayMode, React.ReactNode> = {
+  computer: <Cpu className="w-4 h-4 shrink-0" aria-hidden="true" />,
+  hotseat: <Users className="w-4 h-4 shrink-0" aria-hidden="true" />,
+  online: <Globe className="w-4 h-4 shrink-0" aria-hidden="true" />,
+};
 
 /**
  * Extracts a formatted room code (e.g. `K7QM-2X`) when a player pastes a full invite URL
@@ -99,31 +105,36 @@ export const OnlineLobbyPanel: React.FC<OnlineLobbyPanelProps> = ({
   children,
 }) => (
   <div className="w-full max-w-6xl mb-4 flex flex-col items-center gap-3 md:gap-4" data-testid="game-settings">
-    <div className="w-full flex justify-between md:justify-center md:gap-7 border-b border-slate-800" role="radiogroup" aria-label="How do you want to play?">
-      {MODES.map(m => (
-        <button
-          key={m.id}
-          type="button"
-          role="radio"
-          aria-checked={mode === m.id}
-          aria-label={m.label}
-          onClick={() => onChooseMode(m.id)}
-          title={m.hint}
-          data-testid={`mode-${m.id}`}
-          className={`min-h-[44px] px-0.5 -mb-px border-b-2 text-sm md:text-[15px] ${
-            mode === m.id ? 'border-slate-100 text-slate-100' : 'border-transparent text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          <span className="md:hidden">{m.short}</span>
-          <span className="max-md:hidden">{m.label}</span>
-        </button>
-      ))}
+    <div className="w-full flex justify-between md:justify-center md:gap-6 border-b border-slate-800/90" role="radiogroup" aria-label="How do you want to play?">
+      {MODES.map(m => {
+        const active = mode === m.id;
+        return (
+          <button
+            key={m.id}
+            type="button"
+            role="radio"
+            aria-checked={active}
+            aria-label={m.label}
+            onClick={() => onChooseMode(m.id)}
+            title={m.hint}
+            data-testid={`mode-${m.id}`}
+            className={`relative min-h-[44px] px-1.5 sm:px-2.5 inline-flex items-center gap-1.5 sm:gap-2 text-sm md:text-[15px] transition-colors ${
+              active ? 'text-slate-50 font-medium' : 'text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <span className={active ? 'text-slate-100' : 'text-slate-500'}>{MODE_ICONS[m.id]}</span>
+            <span className="md:hidden">{m.short}</span>
+            <span className="max-md:hidden">{m.label}</span>
+            {active && <span aria-hidden="true" className="absolute inset-x-0.5 -bottom-px h-[2px] bg-slate-100" />}
+          </button>
+        );
+      })}
     </div>
 
     {mode === 'online' && (
       <div key={role} className={`flex flex-col items-center gap-2.5 ${shouldReduceMotion() ? '' : 'animate-mode-slide'}`}>
-        <div className="flex flex-wrap items-center justify-center gap-2">
-          <div className="flex flex-wrap justify-center gap-2" role="radiogroup" aria-label="Host or join">
+        <div className="flex flex-wrap items-center justify-center gap-2.5">
+          <div className="inline-flex flex-wrap justify-center p-1 rounded-[7px] border border-slate-700/80 bg-[#080d14]" role="radiogroup" aria-label="Host or join">
             <button
               role="radio"
               aria-checked={role === 'host'}
@@ -160,13 +171,13 @@ export const OnlineLobbyPanel: React.FC<OnlineLobbyPanelProps> = ({
                 autoComplete="off"
                 spellCheck={false}
                 data-testid="join-code"
-                className="w-36 bg-[#05080e] border border-slate-700 rounded-[2px] px-3 py-1.5 text-sm font-bold tracking-[0.2em] uppercase text-amber-200 focus:outline-none focus:border-amber-400"
+                className="w-36 bg-[#05080e] border border-slate-700 rounded-[5px] px-3 py-1.5 text-sm font-bold tracking-[0.2em] uppercase text-amber-200 focus:outline-none focus:border-amber-400"
               />
               <button
                 type="submit"
                 disabled={busy === 'find' || codeText.trim().length === 0}
                 data-testid="find-game"
-                className="disabled:opacity-40 px-3 py-1.5 rounded-[3px] border border-slate-700 bg-[#080d14] hover:border-slate-500 text-sm text-slate-200 flex items-center gap-1"
+                className="disabled:opacity-40 px-3 py-1.5 rounded-[5px] border border-slate-600 bg-[#0e1520] hover:border-slate-400 text-sm text-slate-100 flex items-center gap-1.5 transition-colors"
               >
                 {busy === 'find' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />} Find game
               </button>
@@ -176,9 +187,9 @@ export const OnlineLobbyPanel: React.FC<OnlineLobbyPanelProps> = ({
 
         {role === 'host' && (
           <div className="flex flex-col items-center gap-2">
-            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
-              <div className="flex flex-wrap items-center justify-center gap-1.5" role="radiogroup" aria-label="Format">
-                <span className="text-sm text-slate-200 mr-2">Format</span>
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+              <span className="text-xs md:text-sm text-slate-400">Format</span>
+              <div className="inline-flex flex-wrap items-center justify-center p-1 rounded-[7px] border border-slate-700/80 bg-[#080d14]" role="radiogroup" aria-label="Format">
                 {ONLINE_FORMATS.map(f => (
                   <button
                     key={f}
@@ -267,7 +278,8 @@ export const OnlineLobbyPanel: React.FC<OnlineLobbyPanelProps> = ({
       {/* Phones have their own Start, fixed below the deck list */}
       {mode !== 'online' && (
         <button onClick={onStartLocal} disabled={selectedProblemsCount > 0} data-testid="start-game" className={`${goClass} max-md:hidden`}>
-          Start game
+          <Play className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
+          <span>Start game</span>
         </button>
       )}
       {mode === 'online' && role === 'host' && (
@@ -283,7 +295,8 @@ export const OnlineLobbyPanel: React.FC<OnlineLobbyPanelProps> = ({
             data-testid="create-game"
             className={goClass}
           >
-            {busy === 'create' ? <Loader2 className="w-4 h-4 animate-spin" /> : null} Create game
+            {busy === 'create' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />}
+            <span>Create game</span>
           </button>
         </>
       )}
@@ -300,7 +313,8 @@ export const OnlineLobbyPanel: React.FC<OnlineLobbyPanelProps> = ({
             data-testid="join-game"
             className={goClass}
           >
-            {busy === 'join' ? <Loader2 className="w-4 h-4 animate-spin" /> : null} Join game
+            {busy === 'join' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />}
+            <span>Join game</span>
           </button>
         </>
       )}

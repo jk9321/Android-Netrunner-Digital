@@ -163,6 +163,61 @@
     background: rgba(56, 189, 248, 0.12);
     border-color: rgba(56, 189, 248, 0.34);
   }
+
+  /* Start screen & deck picker: subtle dual-console backdrop and tactile hardware surfaces (no scanlines/blur) */
+  .picker-split-ambient {
+    background:
+      radial-gradient(620px 340px at 22% 14%, rgba(56, 189, 248, 0.065), transparent 72%),
+      radial-gradient(620px 340px at 78% 14%, rgba(255, 0, 60, 0.06), transparent 72%),
+      #06090d;
+  }
+  .picker-console-card {
+    background: linear-gradient(180deg, #0e1520 0%, #080d14 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.055), 0 4px 16px rgba(0, 0, 0, 0.28);
+  }
+  .picker-console-card:hover {
+    background: linear-gradient(180deg, #131d2c 0%, #0a1019 100%);
+  }
+  .picker-runner-slot {
+    position: relative;
+    background: linear-gradient(180deg, #110d14 0%, #090b10 100%);
+    box-shadow: inset 0 1px 0 rgba(255, 61, 104, 0.08);
+  }
+  .picker-runner-slot::before,
+  .picker-runner-slot::after {
+    content: "";
+    position: absolute;
+    width: 8px;
+    height: 8px;
+    pointer-events: none;
+    z-index: 2;
+  }
+  .picker-runner-slot::before {
+    top: -1px;
+    left: -1px;
+    border-top: 2px solid rgb(var(--runner-400));
+    border-left: 2px solid rgb(var(--runner-400));
+  }
+  .picker-runner-slot::after {
+    bottom: -1px;
+    right: -1px;
+    border-bottom: 2px solid rgb(var(--runner-400));
+    border-right: 2px solid rgb(var(--runner-400));
+  }
+  .picker-launch-btn {
+    background: linear-gradient(180deg, rgb(var(--signal-300)) 0%, rgb(var(--signal-400)) 52%, rgb(var(--signal-500)) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.55),
+      0 0 0 1px rgba(252, 238, 10, 0.35),
+      0 6px 20px rgba(252, 238, 10, 0.14);
+  }
+  .picker-launch-btn:hover:not(:disabled) {
+    background: linear-gradient(180deg, rgb(var(--signal-200)) 0%, rgb(var(--signal-300)) 55%, rgb(var(--signal-400)) 100%);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.7),
+      0 0 0 1px rgba(252, 238, 10, 0.55),
+      0 8px 24px rgba(252, 238, 10, 0.22);
+  }
 }
 
 /* Blinking block cursor at the end of the terminal log */
