@@ -6,7 +6,7 @@
  */
 import { writeFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { GameState, getCardDefinition } from '../src/core';
+import { GameState, cardDef, getCardDefinition } from '../src/core';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { breakerCodes, iceCodes } from '../scripts/stage-d/golden-prices';
@@ -100,6 +100,8 @@ describe('the engine as judge (reading rule 2, M7)', () => {
     const r = seeded(20261201);
     for (let k = 0; k < 199; k++) judgeBoard(r);
     const s = judgeBoard(r);
+    // The run's price, not the clock, is the subject: no Neurospike to hit the 1-card grip after a score
+    for (const c of [...s.corp.hq, ...s.corp.rd]) if (cardDef(c).title === 'Neurospike') c.cardCode = '30075';
     expect(named(s, 'remote1')).toContain('Mycoweb');
     expect(named(s, 'remote1')).toContain('Lamplighter');
     for (const mode of ['line', 'reask'] as const) {

@@ -2,7 +2,7 @@ import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, use
 import { FileDown, Layers, Play, Volume2, VolumeX } from 'lucide-react';
 import { FormatId, SideCode } from '../../core';
 import { DECKS, DeckList, pickRandomDeck, randomDeckPool } from '../../data/decks';
-import { loadCustomDecks, newCustomDeckId, saveCustomDecks } from '../../data/customDecks';
+import { loadCustomDecks, newCustomDeckId, removeCustomDeck, storeCustomDecks, withDecks } from '../../data/customDecks';
 import { favoritesFirst, loadFavoriteDecks, loadHiddenDecks, loadRecentDecks, rememberPlayedDecks, saveFavoriteDecks, saveHiddenDecks, toggleId } from '../../data/deckPrefs';
 import type { Difficulty } from '../../ai';
 import type { OnlineSession } from '../../net/client';
@@ -19,6 +19,7 @@ import { FinishedGameOffer } from '../../beta/FinishedGameOffer';
 import { WhatsNewButton } from './WhatsNewButton';
 import { DeckListColumn } from './DeckListColumn';
 import { DeckSlot } from './DeckSlot';
+import { captureDeckPickerOrigins } from './BoardEntranceOverlay';
 import { OnlineLobbyPanel } from './OnlineLobbyPanel';
 import { OpeningChoices } from './OpeningChoices';
 import {
@@ -64,9 +65,15 @@ interface DeckPickerProps {
   initialRunnerDeckId: string;
   /** The site's first screen: only the ways to play, and the decks once one is picked. */
   opening?: boolean;
-  onStart: (corpDeck: DeckList, runnerDeck: DeckList, ai: SideCode | null, difficulty: Difficulty) => void;
-  /** Hosted or joined an online game: the session to play it with. */
-  onOnline?: (session: OnlineSession) => void;
+  onStart: (
+    corpDeck: DeckList,
+    runnerDeck: DeckList,
+    ai: SideCode | null,
+    difficulty: Difficulty,
+    originRects?: import('./BoardEntranceOverlay').EntranceOriginRects,
+  ) => void;
+  /** Hosted or joined an online game: the session to play it with (plus the player's own deck for start-of-game art warming). */
+  onOnline?: (session: OnlineSession, myDeck?: DeckList) => void;
   /** Opened from an invite link (/play/K7QM-2X): Join, with this code filled in and looked up. */
   joinCode?: string | null;
   /** The person left the invite link's Join screen: the address goes back to /. */
@@ -229,9 +236,16 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [joinCode]);
 
-  const storeDecks = (decks: DeckList[]) => {
-    setCustomDecks(decks);
-    setStorageFailed(!saveCustomDecks(decks));
+  // Decks the browser refused to store: they last for the session, and each later save tries them again
+  const unstored = useRef<DeckList[]>([]);
+  const storeDecks = (changed: DeckList[]) => {
+    unstored.current = withDecks(unstored.current, changed);
+    const stored = storeCustomDecks(unstored.current);
+    if (stored) unstored.current = [];
+    setStorageFailed(!stored);
+    // Also brings in decks another tab has added
+    const saved = withDecks(loadCustomDecks(), unstored.current);
+    setCustomDecks(decks => withDecks(decks, saved));
   };
   const selectFor = (side: SideCode) => (side === 'corp' ? setCorpId : setRunnerId);
   const storeFavorites = (ids: string[]) => {
@@ -259,8 +273,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
   };
 
   const saveDeck = (deck: DeckList) => {
-    const exists = customDecks.some(d => d.id === deck.id);
-    storeDecks(exists ? customDecks.map(d => (d.id === deck.id ? deck : d)) : [...customDecks, deck]);
+    storeDecks([deck]);
     selectFor(deck.side)(deck.id);
     setEditing(null);
     // A deck built or imported from the opening screen: on to the decks, with it chosen
@@ -268,7 +281,10 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
   };
   const deleteDeck = async (deck: DeckList) => {
     if (!(await showConfirm(`Delete "${deck.name}"? This cannot be undone.`, { title: 'Delete deck', confirmLabel: 'Delete', danger: true }))) return;
-    storeDecks(customDecks.filter(d => d.id !== deck.id));
+    unstored.current = unstored.current.filter(d => d.id !== deck.id);
+    setCustomDecks(decks => decks.filter(d => d.id !== deck.id));
+    setStorageFailed(!removeCustomDeck(deck.id));
+    if (unstored.current.length > 0) storeDecks([]);
     if (favorites.includes(deck.id)) storeFavorites(favorites.filter(id => id !== deck.id));
     const fallback = DECKS.find(d => d.side === deck.side)!.id;
     if ((deck.side === 'corp' ? corpId : runnerId) === deck.id) selectFor(deck.side)(fallback);
@@ -383,8 +399,15 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
     go();
   };
   const startLocal = () => {
+    const origins = captureDeckPickerOrigins();
     rememberPlayedDecks([corpId, runnerId]);
-    onStart(deckById(corpId)!, deckById(runnerId)!, mode === 'computer' ? (opponent === 'ai-corp' ? 'corp' : 'runner') : null, AI_DIFFICULTY);
+    onStart(
+      deckById(corpId)!,
+      deckById(runnerId)!,
+      mode === 'computer' ? (opponent === 'ai-corp' ? 'corp' : 'runner') : null,
+      AI_DIFFICULTY,
+      origins,
+    );
   };
 
   return (
@@ -466,7 +489,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
             onClose={() => setBulkImporting(false)}
             onSave={decks => {
               setBulkImporting(false);
-              storeDecks([...customDecks, ...decks]);
+              storeDecks(decks);
             }}
           />
         </Suspense>
@@ -510,7 +533,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
               const res = await createGame({ side: hostSide, deck, format: hostFormat, playerId: playerId() }, lobbyFetch);
               setBusy(null);
               if (res.ok) rememberPlayedDecks([deck.id]);
-              if (res.ok) onOnline({ ...res.session, inviting: true, deckName: deck.name, format: hostFormat });
+              if (res.ok) onOnline({ ...res.session, inviting: true, deckName: deck.name, format: hostFormat }, deck);
               else setOnlineError(res);
             }}
             onJoinGame={async () => {
@@ -522,7 +545,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
               const res = await joinGame(lobby.code, { deck, playerId: playerId() }, lobbyFetch);
               setBusy(null);
               if (res.ok) rememberPlayedDecks([deck.id]);
-              if (res.ok) onOnline(res.session);
+              if (res.ok) onOnline(res.session, deck);
               else setOnlineError(res);
             }}
           >

@@ -166,8 +166,7 @@ describe('Midnight Sun pinned boards: the Corp takes the use', () => {
     expect(said(s)).toBe('yes');
   });
 
-  // Since agendaWorth's floor (an unfinished agenda never reads below 0 to its owner) a counter's step (placedCounterWorth, agendaWorth alone) reads 0 on the iceless remote. The remote steal penalty is now corpBoardValue's own term (remoteAgendasExposure), which that step does not see
-  it.fails('Pravdivost Consulting: the Runner\'s first successful run: an advancement counter on the installed agenda', () => {
+  it('Pravdivost Consulting: the Runner\'s first successful run: an advancement counter on the installed agenda', () => {
     let s = newGame();
     setIdentity(s, 'corp', M.pravdivost);
     emptyHQ(s);
