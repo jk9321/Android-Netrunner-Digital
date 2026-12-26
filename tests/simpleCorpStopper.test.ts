@@ -60,9 +60,12 @@ describe('the agent plays it as the turn\'s first click', () => {
     const s = iced();
     const ai = new SimpleCorpAI({ search: false });
     expect(ai.chooseAction(structuredClone(s))).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: voidId(s), targetServerId: 'remote-1' });
-    const later = structuredClone(s);
-    later.corp.clicks = 2;
-    expect(ai.chooseAction(later)).not.toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: voidId(s) });
+    const later = executeAction(structuredClone(s), { type: 'GAIN_CREDIT', player: 'corp' });
+    // Also for an agent that starts mid-turn (a reloaded game), and after a click gained back
+    const back = structuredClone(later);
+    back.corp.clicks = 3;
+    for (const [agent, board] of [[ai, later], [new SimpleCorpAI({ search: false }), later], [ai, back]] as const)
+      expect(agent.chooseAction(structuredClone(board))).not.toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: voidId(s) });
   });
   it('a score this turn comes first', () => {
     const s = iced();

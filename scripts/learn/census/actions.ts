@@ -141,7 +141,6 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'simpleCorp:SIMPLE': 'NONE: the clean-sheet Corp\'s settings and switches (steps, lookahead; scripts/simple-corp/play.ts flips them for arms), never written in play',
   'simpleCorp:SimpleCorpAI.planMemory': 'NONE across tables: the planned line of one instance, which decides only in its own root frames (as HeuristicCorpAI.planMemory)',
   'simpleCorp:SimpleCorpAI.hitLog': "NONE: the Runner's successful runs this instance saw (public facts of the game), per instance",
-  'simpleCorp:SimpleCorpAI.turnClicks': 'NONE: the turn number and its starting click count this instance read (facts of the game), per instance',
   'simpleCorp:STEPS': STATIC,
   'simpleCorp:V1_STEPS': STATIC,
   'simpleCorp:SHIP_STEPS': STATIC,

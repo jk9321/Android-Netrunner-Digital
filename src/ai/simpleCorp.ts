@@ -18,7 +18,7 @@ import {
   iceStrength,
 } from '../core';
 import { runDestination } from '../core/engine/priority';
-import { trashCost } from '../core/engine/cardEffects';
+import { TurnFlag, trashCost, turnFlag } from '../core/engine/cardEffects';
 import { Agent, ScoredAction } from './agent';
 import { agentDecision, frameKeys } from './pricing';
 import { progress, stateEntries, stealWins } from './valueModel';
@@ -168,6 +168,9 @@ export const SIMPLE = {
 };
 
 const isAsset = (c: CardInstance) => typeOf(c) === 'asset';
+/** The Corp's action phase with a click to spend and no click action finished this turn (the engine's own count). */
+const untouchedTurn = (s: GameState): boolean =>
+  s.activePlayer === 'corp' && !s.turnStep && !s.pendingPrompts.length && !s.activeRun && s.corp.clicks >= 1 && turnFlag(s, TurnFlag.actionsFinished) === 0;
 const isUpgrade = (c: CardInstance) => typeOf(c) === 'upgrade';
 const isCentral = (id: string) => id === 'hq' || id === 'rd' || id === 'archives';
 
@@ -285,7 +288,7 @@ interface Ctx {
   near: boolean;
   /** Successful Runner runs on HQ and R&D over its last two turns (what the Runner is hitting). */
   hits: { hq: number; rd: number };
-  /** The agent's own decision (not a playout's) with all of the turn's starting clicks unspent. */
+  /** The agent's own decision (not a playout's) before the turn's first action (untouchedTurn). */
   firstClick?: boolean;
 }
 
@@ -611,17 +614,6 @@ export class SimpleCorpAI implements Agent {
    * or it is the run-stopper upgrade's install (corp/stopperHome.ts).
    */
   private firm = false;
-  /** This decision is the agent's own, with all of the turn's starting clicks unspent (untouchedTurn). */
-  private firstClick = false;
-  /** The turn whose starting clicks were read, and that count (read at its first main-phase decision). */
-  private turnClicks = { turn: -1, clicks: 0 };
-
-  /** Whether the Corp's turn has all its starting clicks unspent: its clicks now are those of its first main-phase decision. */
-  private untouchedTurn(state: GameState): boolean {
-    if (state.activePlayer !== 'corp' || state.turnStep || state.pendingPrompts.length || state.activeRun) return false;
-    if (state.turnNumber !== this.turnClicks.turn) this.turnClicks = { turn: state.turnNumber, clicks: state.corp.clicks };
-    return state.corp.clicks >= 1 && state.corp.clicks === this.turnClicks.clicks;
-  }
   /** Successful runs on HQ / R&D per Runner turn, newest last (rules 10.2: runs are public). */
   private hitLog: { turn: number; hq: number; rd: number }[] = [];
 
@@ -637,7 +629,6 @@ export class SimpleCorpAI implements Agent {
   chooseAction(state: GameState): GameAction {
     return agentDecision('corp', () => {
       this.firm = false;
-      this.firstClick = !this.playout && this.untouchedTurn(state);
       const view = corpDecisionView(state);
       const action = inDecision(view, 'corp', () => this.decide(state, view));
       if (isLegalAction(state, action)) return this.engine(state, view, this.played(state, triggerRez(state, action) ?? action));
@@ -696,7 +687,7 @@ export class SimpleCorpAI implements Agent {
     if (!legal.length) return fallback(state);
     const key = `${state.turnNumber}|${state.corp.clicks}`;
     const freeOk = key !== this.freeKey || this.freeCount < SIMPLE.freeLimit;
-    const ctx: Ctx = { state, view, legal, freeOk, near: this.playout, hits: this.hits(state), firstClick: this.firstClick };
+    const ctx: Ctx = { state, view, legal, freeOk, near: this.playout, hits: this.hits(state), firstClick: !this.playout && untouchedTurn(state) };
     if (view.turnStep?.kind === 'corp_turn_start') {
       // A win that starts before the draw comes first: the ice's rez money is spent on it
       const win = winFromStartAction(view, this.playout);
