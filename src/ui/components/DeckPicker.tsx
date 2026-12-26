@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FileDown, Volume2, VolumeX } from 'lucide-react';
+import { FileDown, Layers, Play, Volume2, VolumeX } from 'lucide-react';
 import { FormatId, SideCode } from '../../core';
 import { DECKS, DeckList, pickRandomDeck, randomDeckPool } from '../../data/decks';
 import { loadCustomDecks, newCustomDeckId, saveCustomDecks } from '../../data/customDecks';
@@ -82,7 +82,7 @@ interface DeckPickerProps {
   initialHost?: { side: SideCode; format: FormatId };
 }
 
-const headerButton = '!min-h-[40px] !px-1.5 sm:!px-2.5 !border !border-slate-700 !bg-none !bg-[#080d14] !text-xs sm:!text-sm !font-normal !text-slate-200 hover:!border-slate-500 whitespace-nowrap';
+const headerButton = '!min-h-[38px] !px-2 sm:!px-2.5 !rounded-[5px] !border !border-slate-700/80 !bg-none !bg-[#0c121b]/90 hover:!bg-[#131c29] !text-xs !font-normal !text-slate-200 hover:!border-slate-500 !shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-colors whitespace-nowrap';
 
 /** Start screen: choose a Corp deck and a Runner deck, or build your own. */
 export const DeckPicker: React.FC<DeckPickerProps> = ({
@@ -388,7 +388,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
   };
 
   return (
-    <div className="min-h-[100dvh] relative text-slate-100 font-mono flex flex-col items-center px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+    <div className="min-h-[100dvh] relative picker-split-ambient text-slate-100 font-mono flex flex-col items-center px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       {/* What's new renders nothing on beta builds (main only, Jeff 2026-11-17) */}
       <header className="w-full max-w-7xl mb-3 grid grid-cols-[1fr_auto] lg:grid-cols-[1fr_auto_1fr] items-start gap-x-2 gap-y-3">
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -398,7 +398,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
             onClick={() => setImporting(true)}
             data-testid="picker-import-deck"
             title="Import a deck from a NetrunnerDB export, file or link"
-            className={`${headerButton} inline-flex items-center gap-1.5 rounded-[3px]`}
+            className={`${headerButton} inline-flex items-center gap-1.5`}
           >
             <FileDown className="w-3.5 h-3.5" /> Import deck
           </button>
@@ -408,9 +408,12 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
               onClick={() => setBulkImporting(true)}
               data-testid="bulk-import"
               title="Beta only: fetch many NetrunnerDB decks at once"
-              className={`${headerButton} rounded-[3px]`}
+              className={`${headerButton} inline-flex items-center gap-1.5`}
             >
-              Bulk<span className="max-sm:hidden lg:max-xl:hidden"> import</span>
+              <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                Bulk<span className="max-sm:hidden lg:max-xl:hidden"> import</span>
+              </span>
             </button>
           )}
         </div>
@@ -430,8 +433,8 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
             aria-label={audioMuted ? 'Unmute sound and music' : 'Mute sound and music'}
             title={audioMuted ? 'Audio muted — click to unmute sound and music' : 'Mute sound and music before starting'}
             data-testid="picker-mute-toggle"
-            className={`w-10 h-10 flex items-center justify-center rounded-[3px] border ${
-              audioMuted ? 'border-amber-500/80 text-amber-300' : 'border-slate-700 bg-[#080d14] text-slate-300 hover:text-white hover:border-slate-500'
+            className={`w-10 h-10 flex items-center justify-center rounded-[5px] border bg-[#0c121b]/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-colors ${
+              audioMuted ? 'border-amber-500/80 text-amber-300' : 'border-slate-700/80 text-slate-300 hover:text-white hover:border-slate-500'
             }`}
           >
             {audioMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
@@ -536,6 +539,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
                       title={title}
                       summary={summary}
                       active={shownSide === side}
+                      highlighted={mode !== 'computer' || side === mySide}
                       onShow={() => {
                         setPhoneSide(side);
                         scrollDeckIntoView(side, summary.deck.id);
@@ -602,7 +606,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
       </div>
       )}
       <p className="mt-3 max-w-3xl text-center text-[11px] text-slate-500">
-        Game symbols by Null Signal Games,{' '}
+        Game and faction symbols by Null Signal Games,{' '}
         <a
           href="https://creativecommons.org/licenses/by-nd/4.0/"
           target="_blank"
@@ -621,7 +625,8 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
       {!showOpening && mode !== 'online' && (
         <div className="md:hidden w-full sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 mt-4">
           <button type="button" onClick={startLocal} disabled={selectedProblems.length > 0} data-testid="start-game-phone" className={goClass}>
-            Start game
+            <Play className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
+            <span>Start game</span>
           </button>
         </div>
       )}
