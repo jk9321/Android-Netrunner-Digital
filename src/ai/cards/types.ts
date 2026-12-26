@@ -452,7 +452,7 @@ export interface CardAI {
   subroutinesAtCounters?: { atLeast: number; labels: string[] };
   /** Corp card whose damage can't all land on the Corp's own turn (damageClock.ts damageThreat):
    * the most it can deal there, by the state now. Unset: what its text says (on access, during a run, if tagged: 0). */
-  corpTurnDamage?: number | ((state: GameState) => number);
+  corpTurnDamage?: number | ((state: GameState, card?: CardInstance) => number);
   /** That own-turn damage is core damage (Djupstad Grid, Hypoxia): each lowers the Runner's maximum hand size for the
    * rest of the game (rule 10.4.2c), so a certain hit can lose the game at the discard step (1.7.2b) whatever the grip
    * (damageClock.ts certainUsesOf, coreLosesGame). */

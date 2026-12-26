@@ -20,6 +20,7 @@ const GIOAN = '35051';
 const BLOOD_IN_THE_WATER = '33039'; // its requirement is the number of cards in the grip
 const ORBITAL = '30068';
 const HEDGE_FUND = '30075';
+const URTICA = '30045'; // Urtica Cipher, an asset the Corp can advance
 
 /** The Runner's turn, the Corp's cards all Hedge Fund but `hq` in HQ (known to the Runner), and `up` rezzed in remote-9 with 2 power counters. */
 function board(hq: string[] = [], up?: string): GameState {
@@ -59,6 +60,56 @@ describe('a visible on-score hit is read at the chance the Corp scores', () => {
   it("the deck's chance alone (certain: false) leaves the card's hit out", () => {
     const s = board([BLOOD_IN_THE_WATER], GIOAN);
     ask(s, () => expect(flatlineOdds(s, 1, true, { certain: false })).toBeLessThan(flatlineOdds(s, 1, true)));
+  });
+
+  /** `ups` rezzed, [card, power counters, server], beside `agenda` in remote-8 with 2 advancement counters, its 3rd the Corp's to place. */
+  function several(ups: [string, number, string][], agenda: { server: string; known: boolean } = { server: 'remote-8', known: true }): GameState {
+    const s = board();
+    for (const [code, power, server] of ups) {
+      const id = installCorpForTest(s, code, server);
+      Object.assign(s.corp.servers[server].root.find(c => c.instanceId === id)!, { isRezzed: true, faceUp: true, tokens: { power } });
+    }
+    const id = installCorpForTest(s, ORBITAL, agenda.server);
+    Object.assign(s.corp.servers[agenda.server].root.find(c => c.instanceId === id)!, { advancementCounters: 2, runnerKnows: agenda.known });
+    return s;
+  }
+  /** Whether each grip dies to a sure score. */
+  const dies = (s: GameState, grips: number[]) => ask(s, () => grips.map(g => flatlineOdds(s, g, true)));
+
+  it('two copies hit on the same score: their damage adds up, each by its own counters', () => {
+    expect(dies(several([[GIOAN, 2, 'remote-1'], [GIOAN, 2, 'remote-2']]), [2, 3, 4, 5, 6])).toEqual([1, 1, 1, 1, 0]);
+    for (const [a, b] of [[2, 0], [0, 2]]) expect(dies(several([[GIOAN, a, 'remote-1'], [GIOAN, b, 'remote-2']]), [2, 3, 4, 5, 6])).toEqual([1, 1, 0, 0, 0]); // 3 + 1
+  });
+
+  it('Phật and Djupstad Grid add up on a score from the Grid’s server, in either server order', () => {
+    for (const [phat, grid] of [['remote-1', 'remote-2'], ['remote-2', 'remote-1']]) {
+      const ups: [string, number, string][] = [[GIOAN, 2, phat], [DJUPSTAD, 0, grid]];
+      expect(dies(several(ups, { server: grid, known: true }), [1, 2, 3, 4])).toEqual([1, 1, 1, 0]); // 3 + 1
+      expect(dies(several(ups), [1, 2, 3, 4])).toEqual([1, 1, 0, 0]); // scored from another server: Phật's 3 alone
+    }
+  });
+
+  it('an unsure score counts its chance once, however many cards it sets off', () => {
+    const s = several([[GIOAN, 2, 'remote-1'], [GIOAN, 2, 'remote-2']], { server: 'remote-8', known: false });
+    s.corp.rd[5].cardCode = URTICA; // the advanced facedown card may be this one
+    ask(s, () => {
+      const chance = scoreOdds(s, 1);
+      expect(chance).toBeGreaterThan(0);
+      expect(chance).toBeLessThan(1);
+      expect(flatlineOdds(s, 1, true)).toBeCloseTo(chance);
+      expect(flatlineOdds(s, 5, true)).toBeCloseTo(scoreOdds(s, 5));
+    });
+  });
+
+  it('the price of trashing one of two copies is that copy’s own share', () => {
+    const s = several([[GIOAN, 2, 'remote-1'], [GIOAN, 0, 'remote-2']]);
+    const [full, bare] = ['remote-1', 'remote-2'].map(id => s.corp.servers[id].root[0]);
+    ask(s, () => {
+      expect(trashClockStep(s, full, 3)).toBeGreaterThan(0);
+      expect(trashClockStep(s, bare, 3)).toBeCloseTo(trashClockStep(s, full, 3)); // either one gone, 3 cards live
+      expect(trashClockStep(s, full, 2)).toBeCloseTo(trashClockStep(s, full, 3)); // 1 damage left
+      expect(trashClockStep(s, bare, 2)).toBe(0); // the other's 3 still kills
+    });
   });
 
   it('a second copy in hand adds nothing while one is open, and counts while none is', () => {
