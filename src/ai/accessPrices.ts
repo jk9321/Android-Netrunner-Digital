@@ -805,7 +805,7 @@ export function breachAccesses(state: GameState, serverId: string, frame: Breach
     const n = use && use.servers.includes(serverId) ? Math.min(use.most ?? 1, counters(card, use.counter)) : 0;
     if (!use || n <= 0) continue;
     accesses += n;
-    cost += n * counterWorth(state, card, use.counter);
+    cost += counterSteps(state, card, use.counter, counters(card, use.counter) - n, n);
   }
   const board = frame.nextTurn ? { ...state, turnFlags: {} } : state;
   const cards = cardBreachAccesses(board, serverId, frame.runServer ?? serverId, (frame.before ?? 0) + accesses);

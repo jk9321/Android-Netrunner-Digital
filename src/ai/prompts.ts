@@ -492,7 +492,7 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
     const action = options[i];
     const score = scored(i);
     if (Number.isNaN(score)) continue;
-    if (score > bestScore || (score === bestScore && (deckTie(state, action, best) || keepsDividend(prompt, action) || keepsFacedown(prompt, action, best) || iceServerTie(state, prompt, action, best) || aimedIceTie(state, prompt, action, best, memory)))) {
+    if (score > bestScore || (score === bestScore && (deckTie(state, action, best) || keepsDividend(prompt, action) || keepsStock(prompt, action, best) || keepsFacedown(prompt, action, best) || iceServerTie(state, prompt, action, best) || aimedIceTie(state, prompt, action, best, memory)))) {
       bestScore = score;
       best = action;
     }
@@ -620,6 +620,10 @@ function installFilter(state: GameState, action: GameAction): number {
  */
 const keepsDividend = (prompt: Prompt, action: GameAction): boolean =>
   'source' in prompt && dividendsOf(prompt.source.cardCode) > 0 && action.type === 'RESOLVE_PROMPT' && action.choice.kind === 'effect_choice' && action.choice.optionId === 'no';
+
+/** A counter stock's spend prompt (CardAI breachAccess.stock): on a tie the answer that spends fewer counters wins, as a kept counter can be spent on a later breach. */
+const keepsStock = (prompt: Prompt, action: GameAction, best: GameAction | undefined): boolean =>
+  'source' in prompt && !!breachAccessOf(prompt.source.cardCode)?.stock && !!best && Number(optionOf(action)) < Number(optionOf(best));
 
 /**
  * Cohort Guidance Program's 'no' wins a tie with its 'flip': a card turned faceup is never turned back, and a flip worth

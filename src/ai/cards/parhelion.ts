@@ -4,6 +4,7 @@ import { tsakhiaChosenKey, tsakhiaPending } from '../../core/engine/flags';
 import { runnerPorts } from '../runnerPorts';
 import { cardRate, flatlineWorth } from '../valueModel';
 import { accessWorth, counterWorthOf, lock, PACE, perTurn, runSuccess, sabotageWorth } from '../effectValues';
+import { stockStream } from '../counterValues';
 import { handSlotGain, coreStep, damageAfterClock, damageWorth, handSlotTurn, survivesClock } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { turnStartDamage } from './answers';
@@ -166,12 +167,17 @@ export const PARHELION: Record<string, CardAI> = {
   '33078': {
     takesFromRd: true,
     // Up to 3 counters a breach of R&D, an access each (its prompt stays with the generic scorer)
-    breachAccess: { servers: ['rd'], counter: 'power', most: 3 },
+    // A counter on each successful HQ run; up to 3 spent on each R&D breach
+    breachAccess: {
+      servers: ['rd'],
+      counter: 'power',
+      most: 3,
+      stock: { placed: state => PACE.runs * PACE.hqShare * runSuccess(state, 'hq'), breaches: state => PACE.runs * PACE.rdShare * runSuccess(state, 'rd') },
+    },
     synergy: { gives: { rd: 1.5 }, wants: { hq: 1 }, when: ['successfulRun'] },
     value: { rig: 1.5 },
-    // A counter on each successful HQ run, each an R&D card
-    runner: (state, code) => perTurn(state, PACE.runs * PACE.hqShare * runSuccess(state, 'hq') * counterWorthOf(state, code, 'power'), 'runner'),
-    counters: { power: state => accessWorth(state, 'rd') }, // An R&D access
+    runner: (state, code) => stockStream(state, code, 'power'),
+    counters: { power: state => accessWorth(state, 'rd') }, // One spent: an R&D access (a held one: counterSteps' stock step)
   },
   // Zenit Chip JZ-2MJ
   '33079': {

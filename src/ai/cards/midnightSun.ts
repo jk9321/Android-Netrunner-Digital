@@ -2,7 +2,10 @@ import { CardInstance, GameState, cardDef } from '../../core';
 import { isBioroid } from '../../core/engine/ice';
 import { installedCorpCards } from '../../core/scripts/cardHelpers';
 import { cardRate } from '../valueModel';
-import { accessWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
+import { accessWorth, centralSuccess, PACE, perTurn, sabotageWorth } from '../effectValues';
+import { stockStream } from '../counterValues';
+import { installedRunnerCards } from '../../core/engine/damage';
+import { counters } from '../../core/engine/cardEffects';
 import { damageAfterClock, damageEachTurn, damageWorth, handSlotGain, isOpenScoreHit } from '../damageClock';
 import { keptCountersWorth } from '../placedCounters';
 import { type RunOptions } from '../runs';
@@ -124,11 +127,18 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // access on an HQ or R&D breach
   '33010': {
     takesFromRd: true,
-    breachAccess: { servers: ['hq', 'rd'], counter: 'power', most: 2 },
+    // A counter a turn while an installed card holds credits to spend; up to 2 spent on each HQ or R&D breach, read as at
+    // most one such breach a turn
+    breachAccess: {
+      servers: ['hq', 'rd'],
+      counter: 'power',
+      most: 2,
+      stock: { placed: state => (installedRunnerCards(state).some(c => counters(c, 'credit') > 0) ? 1 : 0), breaches: state => Math.min(1, PACE.runs * centralSuccess(state)) },
+    },
     synergy: { gives: { rd: 1, hq: 0.5 }, wants: { econ: 0.5 } },
     value: { rig: 1.5 },
-    runner: state => perTurn(state, 0.4 * accessWorth(state, 'any'), 'runner'),
-    counters: { power: state => accessWorth(state, 'any') }, // An HQ or R&D access
+    runner: (state, code) => stockStream(state, code, 'power'),
+    counters: { power: state => accessWorth(state, 'any') }, // One spent: an HQ or R&D access (a held one: counterSteps' stock step)
   },
   // Nyusha "Sable" Sintashta: Symphonic Prodigy (a click the first successful run on the mark each turn)
   '33011': { synergy: { gives: { runs: 1, hq: 0.5, rd: 0.5 }, when: ['successfulRun'] } },

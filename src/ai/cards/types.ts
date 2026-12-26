@@ -475,8 +475,11 @@ export interface CardAI {
   /** Runner rig card that may spend one of its counters, when the Runner breaches one of `servers`, to access 1 more card
    * (Devadatta Drone on R&D; The Twinning on HQ or R&D): accessPrices.ts breachAccesses counts the access on a run there while a counter is left, and charges the
    * counter at its worth (counterValues.ts counterWorth). `most`: up to that many counters a breach, an access each
-   * (WAKE Implant: "remove up to 3 hosted power counters to access that many additional cards"); left out, 1. */
-  breachAccess?: { servers: string[]; counter: CounterType; most?: number };
+   * (WAKE Implant: "remove up to 3 hosted power counters to access that many additional cards"); left out, 1.
+   * `stock`: a card that keeps placing such counters (The Twinning, WAKE Implant): the counters placed a turn and the breaches
+   * a turn that can spend them. Its counters are then priced as a stock (counterValues.ts stockAccesses), each held one at
+   * what one more adds, not at a full access. */
+  breachAccess?: { servers: string[]; counter: CounterType; most?: number; stock?: { placed: (state: GameState) => number; breaches: (state: GameState) => number } };
   /** Runner rig card whose click ability at `ability` (its script's abilities index) breaches `server` outside a run, for a
    * hosted counter (Cataloguer: "[click], hosted power counter: Breach R&D", rule 6.9.5 breach with no run): the ranking
    * prices the use by the breach owner on the paid board, never walking the server's ice (runnerAI.ts scoreMain,

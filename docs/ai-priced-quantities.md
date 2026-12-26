@@ -109,7 +109,7 @@ Filled from the Runner audit (`/mnt/project-files/audits/2026-11-14-ai-runner/re
 | Share of the Runner's runs on a server (what a card there does on runs, Corp view) | `runShare` (src/ai/effectValues.ts:629, F268): PACE's measured shares, HQ and R&D theirs, Archives … | single owner since F268 (2026-12-14): downfall.ts's `runShareOf` (Cold Site Server's counter) … [names `upgradeValue`] |
 | A run toll on a root card's server (what the toll takes on one run there, Corp view) | no owner: `tollWorth` (F270) went with plan.tollStops (switch cleanup 2026-12-15, played off in the …) | | | F270 |
 | Where a program or resource goes | the install's own outcome (`evaluate`) | 2: `makeRoomInstalls` (runnerAI.ts:457), the generic prompt answer (prompts.ts:353-364). [names `trojanHostWorth`] | RUNNER-FLAT-NUMBERS |  |
-| A trojan's counters on its host (B3b, issue #68) | `trojanHostWorth` (`src/ai/counterValues.ts:66`), the entry's per-counter formula for a host; read … | 0. | | **DEBT for R-D:** encounters per horizon (a lone trojan's counters kept for later encounters are …) |
+| A trojan's counters on its host (B3b, issue #68) | `trojanHostWorth` (`src/ai/counterValues.ts:67`), the entry's per-counter formula for a host; read … | 0. | | **DEBT for R-D:** encounters per horizon (a lone trojan's counters kept for later encounters are …) |
 | The Runner's estimate of the Corp's need (credits to rez what guards the centrals and the agenda remotes) | `boardNeed`'s Runner branch (src/ai/valueModel.ts; ai-honest-runner-view; every Runner view in any …) [names `buildTarget`] | single. | VAL-RUNNER-BOARDNEED | ai-honest-runner-view |
 | The Runner's guess of the Corp's hidden cards (which Corp card is where, for a view) | `runnerUnknownSlots` + `dealRunnerUnknowns` (src/ai/runnerReply.ts; ai-honest-runner-view) … | single (determinize's own deal was lifted into the owner). | VAL-OPP-DECK-AVERAGE (Runner half) | ai-honest-runner-view |
 | What the Runner has seen of the Corp's cards (which installed or hidden Corp card it knows by identity) | Installed root cards: the engine's marks (`isRezzed`, `faceUp`, `runnerKnows`; set on access, rule …) [names `serverWorth`] | Single since B4a (ai-runner-hidden-zones): the map's entries for cards gone back to HQ, R&D or … [names `rdWorth`] | R0 count 1, D1/D3 … | ai-runner-seen (installed cards), ai-runner-hidden-zones (hidden zones) |
@@ -291,9 +291,9 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Caches, context:** `damageThreat`'s map (V20): by position (F3, 2026-11-26: valueModel …)
 
 ### V9. A counter
-- **Owner:** `counterWorth` (`src/ai/counterValues.ts:140`): one counter of a type on a card, by the card's `counterFormulas`, then its `counters` entry, then the step-1 default by type (`defaultWorth` (`src/ai/counterValues.ts:123`)). Several counters are read by the step (`counterSteps` (`src/ai/counterValues.ts:150`)): a card with a `firstCounter` entry (Audrey v2: 10) prices its first one there and the later ones at `counterWorth`.
+- **Owner:** `counterWorth` (`src/ai/counterValues.ts:141`): one counter of a type on a card, by the card's `counterFormulas`, then its `counters` entry, then the step-1 default by type (`defaultWorth` (`src/ai/counterValues.ts:124`)). Several counters are read by the step (`counterSteps` (`src/ai/counterValues.ts:151`)): a card with a `firstCounter` entry (Audrey v2: 10) prices its first one there and the later ones at `counterWorth`. A counter stock (a `breachAccess.stock` fact: The Twinning, WAKE Implant) is stepped by `stockAccesses` (`src/ai/counterValues.ts:190`): S(from + n) - S(from) accesses at `counterWorth`, and the card's own stream is S(0) (`stockStream` (`src/ai/counterValues.ts:205`)).
 - **Copies:** `counterWorthOf` (`src/ai/effectValues.ts:684`), for a card not on the board: reads …
-- **Readers:** `countersWorth` (`src/ai/counterValues.ts:161`), `counterWorth` … [at `counterWorth` (`src/ai/handValues.ts:151`), `counterWorth` (`src/ai/accessPrices.ts:808`), `counterWorth` (`src/ai/runner/cardCredits.ts:106`); names `takeRate`]
+- **Readers:** `countersWorth` (`src/ai/counterValues.ts:216`), `counterWorth` … [at `counterWorth` (`src/ai/handValues.ts:151`), `counterSteps` (`src/ai/accessPrices.ts:808`), `counterWorth` (`src/ai/runner/cardCredits.ts:106`); names `takeRate`]
 - **Dividends agendas (brief netrunner-ai/fixes/dividends rev 1, 2026-12-05):** the four …
 - **Counters an effect places (one owner, for the keeps' placesCounters facts):** … [at `countersPlacedWorth` (`src/ai/placedCounters.ts:29`), `hqAgendaInstallWorth` (`src/ai/handValues.ts:46`); names `playedWorth`]
 - **A turn-start placer (support build 2 loop 2, `plan.rezPlacement.rootReads`):** … [at `turnStartPlacerWorth` (`src/ai/effectValues.ts:721`); names `clickPrice`, `creditsLessCost`, `assetRisk`, `corpCardWorth`]
@@ -332,7 +332,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Readers:** `flatlineWorth` (`src/ai/damageClock.ts:103`), `stealWorth` (`src/ai/accessPrices.ts:70`), `flatlineWorth` … [at `flatlineWorth` (`src/ai/damageClock.ts:116`), `flatlineWorth` (`src/ai/evaluate.ts:632`), `sampledEndWorth` (`src/ai/runnerReply.ts:583`), `stealWinWorth` (`src/ai/accessPrices.ts:71`), `stealWins` (`src/ai/accessPrices.ts:445`), `stealWinWorth` (`src/ai/corp/pools.ts:178`), `stealSet` (`src/ai/corp/pools.ts:231`), `stealWins` (`src/ai/corp/pools.ts:245`); names `serverWorth`]
 
 ### V14. Hosted credits on a Corp card
-- **Owner:** `countersWorth` (`src/ai/counterValues.ts:161`) with type credit (V9's owner per counter), read for a rezzed unprofiled card in `corpCardWorth` as `countersWorth(state, card, 'credit')` (`src/ai/evaluate.ts:325`).
+- **Owner:** `countersWorth` (`src/ai/counterValues.ts:216`) with type credit (V9's owner per counter), read for a rezzed unprofiled card in `corpCardWorth` as `countersWorth(state, card, 'credit')` (`src/ai/evaluate.ts:325`).
 - **Copies:** with no state, `hosted * P(K.hostedCreditCounter)` (`src/ai/evaluate.ts:325`) 0.6 a … [names `payoutWorth`]
 
 ### V15. A Runner rig card's worth installed (not an icebreaker)
@@ -465,12 +465,12 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 
 | count | value |
 |---|--:|
-| hand-set literals in the valuation layer (val-lits.mjs: table + scattered) | 1654 (1547 + 107) |
+| hand-set literals in the valuation layer (val-lits.mjs: table + scattered) | 1654 (1546 + 108) |
 | quantities with one named owner (V1 to V26) | 26 |
 | live copies, all quantities (the live lines of "Copy lines") | 25 |
 | other copy lines, by kind (not counted) | gone 9, reader 7, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 2 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 33234 |
+| lines of src/ai | 33312 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 0, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->

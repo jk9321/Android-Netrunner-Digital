@@ -10,6 +10,7 @@ import { hostedTrojans, plannedSubroutines } from './subroutineCosts';
 import { mean, memo } from './valueModel';
 import { P } from './pricing';
 import { K } from './params';
+import { lock, perTurn } from './effectValues';
 
 /**
  * A counter is worth what it does on the card it sits on (Jeff's rule)
@@ -150,8 +151,62 @@ export function counterWorth(state: GameState, card: CardInstance, type: Counter
 export function counterSteps(state: GameState, card: CardInstance, type: CounterType, from: number, n: number, clockReads = false): number {
   if (n <= 0) return 0;
   const later = counterWorth(state, card, type, clockReads);
+  const stock = stockOf(card.cardCode, type);
+  if (stock) return later * (stockAccesses(state, stock, from + n) - stockAccesses(state, stock, from));
   const first = from <= 0 ? FIRST_COUNTER[card.cardCode]?.[type] : undefined;
   return first === undefined ? n * later : first + (n - 1) * later;
+}
+
+type Stock = { placed: (state: GameState) => number; breaches: (state: GameState) => number; most: number };
+
+/** A card whose `type` counters are a stock (CardAI breachAccess.stock), with its cap a breach; undefined otherwise. */
+function stockOf(code: string, type: CounterType): Stock | undefined {
+  const use = CARDS[code]?.breachAccess;
+  return use?.stock && use.counter === type ? { ...use.stock, most: use.most ?? 1 } : undefined;
+}
+
+/** Each turn ahead's share of a payout, perTurn's own steps for the Runner with servers locking down (lock); once per state. */
+const stockTurns = (state: GameState): number[] =>
+  memo(state, 'stockTurns', () => {
+    const steps: number[] = [];
+    // perTurn stops at the turns left, so its steps end there; 60 only bounds the loop past any game's turns left
+    for (let t = 1, before = 0; t <= 60; t++) {
+      const upTo = perTurn(state, 1, 'runner', 0, t, 1, lock());
+      if (upTo - before <= 0) break;
+      steps.push(upTo - before);
+      before = upTo;
+    }
+    return steps;
+  });
+
+/**
+ * S(h): the accesses a stock of `h` counters turns into over perTurn's turns. Each turn the card places `placed`, then
+ * spends what it holds up to `most` on each of its `breaches`, each turn at perTurn's share. The installed card's stream is
+ * S(0); a held counter is worth S(h) - S(h-1), near 0 once the stock outruns the breaches that spend it. The placements
+ * come from the board now (The Twinning: an installed card that holds credits), which overstates them on turns the Runner
+ * spends none, so a held counter reads a little cheaper than it is; the rate measured in play is not used (it was measured
+ * while the Runner held its counters).
+ */
+export function stockAccesses(state: GameState, stock: Stock, h: number): number {
+  const placed = stock.placed(state);
+  const spend = stock.most * stock.breaches(state);
+  let held = h;
+  let accesses = 0;
+  for (const share of stockTurns(state)) {
+    held += placed;
+    const spent = Math.min(held, spend);
+    held -= spent;
+    accesses += spent * share;
+  }
+  return accesses;
+}
+
+/** An uninstalled or installed stock card's own stream in credits, S(0) x one spent counter's worth (its `runner` entry). */
+export function stockStream(state: GameState, code: string, type: CounterType): number {
+  const stock = stockOf(code, type);
+  if (!stock) return 0;
+  const probe = { cardCode: code, instanceId: 'probe', tokens: {} } as unknown as CardInstance;
+  return counterWorth(state, probe, type) * stockAccesses(state, stock, 0);
 }
 
 /** Whether the first counter of `type` on this card has its own price (firstCounter): its count is then part of a trash's price. */
