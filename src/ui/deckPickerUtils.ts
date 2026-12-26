@@ -58,13 +58,31 @@ export function remember(key: string, value: string) {
 export const other = (side: SideCode): SideCode => (side === 'corp' ? 'runner' : 'corp');
 export const sideName = (side: SideCode) => (side === 'corp' ? 'Corp' : 'Runner');
 
+/** Official NSG Visual Assets v1.5 faction symbol path under public/faction-glyphs/ (CC BY-ND 4.0). */
+const FACTION_GLYPH_FILES: Record<string, string> = {
+  'haas-bioroid': 'haas-bioroid.png',
+  jinteki: 'jinteki.png',
+  nbn: 'nbn.svg',
+  'weyland-consortium': 'weyland-consortium.svg',
+  anarch: 'anarch.svg',
+  criminal: 'criminal.svg',
+  shaper: 'shaper.svg',
+};
+
+export function factionGlyphUrl(faction: string): string | null {
+  const file = FACTION_GLYPH_FILES[faction];
+  return file ? `/faction-glyphs/${file}` : null;
+}
+
 export const choiceClass = (on: boolean) =>
-  `min-h-[40px] px-3.5 rounded-[3px] border text-sm ${
-    on ? 'bg-slate-200 border-slate-200 text-black font-bold' : 'bg-[#080d14] border-slate-700 text-slate-300 hover:border-slate-500'
+  `min-h-[36px] px-3.5 rounded-[5px] border text-xs md:text-sm transition-colors ${
+    on
+      ? 'bg-slate-200/15 border-slate-400/55 text-white font-semibold'
+      : 'bg-transparent border-transparent text-slate-400 hover:text-slate-200'
   }`;
 
 export const goClass =
-  'w-full md:w-[260px] min-h-[54px] px-6 rounded-[3px] bg-amber-400 hover:bg-amber-300 text-black font-cyber normal-case text-lg font-bold flex items-center justify-center gap-2 active:translate-y-[1px] disabled:opacity-40 disabled:cursor-not-allowed';
+  'picker-launch-btn w-full md:w-[248px] min-h-[48px] px-6 rounded-[6px] border border-amber-300/80 border-b-2 border-b-amber-700 text-black font-cyber normal-case text-xl font-bold flex items-center justify-center gap-2 active:translate-y-[1px] transition-all disabled:opacity-40 disabled:cursor-not-allowed';
 
 export interface DeckSummary {
   deck: DeckList;

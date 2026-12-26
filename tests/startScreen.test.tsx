@@ -68,7 +68,7 @@ function render(mode: PlayMode, opts: { role?: OnlineRole; lobby?: LobbyInfo; ho
 }
 
 /** The chosen decks' headings, in order. */
-const columns = (html: string) => [...html.matchAll(/<h2 class="font-mono[^"]*">([^<]*)<\/h2>/g)].map(m => m[1]);
+const columns = (html: string) => [...html.matchAll(/<h2 [^>]*>([^<]*)<\/h2>/g)].map(m => m[1]);
 const has = (html: string, testId: string) => html.includes(`data-testid="${testId}"`);
 
 /** The deck entry's opening tag. */
@@ -385,6 +385,38 @@ describe('Deck picker format badges', () => {
     );
     expect(html).toContain('data-testid="format-syndicate-starter" data-format="casual">Casual<');
     expect(html).toContain('data-testid="format-catalyst-starter" data-format="casual">Casual<');
+  });
+
+  it('renders official NSG faction Corner Crests on non-neutral decks and asymmetric Corp/Runner deck slots', () => {
+    const beta = betaDefaultDecks();
+    const hbDeck = beta.find(d => d.side === 'corp' && summarize(d).faction === 'haas-bioroid')!;
+    const shaperDeck = beta.find(d => d.side === 'runner' && summarize(d).faction === 'shaper')!;
+    const html = renderToStaticMarkup(
+      <DeckPicker
+        initialCorpDeckId={hbDeck.id}
+        initialRunnerDeckId={shaperDeck.id}
+        onStart={() => {}}
+        initialMode="computer"
+      />,
+    );
+    expect(html).toContain('picker-split-ambient');
+    expect(html).toContain('corp-glass-panel');
+    expect(html).toContain('picker-runner-slot');
+    expect(html).toContain('src="/faction-glyphs/haas-bioroid.png"');
+    expect(html).toContain('src="/faction-glyphs/shaper.svg"');
+    expect(html).toContain('data-testid="faction-crest-corp"');
+    expect(html).toContain('data-testid="faction-crest-runner"');
+    // Neutral starter decks omit the faction crest cleanly
+    const starterHtml = renderToStaticMarkup(
+      <DeckPicker
+        initialCorpDeckId={corpStarter.id}
+        initialRunnerDeckId={runnerStarter.id}
+        onStart={() => {}}
+        initialMode="computer"
+      />,
+    );
+    expect(starterHtml).not.toContain('data-testid="faction-crest-corp"');
+    expect(starterHtml).not.toContain('data-testid="faction-crest-runner"');
   });
 });
 
