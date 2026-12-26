@@ -65,8 +65,8 @@ interface DeckPickerProps {
   /** The site's first screen: only the ways to play, and the decks once one is picked. */
   opening?: boolean;
   onStart: (corpDeck: DeckList, runnerDeck: DeckList, ai: SideCode | null, difficulty: Difficulty) => void;
-  /** Hosted or joined an online game: the session to play it with. */
-  onOnline?: (session: OnlineSession) => void;
+  /** Hosted or joined an online game: the session to play it with (plus the player's own deck for start-of-game art warming). */
+  onOnline?: (session: OnlineSession, myDeck?: DeckList) => void;
   /** Opened from an invite link (/play/K7QM-2X): Join, with this code filled in and looked up. */
   joinCode?: string | null;
   /** The person left the invite link's Join screen: the address goes back to /. */
@@ -510,7 +510,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
               const res = await createGame({ side: hostSide, deck, format: hostFormat, playerId: playerId() }, lobbyFetch);
               setBusy(null);
               if (res.ok) rememberPlayedDecks([deck.id]);
-              if (res.ok) onOnline({ ...res.session, inviting: true, deckName: deck.name, format: hostFormat });
+              if (res.ok) onOnline({ ...res.session, inviting: true, deckName: deck.name, format: hostFormat }, deck);
               else setOnlineError(res);
             }}
             onJoinGame={async () => {
@@ -522,7 +522,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
               const res = await joinGame(lobby.code, { deck, playerId: playerId() }, lobbyFetch);
               setBusy(null);
               if (res.ok) rememberPlayedDecks([deck.id]);
-              if (res.ok) onOnline(res.session);
+              if (res.ok) onOnline(res.session, deck);
               else setOnlineError(res);
             }}
           >
