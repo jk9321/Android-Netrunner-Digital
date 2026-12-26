@@ -651,8 +651,8 @@ export class SimpleCorpAI implements Agent {
   /**
    * The engine deck's play (enginePlay) stands over the look-ahead's pick, which gets no vote, only where engineOverrides
    * allows it and never over a firm pick: one that starts a line winning this turn (its money or click may be the win's)
-   * or the run-stopper upgrade's install. The
-   * look-ahead's remembered line for the pick it replaced is not followed after: turnPlanner.ts planTurn follows a
+   * or the run-stopper upgrade's turn, whether the install or a kill set-up the look-ahead picked over it is played
+   * (a kill being set up is not replaced by an engine install). The look-ahead's remembered line for the pick it replaced is not followed after: turnPlanner.ts planTurn follows a
    * remembered step only at the board key it was planned for, and the replaced move leaves another board.
    */
   private engine(state: GameState, view: GameState, own: GameAction): GameAction {
@@ -1260,7 +1260,8 @@ export function rulesIceServers(state: GameState, card: CardInstance): string[] 
 
 /**
  * The main phase's candidates: `reflex`, the first is played unjudged; `wins`, it starts a line that wins this turn;
- * `firm`, the engine play does not stand over it (the run-stopper upgrade's install).
+ * `firm`, the engine play does not stand over the decision's pick (the run-stopper upgrade's install, or a kill set-up
+ * the look-ahead picked over it).
  */
 interface Candidates {
   actions: GameAction[];
