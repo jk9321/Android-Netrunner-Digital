@@ -604,7 +604,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Ballista
   '30062': { synergy: { gives: { ice: 1 } } },
   // Pharos
-  '30063': { synergy: { gives: { ice: 1, tags: 0.5 }, wants: { advance: 0.5 } } },
+  '30063': { counterBonus: true, synergy: { gives: { ice: 1, tags: 0.5 }, wants: { advance: 0.5 } } },
   // Government Subsidy
   '30064': { printedGain: 15, synergy: { gives: { econ: 2 } } },
   // Retribution

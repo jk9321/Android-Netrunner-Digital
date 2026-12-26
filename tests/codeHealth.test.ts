@@ -645,7 +645,7 @@ describe('AI code health (audit guards)', () => {
         'iceValues.ts#countRezBudget': CORP,
         'iceValues.ts#iceWorthOf': `${CORP}; its Runner view (iceValues.ts:65) listed`,
         'iceValues.ts#placedIceWorth': `${CORP}: an ice in R&D, priced installed (V4's deckPlayedWorth through placedIce, Corp view only)`,
-        'iceValues.ts#counteredCost': `${CORP}: the ice counter owner's break cost at its threshold (V25)`,
+        'iceValues.ts#breakCostAt': `${CORP}: the break cost at a count of hosted counters, read by the ice counter owner (counteredCost, V25) and the ice counter rule (corp/iceFinish.ts)`,
         'iceValues.ts#iceBreaks': `${CORP}: protectsIn's summed break costs`,
         'iceValues.ts#protects': CORP,
         'effectValues.ts#priceIce': "Vantage Point's sum, behind the re-entry guard (the same debt row)",

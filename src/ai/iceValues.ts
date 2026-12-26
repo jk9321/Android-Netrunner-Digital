@@ -172,6 +172,14 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
  */
 export const ICE_COUNTER_THRESHOLD = 3;
 
+/** The hosted advancement counters at which this ice gets its printed bonus. */
+export const counterThreshold = (ice: CardInstance): number => CARDS[ice.cardCode]?.subroutinesAtCounters?.atLeast ?? ICE_COUNTER_THRESHOLD;
+
+/** The ice's break cost as rezzed at `counters` hosted advancement counters, at most the stop. */
+export function breakCostAt(state: GameState, ice: CardInstance, counters: number): number {
+  return Math.min(iceStop(state), iceCost(state, asRezzed(state, ice, counters)));
+}
+
 /**
  * Owner of advancement counters on ice (docs/ai-priced-quantities.md, "advancement counters on ice"): an installed ice's break
  * cost in the Corp's view with what its hosted counters carry, read by iceWorth and placedIceWorth, so ADVANCE, every
@@ -194,13 +202,13 @@ export const ICE_COUNTER_THRESHOLD = 3;
 function counteredCost(state: GameState, turn: GameState, ice: CardInstance, now: number, scale: (cost: number, delta: number) => number, own: number, installed: boolean): number {
   if (runnerFrame()) return scale(now, 0);
   const n = ice.advancementCounters;
-  const at = CARDS[ice.cardCode]?.subroutinesAtCounters?.atLeast ?? ICE_COUNTER_THRESHOLD;
+  const at = counterThreshold(ice);
   const ownAt = (k: number) => (k >= at ? own * (CARDS[ice.cardCode]?.thresholdWorth?.(state, ice) ?? 0) : 0);
   const worth = scale(now, 0) + ownAt(n);
   if (!installed || n >= at || !isAdvanceable(ice)) return worth;
   const tempo = advanceTempo(turn, at - n); // the advances are the Corp's, from the board as it stands (its turn and clicks)
   // At the threshold the server's ice costs more in all, so what this ice protects is that much less of it (protects' delta)
-  const then = Math.min(iceStop(state), iceCost(state, asRezzed(state, ice, at)));
+  const then = breakCostAt(state, ice, at);
   const top = scale(then, then - now) + ownAt(at);
   const ahead = top - worth - tempo.price;
   return ahead > 0 ? worth + tempo.waited * ahead : worth;
