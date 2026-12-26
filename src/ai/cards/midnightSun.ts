@@ -3,7 +3,6 @@ import { isBioroid } from '../../core/engine/ice';
 import { installedCorpCards } from '../../core/scripts/cardHelpers';
 import { cardRate } from '../valueModel';
 import { accessWorth, centralSuccess, PACE, perTurn, sabotageWorth } from '../effectValues';
-import { stockStream } from '../counterValues';
 import { installedRunnerCards } from '../../core/engine/damage';
 import { counters } from '../../core/engine/cardEffects';
 import { damageAfterClock, damageEachTurn, damageWorth, handSlotGain, isOpenScoreHit } from '../damageClock';
@@ -137,7 +136,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     },
     synergy: { gives: { rd: 1, hq: 0.5 }, wants: { econ: 0.5 } },
     value: { rig: 1.5 },
-    runner: (state, code) => stockStream(state, code, 'power'),
+    runner: state => perTurn(state, 0.4 * accessWorth(state, 'any'), 'runner'),
     counters: { power: state => accessWorth(state, 'any') }, // One spent: an HQ or R&D access (a held one: counterSteps' stock step)
   },
   // Nyusha "Sable" Sintashta: Symphonic Prodigy (a click the first successful run on the mark each turn)

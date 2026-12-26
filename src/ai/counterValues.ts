@@ -181,8 +181,8 @@ const stockTurns = (state: GameState): number[] =>
 
 /**
  * S(h): the accesses a stock of `h` counters turns into over perTurn's turns. Each turn the card places `placed`, then
- * spends what it holds up to `most` on each of its `breaches`, each turn at perTurn's share. The installed card's stream is
- * S(0); a held counter is worth S(h) - S(h-1), near 0 once the stock outruns the breaches that spend it. The placements
+ * spends what it holds up to `most` on each of its `breaches`, each turn at perTurn's share. A held counter is worth
+ * S(h) - S(h-1), near 0 once the stock outruns the breaches that spend it. The placements
  * come from the board now (The Twinning: an installed card that holds credits), which overstates them on turns the Runner
  * spends none, so a held counter reads a little cheaper than it is; the rate measured in play is not used (it was measured
  * while the Runner held its counters).
@@ -199,14 +199,6 @@ export function stockAccesses(state: GameState, stock: Stock, h: number): number
     accesses += spent * share;
   }
   return accesses;
-}
-
-/** An uninstalled or installed stock card's own stream in credits, S(0) x one spent counter's worth (its `runner` entry). */
-export function stockStream(state: GameState, code: string, type: CounterType): number {
-  const stock = stockOf(code, type);
-  if (!stock) return 0;
-  const probe = { cardCode: code, instanceId: 'probe', tokens: {} } as unknown as CardInstance;
-  return counterWorth(state, probe, type) * stockAccesses(state, stock, 0);
 }
 
 /** Whether the first counter of `type` on this card has its own price (firstCounter): its count is then part of a trash's price. */

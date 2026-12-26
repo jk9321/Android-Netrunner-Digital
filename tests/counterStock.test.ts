@@ -9,7 +9,7 @@ import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { breachAccesses } from '../src/ai/accessPrices';
 import { counterSteps, counterWorth, countersWorth } from '../src/ai/counterValues';
-import { lock, perTurn, runnerEffect } from '../src/ai/effectValues';
+import { lock, perTurn } from '../src/ai/effectValues';
 import { newGame, startRunnerTurn } from './helpers';
 
 // The Twinning and WAKE Implant keep placing power counters and spend them on breaches (The Twinning: 1 the first time
@@ -63,16 +63,6 @@ describe('a counter stock (The Twinning, WAKE Implant)', () => {
     // a breach of HQ spends 2 of the 3: its cost is the worth the stock loses
     const cost = runner(s, () => breachAccesses(s, 'hq').cost);
     expect(cost).toBeCloseTo(w3 - w1, 9);
-  });
-
-  it("prices the installed card's own stream at S(0): the counters it will place, at a spent counter's worth", () => {
-    for (const code of [TWINNING, WAKE]) {
-      const { s, card } = board(code, 0, true);
-      const [stream, held1] = runner(s, () => [runnerEffect(s, code, card) ?? 0, counterSteps(s, card, 'power', 0, 1)]);
-      expect(stream, code).toBeGreaterThan(0);
-      // a counter on top of a stream that already spends at its cap adds less than the stream's first turn
-      expect(held1, code).toBeLessThan(runner(s, () => counterWorth(s, card, 'power')));
-    }
   });
 });
 

@@ -4,7 +4,6 @@ import { tsakhiaChosenKey, tsakhiaPending } from '../../core/engine/flags';
 import { runnerPorts } from '../runnerPorts';
 import { cardRate, flatlineWorth } from '../valueModel';
 import { accessWorth, counterWorthOf, lock, PACE, perTurn, runSuccess, sabotageWorth } from '../effectValues';
-import { stockStream } from '../counterValues';
 import { handSlotGain, coreStep, damageAfterClock, damageWorth, handSlotTurn, survivesClock } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { turnStartDamage } from './answers';
@@ -176,7 +175,8 @@ export const PARHELION: Record<string, CardAI> = {
     },
     synergy: { gives: { rd: 1.5 }, wants: { hq: 1 }, when: ['successfulRun'] },
     value: { rig: 1.5 },
-    runner: (state, code) => stockStream(state, code, 'power'),
+    // A counter on each successful HQ run, each an R&D card
+    runner: (state, code) => perTurn(state, PACE.runs * PACE.hqShare * runSuccess(state, 'hq') * counterWorthOf(state, code, 'power'), 'runner'),
     counters: { power: state => accessWorth(state, 'rd') }, // One spent: an R&D access (a held one: counterSteps' stock step)
   },
   // Zenit Chip JZ-2MJ
