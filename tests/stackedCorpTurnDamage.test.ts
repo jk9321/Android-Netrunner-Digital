@@ -16,6 +16,8 @@ import { inDecision } from './helpers/pricing';
 const FUJII = '34040'; // 5/3: 2 net damage as it is scored
 const AZEF = '33058'; // 3/2: 2 meat damage as it is scored
 const SEND_A_MESSAGE = '30069'; // 5/3
+const HUB = '30070'; // 3/1, no damage
+const BLOOD = '33039'; // requirement: the cards in the grip
 const GIOAN = '35051'; // 1 net damage, 1 more a power counter (up to 2), as the Corp scores
 const MEASURED_RESPONSE = '35078'; // 4 meat damage after a successful run, threat 4
 const NEUROSPIKE = '30049'; // X net damage, X the points scored this turn
@@ -119,14 +121,27 @@ describe('the chance of a score counts the cards that place counters', () => {
   });
 
   it('a hidden card left unscored at the end of the Corp turn is not an agenda its counters finish', () => {
-    // Half the unseen agendas are Azef (requirement 3), half Fujii (5): on 3 counters only Fujii is left, on 2 both are
+    // Half the unseen agendas are Superconducting Hub (requirement 3), half Fujii (5): on 3 counters only Fujii is left, on 2 both are
     const at = (counters: number, code: string) => {
-      const s = board({ rd: [AZEF, AZEF, FUJII, FUJII], up: [{ code: HEDGE_FUND, server: 'remote-1', counters }] });
+      const s = board({ rd: [HUB, HUB, FUJII, FUJII], up: [{ code: HEDGE_FUND, server: 'remote-1', counters }] });
       Object.assign(s.corp.servers['remote-1'].root[0], { isRezzed: false, faceUp: false });
       return inDecision(s, 'runner', () => scoreOdds(s, 5, { codes: [code] }));
     };
-    expect(at(2, AZEF)).toBeCloseTo(at(2, FUJII));
-    expect(at(3, AZEF)).toBe(0);
+    expect(at(2, HUB)).toBeCloseTo(at(2, FUJII));
+    expect(at(3, HUB)).toBe(0);
     expect(at(3, FUJII)).toBeCloseTo(2 * at(2, FUJII));
+  });
+
+  it('a finished agenda whose own score does damage can still be there, held for the kill', () => {
+    // Beside a Phật at 3 damage: a hidden card is Fujii or Blood in the Water; Fujii's own 2 kill 4 cards at 4 counters and at 5
+    const read = (counters: number) => {
+      const s = board({ rd: [FUJII, FUJII, BLOOD, BLOOD], up: [{ code: HEDGE_FUND, server: 'remote-1', counters }, { code: GIOAN, server: 'remote-2', power: 2 }] });
+      Object.assign(s.corp.servers['remote-1'].root[0], { isRezzed: false, faceUp: false });
+      return inDecision(s, 'runner', () => [scoreOdds(s, 4, { codes: [FUJII] }), flatlineOdds(s, 4, true)]);
+    };
+    const [four, five] = [read(4), read(5)];
+    expect(four[1]).toBeGreaterThan(0.2);
+    expect(five[0]).toBeCloseTo(four[0]);
+    expect(five[1]).toBeCloseTo(four[1]);
   });
 });
