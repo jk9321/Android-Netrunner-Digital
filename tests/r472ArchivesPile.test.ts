@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
-import { type GameAction, type GameState, createInitialGameState, executeAction } from '../src/core';
+import { type GameAction, type GameState, cardDef, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 import { serverValue } from '../src/ai/breachWorth';
@@ -49,9 +49,11 @@ describe('R-472: an open Archives pile', () => {
 
   it('every unseen card counts: the breach rises with each card past 3 (no cap)', () => rises(n => archives(pile(n))));
 
+  // Without the Simulchip in hand: put down it reloads the dry Propeller for the Tree Line on HQ (keptInstall.ts), worth more than any of these
   it('with 7 unseen cards the last click looks at Archives; with 1 it does not', () => {
-    expect(top(pile(7))).toBe('run archives');
-    expect(top(pile(1))).not.toBe('run archives');
+    const noChip = (n: number) => { const s = pile(n); s.runner.grip = s.runner.grip.filter(c => cardDef(c).title !== 'Simulchip'); return s; };
+    expect(top(noChip(7))).toBe('run archives');
+    expect(top(noChip(1))).not.toBe('run archives');
   });
 
   it('behind ice the cap is gone too: the breach rises with each card, each at the iced share (above the open one)', () => {
