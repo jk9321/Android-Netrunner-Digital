@@ -3,11 +3,11 @@
  * credits, Méliès U's secret side, the sabotage pick, PT Untaian's counter, the Corp's turn-start draw
  * option, the Archives shuffle, and the picks of Balanced Coverage, The Holo Man, Peer Review and IP Enforcement.
  */
-import { CardInstance, GameState, Prompt, SideCode, activePrompt, advancementRequirement, cardDef, findCardAnywhere } from '../core';
+import { CardInstance, GameState, Prompt, ServerState, SideCode, activePrompt, advancementRequirement, cardDef, findCardAnywhere } from '../core';
 import { certainHandCards } from '../core/engine/helpers';
 import { evaluate } from './evaluate';
 import { CARDS } from './cards';
-import { PACE, placedCounterWorth } from './effectValues';
+import { PACE, nextTurnDraw, placedCounterWorth } from './effectValues';
 import { RunnerMemory } from './runs';
 import { corpPorts } from './corpPorts';
 import { availableCredits } from '../core/engine/cardEffects';
@@ -186,6 +186,22 @@ export function holoManMove(state: GameState, prompt: Extract<Prompt, { kind: 'e
     );
   let best = { id: 'no', pull: here ? pull(here) : 0 };
   for (const o of prompt.options) if (o.id !== 'no' && pull(o.id) > best.pull) best = { id: o.id, pull: pull(o.id) };
+  return best.id;
+}
+
+/**
+ * Where an upgrade that may move as the Corp's turn ends goes (Adrian Seis, Vovô Ozetti, Isaac Liberdade): the server the
+ * Runner's next turn is likeliest to take the most from (nextTurnDraw). 'no' (stay) unless another server is ahead of its
+ * own. On HQ it tells a watching player that an agenda is held, as it does on a remote: accepted.
+ */
+export function turnEndMove(state: GameState, prompt: Extract<Prompt, { kind: 'effect_choice' }>): string {
+  const self = prompt.source.instanceId;
+  const draw = (server?: ServerState) => (server ? nextTurnDraw(state, server, self) : 0);
+  let best = { id: 'no', draw: draw(Object.values(state.corp.servers).find(v => v.root.some(c => c.instanceId === self))) };
+  for (const o of prompt.options) {
+    const there = o.id === 'no' ? 0 : draw(state.corp.servers[o.id]);
+    if (there > best.draw) best = { id: o.id, draw: there };
+  }
   return best.id;
 }
 

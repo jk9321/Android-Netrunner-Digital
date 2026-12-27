@@ -644,6 +644,13 @@ function slotAccess(state: GameState, server: ServerState, self: string): number
 }
 
 /**
+ * What the Runner's next turn is likely to take from a server, as the Corp knows it, `self` not counted: its share of the
+ * runs (runShare) times one access there, HQ as it is now (centralAccess hqNow), the rest slotAccess.
+ */
+export const nextTurnDraw = (state: GameState, server: ServerState, self: string): number =>
+  runShare(state, server.id, self) * (server.id === 'hq' ? centralAccess(state, 'runner').hqNow : slotAccess(state, server, self));
+
+/**
  * Runner rig cards that aren't icebreakers, in credits, installed: each card's `runner` entry in src/ai/cards/, plus the
  * memory the card gives (the engine's own count, the script's modifiers.memory that memoryLimit adds) at muWorth each. The
  * one owner of a card's "+N MU": the entries price only the rest (tests/r395MuOwner.test.ts).

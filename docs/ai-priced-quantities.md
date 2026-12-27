@@ -255,7 +255,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 
 ### V6. An installed agenda
 - **Owner:** `agendaWorth` (`src/ai/evaluate.ts:382`): its points on the clock if it stands through …
-- **Copies:** none since V-B B6: `placedCounterWorth`'s agenda share … [at `placedCounterWorth` (`src/ai/effectValues.ts:759`); names `agendaWorth`]
+- **Copies:** none since V-B B6: `placedCounterWorth`'s agenda share … [at `placedCounterWorth` (`src/ai/effectValues.ts:766`); names `agendaWorth`]
 - **Not copies (a different quantity, the stake of losing an agenda, both sides' points; the Corp row …**) [at `serverStake` (`src/ai/iceValues.ts:308`), `plannedStake` (`src/ai/iceValues.ts:345`), `openAgendaLoss` (`src/ai/runnerReply.ts:501`)]
 - **Readers:** `agendaWorth` (`src/ai/evaluate.ts:593`), `agendaWorth` (`src/ai/evaluate.ts:593`), `agendaWorth` (`src/ai/handValues.ts:50`).
 - **Caches, context:** none of its own; reads `stealOdds` and `runSuccess` (`memo`). Context: `plan.openSteal`, `plan.oracle.safestRemote`, `K.corpPoints`.
@@ -293,11 +293,11 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 
 ### V9. A counter
 - **Owner:** `counterWorth` (`src/ai/counterValues.ts:140`): one counter of a type on a card, by the card's `counterFormulas`, then its `counters` entry, then the step-1 default by type (`defaultWorth` (`src/ai/counterValues.ts:123`)). Several counters are read by the step (`counterSteps` (`src/ai/counterValues.ts:150`)): a card with a `firstCounter` entry (Audrey v2: 10) prices its first one there and the later ones at `counterWorth`. A counter stock (a `breachAccess.stock` fact: The Twinning, WAKE Implant) is stepped by `stockAccesses` (`src/ai/counterValues.ts:189`): S(from + n) - S(from) accesses at `counterWorth`.
-- **Copies:** `counterWorthOf` (`src/ai/effectValues.ts:668`), for a card not on the board: reads …
+- **Copies:** `counterWorthOf` (`src/ai/effectValues.ts:675`), for a card not on the board: reads …
 - **Readers:** `countersWorth` (`src/ai/counterValues.ts:207`), `counterWorth` … [at `counterWorth` (`src/ai/handValues.ts:151`), `counterSteps` (`src/ai/accessPrices.ts:821`), `counterWorth` (`src/ai/runner/cardCredits.ts:106`); names `takeRate`]
 - **Dividends agendas (brief netrunner-ai/fixes/dividends rev 1, 2026-12-05):** the four …
 - **Counters an effect places (one owner, for the keeps' placesCounters facts):** … [at `countersPlacedWorth` (`src/ai/placedCounters.ts:29`), `hqAgendaInstallWorth` (`src/ai/handValues.ts:46`); names `playedWorth`]
-- **A turn-start placer (support build 2 loop 2, `plan.rezPlacement.rootReads`):** … [at `turnStartPlacerWorth` (`src/ai/effectValues.ts:705`); names `clickPrice`, `creditsLessCost`, `assetRisk`, `corpCardWorth`]
+- **A turn-start placer (support build 2 loop 2, `plan.rezPlacement.rootReads`):** … [at `turnStartPlacerWorth` (`src/ai/effectValues.ts:712`); names `clickPrice`, `creditsLessCost`, `assetRisk`, `corpCardWorth`]
 - **Caches, context:** none.
 
 ### V10. An effect over turns (a card's income or effect, turn by turn)
@@ -319,7 +319,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Copies:**
   - `econValue` was deleted in V-B B2 (ruling 3): its readers (`rez.ts` server importance and …) [at `isEconAsset` (`src/ai/cardValues.ts:59`)]
   - `upgradeValue` (`src/ai/cardValues.ts:64`): `K.econScale` x the formula's `[remote, central]`, or … [names `corpKeepValue`]
-  - `rezzedWorth` (`src/ai/effectValues.ts:702`): the worth once rezzed less the rez cost (an entry's …) [at `rezzedWorth` (`src/ai/rezTiming.ts:134`); names `corpKeepValue`]
+  - `rezzedWorth` (`src/ai/effectValues.ts:693`): the worth once rezzed less the rez cost (an entry's …) [at `rezzedWorth` (`src/ai/rezTiming.ts:134`); names `corpKeepValue`]
   - `unrezzedWorth` with `iced` true is never asked: the owner's bare price is compared against it (V10's self-disagreement).
   - The flat CARD_VALUES `keep` with no state (the owner's last branch, and `serverStake`'s `corpKeepValue` (`src/ai/iceValues.ts:337`), which leaves the state out on purpose to cut a value loop). Comparable: against `corpKeepValue(code, state)`.
 - **The two V-B columns** (the log, ruling 10): for each of the 48 formula cards, the worth as today …
@@ -403,14 +403,14 @@ V-B B1 re-baseline (recount VA-COPY-COUNT-BASELINE, ruling 13): the count is the
 | V7 | Arruaceiras Crew's flat tag | `cardTag` (`src/ai/cards/liberation.ts:580`) | reader | was the flat 3; since B5 (arm F, `cardTag`: on the board) reads the owner's difference … | done (B5) |
 | V7 | Friend of a Friend's flat tag | `cardTag` (`src/ai/cards/liberation.ts:595`) | reader | was the flat 3; since B5 (arm F, `cardTag`: on the board) reads the owner's difference … | done (B5) |
 | V7 | Borrowed Goods' flat tag | `cardTag` (`src/ai/cards/vantagePoint.ts:149`) | reader | was the flat 3; in the hand or deck the flat 3 through `cardTag`; on the board 0, its install tag already taken (B5 arm F, red team minor 4) | done (B5) |
-| V9 | a counter on a card not on the board | `counterWorthOf` (`src/ai/effectValues.ts:670`) | live | not the same quantity unless an honest instance is shown (ruling 17); one default for an unlisted counter (B6) | B6 |
+| V9 | a counter on a card not on the board | `counterWorthOf` (`src/ai/effectValues.ts:677`) | live | not the same quantity unless an honest instance is shown (ruling 17); one default for an unlisted counter (B6) | B6 |
 | V9 | Cookbook's virus counters at the flat default | `K.virusCounter` (`src/ai/cards/systemGateway.ts:216`) | live | found by the recount of 2026-11-17 (VB-V9-COOKBOOK): every virus program in grip and stack at the … | Runner rework |
 | V10 | x a turn at the 0.06 guess | `perTurn` (`src/ai/valueModel.ts:642`) | live | owner has a bug for Corp assets (ruled correction, ruling 5): done in B3, the 18 asset formulas … [names `assetRisk`] | B3 (assets, done); V-C (the rest) |
 | V10 | hosted credits paid out (Nico Campaign, Otto Campaign, Anthill Excavation Contract) | `paidOut` | gone | deleted in F356: a rezzed profiled card's credits left read the owner, `payoutWorth` (`src/ai/evaluate.ts:323`) | F356, done |
 | V11 | the stateless board-card fallback | `corpCardValue flat (loop)` (`src/ai/evaluate.ts:285`) | live | loop guard | none |
 | V12 | the econ install score | `isEconAsset` (`src/ai/cardValues.ts:59`) | gone | deleted in B2: the price was never read, only whether it existed; | B2 (done) |
 | V12 | an upgrade by kind of server | `upgradeValue` (`src/ai/cardValues.ts:64`) | live | not the same quantity (ruling 15) | none |
-| V12 | the worth once rezzed less the cost | `rezzedWorth` (`src/ai/effectValues.ts:702`) | live | generic branch: owner is right already; the two instance rules: not the same quantity (ruling 4) | none |
+| V12 | the worth once rezzed less the cost | `rezzedWorth` (`src/ai/effectValues.ts:693`) | live | generic branch: owner is right already; the two instance rules: not the same quantity (ruling 4) | none |
 | V12 | the stateless CARD_VALUES keep | `corpKeepValue(card.cardCode))` (`src/ai/iceValues.ts:338`) | live | loop guard; its two no-state readers: `serverStake` (cuts the stake > keep > stake loop, on …) | B2 (list), done |
 | V14 | hosted credits with no state | `K.hostedCreditCounter` (`src/ai/evaluate.ts:325`) | dead | unreachable (recount 2026-11-17, VB-V14-NOSTATE-DEAD): every caller of `corpCardValue` passes a … | next valuation commit |
 | V15 | the flat rig worth | `runnerCardValue flat` (`src/ai/cardValues.ts:84`) | live | loop guard and no-formula path (B6 labels file) | none |
@@ -471,7 +471,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 25 |
 | other copy lines, by kind (not counted) | gone 9, reader 7, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 2 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 33846 |
+| lines of src/ai | 33874 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 0, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->
