@@ -92,7 +92,7 @@ describe('a bare card the Corp could score from: the check keeps the pool share,
     const s = board([...POOL, SEAMLESS], [{ adv: 0 }]);
     s.corp.credits = 10;
     const p = onePool(s, 'runner');
-    expect(bareLiveThreat(s, p)).toBe(true);
+    expect(bareLiveThreat(s, p, root(s))).toBe(true);
     expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], root(s))).toBe(rootAgendaOdds(s, p, root(s)));
     expect(rootAgendaBelief(s, p, root(s))).toBeCloseTo(rootAgendaOdds(s, p, root(s)) * BARE_REMOTE_AGENDA_SHARE, 12);
   });
@@ -146,7 +146,7 @@ describe('the deal without the owner\'s odds: each root class at its check view 
     const base = board([...POOL, SEAMLESS], [{ adv: 0, iced: true }, { adv: 2 }, { adv: 0 }]);
     base.corp.credits = 10;
     const view = structuredClone(base); // asked boards are frozen: price a copy, deal from the base
-    expect(bareLiveThreat(view, onePool(view, 'runner'))).toBe(true);
+    expect(bareLiveThreat(view, onePool(view, 'runner'), root(view, 3))).toBe(true);
     const check = [1, 2, 3].map(k => remoteAgendaOdds(view, view.corp.servers[`remote-${k}`], root(view, k)));
     const N = 2000;
     const hits = [0, 0, 0];
@@ -166,7 +166,7 @@ describe('R-394: one owner, two views; the Runner\'s view deals at its belief', 
     const s = board([...POOL, SEAMLESS], [{ adv: 0, iced: true }, { adv: 2 }, { adv: 0 }]);
     s.corp.credits = 10;
     const p = onePool(s, 'runner');
-    expect(bareLiveThreat(s, p)).toBe(true);
+    expect(bareLiveThreat(s, p, root(s, 3))).toBe(true);
     for (const k of [1, 2, 3]) {
       expect(rootAgendaChance(s, p, root(s, k), 'belief')).toBe(rootAgendaBelief(s, p, root(s, k)));
       expect(rootAgendaChance(s, p, root(s, k), 'check', k === 3)).toBe(remoteAgendaOdds(s, s.corp.servers[`remote-${k}`], root(s, k)));

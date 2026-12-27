@@ -1,16 +1,15 @@
 import { CardInstance, GameState, SideCode, cardDef, getCardDefinition } from '../core';
-import { certainHandCards, hiddenFromRunner, openInstalled } from '../core/engine/helpers';
+import { certainHandCards, openInstalled } from '../core/engine/helpers';
 import { TurnFlag, threatLevel, turnFlag } from '../core/engine/cardEffects';
 import { ranSuccessfullyLastTurn } from '../core/scripts/cardHelpers';
-import { advancesFrom, corpNextTurn, knownIncome, nextClicks } from './nextTurnMoney';
+import { knownIncome, nextClicks } from './nextTurnMoney';
 import { CARDS } from './cards';
 import { actingSide } from './synergy';
 import { cardSynergy } from './synergyTags';
 import { cardRate, flatlineWorth, logValue, memo, sideCards, stateEntries, clearStateEntries, turnsLeft, payoutRisk, perTurn } from './valueModel';
 import { handValue } from './evaluate';
-import { advanceReach } from './serverOdds';
-import { agendaServers, nextHandCounts, requirementAt, scoreOdds } from './scoreChance';
-import { onePool } from './hiddenPool';
+import { requirementAt } from './serverOdds';
+import { nextHandCounts, scorable, scoreOdds } from './scoreChance';
 import { P, pricing } from './pricing';
 import { K } from './params';
 
@@ -292,45 +291,28 @@ const onScoreCard = (code: string): boolean => !!cardSynergy(getCardDefinition(c
  * Whether the Corp's turn the clock reads can score any agenda still in its decklist (agendaScorable on each): the gate of
  * a card that deals damage as an agenda is scored. Which server the agenda is scored from is not read (a Djupstad Grid's
  * root may be hidden from the Runner), so it errs toward a threat; with `serverId`, only an agenda scored from that
- * server's root (agendaScorable's), the certain read of a card that fires only there (CardAI onScoreOwnServer).
+ * server's root (agendaScorable's), the certain read of a card that fires only there (CardAI onScoreOwnServer). `sure`:
+ * with no held card or trade counted (scoreChance.ts scorable), for a hit counted as certain.
  */
-export function anyAgendaScorable(state: GameState, serverId?: string): boolean {
-  return memo(state, serverId ? `anyAgendaScorable:${serverId}` : 'anyAgendaScorable', () => {
+export function anyAgendaScorable(state: GameState, serverId?: string, sure = false): boolean {
+  return memo(state, `anyAgendaScorable:${serverId ?? ''}:${sure}`, () => {
     const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
     const codes = new Set(sideCards(state, 'corp').filter(c => !gone.has(c.instanceId) && cardDef(c).type_code === 'agenda').map(c => c.cardCode));
-    return [...codes].some(code => agendaScorable(state, code, serverId));
+    return [...codes].some(code => agendaScorable(state, code, { serverId, sure }));
   });
 }
 
 /**
  * Whether an agenda of `code` could be scored on the Corp's turn the clock reads (rule 1.17.3a: advanced to its requirement,
- * then scored as a free action): on its next turn (nextTurnMoney.ts corpNextTurn), or on the Corp's own turn the clicks
- * and credits it has left. From HQ or R&D it is installed first (a click, a new remote costs none) and advanced from 0
- * (advancesFrom); installed, the counters on a remote root card it could be (one the Runner can't see, or one known to
- * be it) count, and a counter-placing operation in the unseen pool may finish it (serverOdds.ts advanceReach). By the
- * engine's requirement at the grip that will stand (requirementAt, lifeGrip) and public counters only, so both views read the same and nothing hidden is used (RULE-HIDDEN-INFO): an
- * advanced facedown card counts as a possible copy, which errs toward a threat. With `card`, an installed root card: only
- * whether that very card, if it is `code`, could be scored, from its own counters.
+ * then scored as a free action): on its next turn, or on the Corp's own turn the clicks and credits it has left
+ * (scoreChance.ts scorable, the reach scoreOdds reads: advances, a counter-placing card or a second agenda to trade the
+ * Corp might hold). By the engine's requirement at the grip that will stand (requirementAt, lifeGrip) and public counters
+ * only, so both views read the same and nothing hidden is used (RULE-HIDDEN-INFO): an advanced facedown card counts as a
+ * possible copy, which errs toward a threat. With `card`, an installed root card: only whether that very card, if it is
+ * `code`, could be scored, from its own counters.
  */
-export function agendaScorable(state: GameState, code: string, serverId?: string, card?: CardInstance): boolean {
-  return memo(state, card ? `agendaScorable:${code}::${card.instanceId}` : serverId ? `agendaScorable:${code}:${serverId}` : `agendaScorable:${code}`, () => {
-    const need = requirementAt(state, code, lifeGrip(state));
-    const turns = [corpNextTurn(state), ...(state.activePlayer === 'corp' ? [{ clicks: state.corp.clicks, credits: state.corp.credits }] : [])];
-    // `serverId`: scored from that server's root only (Djupstad Grid's trigger). A fresh install there only while its
-    // root holds nothing but open upgrades (a facedown card may be an asset or agenda), counters only on its root
-    const servers = agendaServers(state, serverId);
-    if (serverId && !servers.length) return false;
-    const roots = card ? [card] : servers.flatMap(sv => sv.root);
-    const room = !card && (!serverId || roots.every(c => openInstalled(c) && cardDef(c).type_code === 'upgrade'));
-    if (room && turns.some(t => advancesFrom(t.clicks - 1, t.credits) >= need)) return true;
-    const counters = roots
-      .filter(c => hiddenFromRunner(c) || c.cardCode === code)
-      .map(c => c.advancementCounters ?? 0);
-    if (!counters.length) return false;
-    const most = Math.max(...counters);
-    const pool = onePool(state, 'runner');
-    return turns.some(t => most + advanceReach(state, pool, t) >= need);
-  });
+export function agendaScorable(state: GameState, code: string, at: Parameters<typeof scorable>[3] = {}): boolean {
+  return memo(state, `agendaScorable:${code}:${at.serverId ?? ''}:${at.card?.instanceId ?? ''}:${!!at.sure}`, () => scorable(state, code, requirementAt(state, code, lifeGrip(state)), at));
 }
 
 /** handThreatCounts' values by position (as damageThreat's map: the inner key is corpTurn). */
@@ -736,7 +718,7 @@ function certainUsesOf(state: GameState, tags?: number, ownHand = false, scored 
     for (const c of sv.root) {
       if (!CARDS[c.cardCode]?.corpTurnCore || !openInstalled(c) || !onScoreCard(c.cardCode) || CARDS[c.cardCode]?.boardDamage) continue;
       const damage = ownTurnDamage(read, c.cardCode);
-      const scorable = CARDS[c.cardCode]?.onScoreOwnServer ? anyAgendaScorable(state, sv.id) : anyAgendaScorable(state);
+      const scorable = anyAgendaScorable(state, CARDS[c.cardCode]?.onScoreOwnServer ? sv.id : undefined, true);
       if (coreLosesGame(state, damage) && scorable) free.push({ damage, clicks: 0, credits: c.isRezzed ? 0 : (getCardDefinition(c.cardCode).cost ?? 0), core: damage });
     }
   }

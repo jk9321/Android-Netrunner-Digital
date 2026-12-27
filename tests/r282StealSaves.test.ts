@@ -86,8 +86,8 @@ describe('R-282: which cards are a steal that stops the Corp (stealSaves)', () =
     const agenda = install(s, OFFWORLD, 0);
     const asset = install(s, REGOLITH, 3);
     expect(agendaScorable(s, OFFWORLD)).toBe(true); // some facedown card could be it
-    expect(agendaScorable(s, OFFWORLD, undefined, agenda)).toBe(false);
-    expect(agendaScorable(s, OFFWORLD, undefined, asset)).toBe(true);
+    expect(agendaScorable(s, OFFWORLD, { card: agenda })).toBe(false);
+    expect(agendaScorable(s, OFFWORLD, { card: asset })).toBe(true);
     // Priced: the bare card reads as without the rule, the one with counters doesn't
     const steal = (card?: CardInstance) => priced(s, () => unseenSteal(s, 'remote-1', P(K.denyRemote), undefined, 5, { card }));
     expect(steal(agenda)).toBe(steal());

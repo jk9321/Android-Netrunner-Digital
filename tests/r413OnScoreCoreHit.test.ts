@@ -153,4 +153,43 @@ describe("R-413: an installed card's damage on the Corp's score is a certain hit
       expect(flatlineOdds(b, 5, true) > 0.5).toBe(can);
     });
   }, 60_000);
+
+  /**
+   * move 233 with only agendas of requirement 4 left, a facedown card on `counters` beside Djupstad Grid, and one card of
+   * R&D a Seamless Launch (30040, 1 credit: 2 counters on a card not installed this turn), at 4 credits next turn.
+   */
+  const besideGrid = (counters: number) =>
+    runnerBoard(233, s => {
+      const root = Object.values(s.corp.servers).find(sv => sv.root.some(c => c.cardCode === '33102'))!.root;
+      // Élivágar Bifurcation (2) and Ontological Dependence (0 at this core damage) out: Let Them Dream (4) is what is left
+      for (const c of [...s.corp.hq, ...s.corp.rd]) if (['33031', '33096'].includes(c.cardCode)) c.cardCode = '36066';
+      const down = s.corp.rd.findIndex(c => c.cardCode === '30037');
+      const [card] = s.corp.rd.splice(down < 0 ? 0 : down, 1);
+      root.push({ ...card, cardCode: '36066', isRezzed: false, faceUp: false, advancementCounters: counters });
+      s.corp.rd[0].cardCode = '30040';
+    });
+  const gridOf = (b: GameState) => Object.values(b.corp.servers).find(sv => sv.root.some(c => c.cardCode === '33102'))!.id;
+
+  it('a score only a possible Seamless Launch finishes is no certain hit, and flatlineOdds still carries it at its chance', () => {
+    read(() => {
+      const b = besideGrid(0);
+      expect(anyAgendaScorable(b, gridOf(b))).toBe(true);
+      expect(anyAgendaScorable(b, gridOf(b), true)).toBe(false);
+      expect(certainHit(b, b.runner.credits)).toEqual({ hit: 0, left: 0, core: 0 });
+      const odds = scoreOdds(b, lifeGrip(b), { serverId: gridOf(b) });
+      expect(odds).toBeGreaterThan(0);
+      expect(odds).toBeLessThan(1);
+      for (const grip of [0, lifeGrip(b)]) expect(flatlineOdds(b, grip, true), `grip ${grip}`).toBeGreaterThanOrEqual(odds - 1e-9);
+      expect(flatlineOdds(b, 0, true)).toBeLessThan(1);
+    });
+  }, 60_000);
+
+  it('a score plain advances finish stays certain', () => {
+    read(() => {
+      const b = besideGrid(1);
+      expect(anyAgendaScorable(b, gridOf(b), true)).toBe(true);
+      expect(certainHit(b, b.runner.credits)).toEqual({ hit: 1, left: 0, core: 1 });
+      expect(flatlineOdds(b, lifeGrip(b), true)).toBe(1);
+    });
+  }, 60_000);
 });

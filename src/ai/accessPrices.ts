@@ -79,11 +79,11 @@ export function stealWorth(state: GameState, points: number, deny: number, taken
  * Whether stealing the remote root card `card`, were it the agenda `code`, stops the Corp from winning on its next turn:
  * its points take the Corp to 7 (10.3.1c) and that turn can score it from the counters it holds (agendaScorable). Asked of
  * a known agenda, and of a facedown card with counters of its own. Not read: points a score adds by its own text
- * (Kingmaking), counters placed by anything but an operation and extra clicks (advanceReach's approximations), a second
- * card that wins as well, and that the Corp may already have passed up scoring this one.
+ * (Kingmaking), what counterReach leaves out (serverOdds.ts), a second card that wins as well, and that the Corp may
+ * already have passed up scoring this one.
  */
 export const stealSaves = (state: GameState, card: CardInstance, code = card.cardCode): boolean =>
-  pointsWin(state, 'corp', getCardDefinition(code).agenda_points ?? 0) && agendaScorable(state, code, undefined, card);
+  pointsWin(state, 'corp', getCardDefinition(code).agenda_points ?? 0) && agendaScorable(state, code, { card });
 /** One steal of a set (stealSet): the card, whether it wins, its worth (stealWorth, or the winning one's marginal worth) and its net through the steal's owner (accessSteal). */
 export interface StealStep { card: CardInstance; wins: boolean; worth: number; net: number }
 /** A steal set's answer: `taken` the points, `purse` and `grip` what its steps leave, `value` the nets' sum. */

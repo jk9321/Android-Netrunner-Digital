@@ -1,20 +1,23 @@
-import { CardInstance, GameState, getCardDefinition, type RdKnownCard } from '../core';
-import { isAdvanceableCode, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
+import { CardInstance, GameState, advancementRequirement, getCardDefinition, rezCostOf, type RdKnownCard } from '../core';
+import { getCardScript } from '../core/scripts';
+import { isAdvanceableCode, openInstalled, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
+import { playCost, playExtraClicks } from '../core/engine/actions/play';
 import { rdOddsMarks } from '../core/engine/rdKnowledge';
-import { HiddenPool, hqMix, onePool, poolAgendas, poolTraps, rootAgendaChance, rootCounts } from './hiddenPool';
+import { HiddenPool, hqMix, onePool, poolAgendas, poolTraps, rootAgendaChance, rootCounts, sureHqCodes } from './hiddenPool';
 import { advancesFrom, corpNextTurn } from './nextTurnMoney';
 import { accessDamage } from './effectValues';
 import { memo } from './valueModel';
 import { P } from './pricing';
-import { countersOneUsePlaces, placesCountersOf } from './cards';
+import { CARDS, agendaCountersOf, countersOneUsePlaces, turnStartPlacesOf } from './cards';
+import { cardSynergy } from './synergyTags';
 import { K } from './params';
 import { runFactsOf } from './subroutineCosts';
 
 /**
  * The Runner's read of what an unseen card in a server is, from the cards it can see and the Corp's decklist (hiddenPool):
  * traps (isTrap, accessTrap, trapOdds), a remote root card's agenda and trap shares (remoteAgendaOdds, advancedShares,
- * rootTrapShare, rootDeny), whether the Corp could score from an unadvanced card next turn (bareLiveThreat,
- * advanceReach), R&D's places by the Runner's marks (eachRdPlace) and an HQ access's agenda chance (hqAgendaOdds).
+ * rootTrapShare, rootDeny), how many counters a Corp turn can put on a card (counterReach) and whether that scores an
+ * unadvanced one (bareLiveThreat), R&D's places by the Runner's marks (eachRdPlace) and an HQ access's agenda chance (hqAgendaOdds).
  * The Corp's own view of the same servers is accessRisk.ts's. It reads no value from runs.ts.
  */
 
@@ -74,7 +77,7 @@ export const rootDeny = (card: Pick<CardInstance, 'advancementCounters'>): numbe
  */
 export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[] }, card: CardInstance): number {
   const p = onePool(state, 'runner');
-  return rootAgendaChance(state, p, card, 'check', server.ice.length === 0 && bareLiveThreat(state, p));
+  return rootAgendaChance(state, p, card, 'check', server.ice.length === 0 && bareLiveThreat(state, p, card));
 }
 /**
  * An advanced unseen root card's shares, as the price of checking it: only agendas and the cards whose text says they
@@ -116,38 +119,126 @@ export function rootTrapShare(state: GameState, card: CardInstance, agenda: numb
   return (1 - agenda) * (card.advancementCounters > 0 ? split.advanced : split.all);
 }
 /**
- * Whether the Corp could score an agenda from an unadvanced card on its next turn: the advances its next turn pays for
- * (nextTurnMoney.ts corpNextTurn, bonus clicks and known turn-start income included; advancesFrom, 5.2.6a, f), or one click spent on the
- * operation in the Runner's unseen pool that places counters (Seamless Launch: 2, its printed cost paid first), reach the
- * lowest printed advancement requirement among the pool's agendas. The requirement is the printed one and the
- * operation's own play conditions are not read, so it errs toward a threat. A function of the board alone.
+ * Whether the Corp could score an agenda from the unadvanced root card `card` on its next turn (counterReach, a held
+ * counter-placing card or a trade counted as there): the lowest requirement among the pool's agendas (requirementAt, the
+ * grip as it is). "Could", with a card it might hold, so it errs toward a threat. A function of the board and the card alone.
  */
-export function bareLiveThreat(state: GameState, p: HiddenPool): boolean {
-  return memo(state, 'bareLiveThreat', () => liveThreat(state, p));
+export function bareLiveThreat(state: GameState, p: HiddenPool, card: CardInstance): boolean {
+  return memo(state, `bareLiveThreat:${card.instanceId}`, () => {
+    const needs = poolAgendas(p).map(code => requirementAt(state, code, state.runner.grip.length));
+    if (!needs.length) return false;
+    const { bare, held, trade } = counterReach(state, [{ ...corpNextTurn(state), next: true }], card);
+    return Math.max(bare, trade ?? -1, ...held.map(h => h.to)) >= Math.min(...needs);
+  });
 }
-function liveThreat(state: GameState, p: HiddenPool): boolean {
-  const needs = poolAgendas(p).map(code => getCardDefinition(code).advancement_cost ?? Infinity);
-  if (!needs.length) return false;
-  return advanceReach(state, p, corpNextTurn(state)) >= Math.min(...needs);
+
+/** A Corp turn to advance with: its next one (`next`: its turn-begin counters still to come), or what is left of its own. */
+export interface CorpTurn {
+  clicks: number;
+  credits: number;
+  next: boolean;
 }
+
+/** What is left of a Corp turn once `spare` is spent, a click a credit short (5.2.6a), or undefined when it can't be. */
+export function turnLeft(t: CorpTurn, spare: { clicks: number; credits: number }): CorpTurn | undefined {
+  const short = Math.max(0, spare.credits - t.credits);
+  const clicks = t.clicks - spare.clicks - short;
+  return clicks < 0 ? undefined : { ...t, clicks, credits: t.credits + short - spare.credits };
+}
+
+/** Whether a card's entry places counters (CardAI placesCounters) by a use from HQ: an operation, or an agenda usable there. A fact of the card. */
+function placesFromHq(code: string): boolean {
+  const entry = CARDS[code];
+  if (!entry?.placesCounters) return false;
+  const type = getCardDefinition(code).type_code;
+  return type === 'operation' || (type === 'agenda' && !!entry.usableFrom?.includes('HQ'));
+}
+
 /**
- * The most advancement counters a Corp turn of `clicks` and `credits` can put on one card already installed: its
- * advances (advancesFrom, 5.2.6a, f), or one click spent on an operation in the Runner's unseen pool that places
- * counters (Seamless Launch: 2, its printed cost paid first) and the rest on advances. The operation's own play
- * conditions are not read, so it errs toward a threat. Read by liveThreat and the damage clock's scorable test
- * (damageClock.ts agendaScorable).
+ * The cards the Corp may hold whose use from HQ places counters on an installed card (CardAI placesCounters): an operation
+ * the Runner's tags allow (TagUse needs) at what the engine charges to play it now (playExtraClicks: a double's click, less
+ * Synchrocyclotron's), or an agenda used from HQ (Slash and Burn Agriculture, a click and its printed 1 credit). `old`: only on a card not installed this turn (Seamless Launch).
  */
-export function advanceReach(state: GameState, p: HiddenPool, { clicks, credits }: { clicks: number; credits: number }): number {
-  let reach = advancesFrom(clicks, credits);
-  for (const code of p.codes) {
-    if (!placesCountersOf(code)) continue;
-    const def = getCardDefinition(code);
-    const places = def.type_code === 'operation' ? countersOneUsePlaces(code, state) : 0;
-    const rest = places > 1 && clicks > 0 ? advancesFrom(clicks - 1, credits - (def.cost ?? 0)) : -1;
-    if (rest >= 0) reach = Math.max(reach, rest + places);
-  }
-  return reach;
+function handPlacers(state: GameState): { code: string; places: number; clicks: number; credits: number; old: boolean }[] {
+  return memo(state, 'handPlacers', () =>
+    [...new Set([...onePool(state, 'runner').codes, ...sureHqCodes(state)].filter(placesFromHq))].flatMap(code => {
+      const def = getCardDefinition(code);
+      const places = countersOneUsePlaces(code, state);
+      if (places <= 0 || (CARDS[code]?.tagUse?.needs ?? 0) > state.runner.tags) return [];
+      const card = { cardCode: code } as CardInstance;
+      const paid = def.type_code === 'operation' ? { clicks: 1 + playExtraClicks(state, 'corp', card), credits: playCost(state, card) } : { clicks: 1, credits: 1 };
+      return [{ code, places, ...paid, old: !!cardSynergy(def).when?.includes('notInstalledThisTurn') }];
+    })
+  );
 }
+
+/** The counters a Corp turn can end with on one card (counterReach). */
+export interface CounterReach {
+  /** With no card the Corp only might hold: its advances, and the counters a card beside it places as the turn begins. */
+  bare: number;
+  /** Past `bare`, with one counter-placing card held: each count, and the cards that reach it. */
+  held: { to: number; codes: string[] }[];
+  /** With one more agenda to trade for a counter (CardAI agendaCounters: Moon Pool), where a card the Runner can see does that. */
+  trade?: number;
+}
+
+/**
+ * How many advancement counters a Corp turn can put on one card by its end, as the Runner may know it: the one reach under
+ * every "can the Corp score this next turn" of the Runner (scoreChance.ts scoreOdds and scorable, bareLiveThreat). `card`: an installed
+ * root card, from the counters it has; without it, a card installed from hand first (a click, into a new remote, 5.2.6). `turns`: the
+ * best of them. Advances cost a click and a credit each, a click for a credit where they run short (advancesFrom, 5.2.6a, f), the
+ * same for what a held card (handPlacers) or an unrezzed card's rez costs. Named approximations: one held card or one trade a
+ * turn; counters from other installed cards (The Holo Man, Hype Machine), extra clicks and credits from identities and
+ * installed cards (Built to Last, Wage Workers) are not read.
+ */
+export function counterReach(state: GameState, turns: readonly CorpTurn[], card?: CardInstance): CounterReach {
+  const starts = card ? turnStarts(state, card) : [];
+  const from = card ? card.advancementCounters : 0;
+  const install = card ? 0 : 1;
+  /** The most counters over the turns, once `use` is paid for. */
+  const most = (use: { places: number; clicks: number; credits: number }): number =>
+    Math.max(
+      -1,
+      ...turns.flatMap(t =>
+        [{ places: 0, credits: 0 }, ...(t.next ? starts : [])].map(begin => {
+          const left = turnLeft(t, { clicks: install + use.clicks, credits: begin.credits + use.credits });
+          return left ? from + begin.places + use.places + advancesFrom(left.clicks, left.credits) : -1;
+        })
+      )
+    );
+  const bare = most({ places: 0, clicks: 0, credits: 0 });
+  const uses = handPlacers(state).flatMap(q => (card || !q.old ? [{ code: q.code, to: most(q) }] : [])).filter(u => u.to > bare);
+  const held = [...new Set(uses.map(u => u.to))].map(to => ({ to, codes: uses.filter(u => u.to >= to).map(u => u.code) }));
+  const rez = tradeRez(state);
+  return { bare, held, ...(rez === undefined ? {} : { trade: most({ places: 1, clicks: 0, credits: rez }) }) };
+}
+
+/** The counters the open cards beside root card `card` place on it as the Corp's turn begins (La Costa Grid), and what their rez costs first. */
+function turnStarts(state: GameState, card: CardInstance): { places: number; credits: number }[] {
+  const root = Object.values(state.corp.servers).find(sv => sv.root.some(c => c.instanceId === card.instanceId))?.root ?? [];
+  const placers = root.filter(c => c.instanceId !== card.instanceId && openInstalled(c) && turnStartPlacesOf(c.cardCode));
+  const rezzed = placers.filter(c => c.isRezzed).length;
+  const unrezzed = placers.filter(c => !c.isRezzed);
+  return [
+    ...(rezzed ? [{ places: rezzed, credits: 0 }] : []),
+    ...(unrezzed.length ? [{ places: placers.length, credits: unrezzed.reduce((n, c) => n + rezCostOf(state, c), 0) }] : []),
+  ];
+}
+
+/** The rez still to pay for the cheapest open card that trades agendas for counters (Moon Pool; 0 rezzed), or undefined without one. */
+function tradeRez(state: GameState): number | undefined {
+  return memo(state, 'tradeRez', () => {
+    const costs = Object.values(state.corp.servers).flatMap(sv => sv.root.filter(c => openInstalled(c) && agendaCountersOf(c.cardCode)).map(c => (c.isRezzed ? 0 : rezCostOf(state, c))));
+    return costs.length ? Math.min(...costs) : undefined;
+  });
+}
+
+/** An agenda's advancement requirement (the engine's, its own modifier included) as the Corp's turn finds a grip of `grip` cards (an expected grip rounded). */
+export const requirementAt = (state: GameState, code: string, grip: number): number =>
+  getCardScript(code)?.advancementRequirement
+    ? advancementRequirement({ ...state, runner: { ...state.runner, grip: Array(Math.max(0, Math.round(grip))).fill(null) } } as GameState, { cardCode: code } as CardInstance)
+    : (getCardDefinition(code).advancement_cost ?? 0);
+
 /**
  * R&D's places `from` .. `from + accesses - 1` (rules 7.4.7a: top down), read against the Runner's marks for R&D's odds
  * (rdOddsMarks: a card seen before a shuffle is in R&D at 1 / n0 a place, not where an exact mark is; a placed mark that
