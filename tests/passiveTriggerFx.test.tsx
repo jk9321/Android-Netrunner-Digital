@@ -114,23 +114,25 @@ describe('passive card firing signals & Top Rail turn-limit status', () => {
     expect(cardTurnLimitStatus(s, s.runner.rig.hardware.find(c => c.instanceId === dzmzId)!)).toBe('armed');
   });
 
-  it('LilyPAD fires card_fired when its draw prompt triggers on program install and when drawing', () => {
+  it('LilyPAD triggers Split Rim Trace when its draw prompt opens and fires card_fired when drawing', () => {
     let s = newGame();
     startRunnerTurn(s);
     const [afterLily, lilyId] = runnerInstall(s, LILYPAD);
     s = afterLily;
     expect(cardTurnLimitStatus(s, s.runner.rig.hardware.find(c => c.instanceId === lilyId)!)).toBe('armed');
 
-    // Installing first program triggers LilyPAD's prompt -> fires card_fired and marks Top Rail spent
+    // Installing first program triggers LilyPAD's prompt -> viewer-local passiveTriggers fires & Top Rail dims to spent
     const beforeProg = s;
     const [afterProg] = runnerInstall(s, CLEAVER);
     s = afterProg;
-    expect(newSignals(beforeProg, s).filter(x => x.type === 'card_fired' && x.cardId === lilyId)).toEqual([
-      expect.objectContaining({ type: 'card_fired', side: 'runner', cardId: lilyId, cardCode: LILYPAD }),
-    ]);
+    expect(detectTableFx(beforeProg, s, null).passiveTriggers).toContainEqual({
+      cardId: lilyId,
+      side: 'runner',
+      cardCode: LILYPAD,
+    });
     expect(cardTurnLimitStatus(s, s.runner.rig.hardware.find(c => c.instanceId === lilyId)!)).toBe('spent');
 
-    // Accepting "Draw 1 card" resolves the draw and fires card_fired on LilyPAD
+    // Accepting "Draw 1 card" resolves the draw and emits card_fired on LilyPAD
     const beforeDraw = s;
     s = answer(s, { kind: 'effect_choice', optionId: 'yes' });
     expect(newSignals(beforeDraw, s).filter(x => x.type === 'card_fired' && x.cardId === lilyId)).toEqual([
@@ -138,7 +140,7 @@ describe('passive card firing signals & Top Rail turn-limit status', () => {
     ]);
   });
 
-  it('Umbrella fires card_fired on break trigger and when either player draws', () => {
+  it('Umbrella triggers Split Rim Trace on break prompt and fires card_fired when either player draws', () => {
     let s = newGame();
     const iceId = installIceForTest(s, WHITESPACE, 'hq', true);
     startRunnerTurn(s);
@@ -148,7 +150,7 @@ describe('passive card firing signals & Top Rail turn-limit status', () => {
     s.runner.credits = 20;
     s = runIntoFirstIce(s, 'hq');
 
-    // Breaking a subroutine with Umbrella triggers onBreakUsed prompt -> fires card_fired on Umbrella
+    // Breaking a subroutine with Umbrella opens its draw prompt -> viewer-local passiveTriggers fires on Umbrella
     const beforeBreak = s;
     s = executeAction(s, {
       type: 'BREAK_SUBROUTINE',
@@ -156,9 +158,11 @@ describe('passive card firing signals & Top Rail turn-limit status', () => {
       breakerInstanceId: umbrellaId,
       subroutineIndices: [0],
     });
-    expect(newSignals(beforeBreak, s).filter(x => x.type === 'card_fired' && x.cardId === umbrellaId)).toEqual([
-      expect.objectContaining({ type: 'card_fired', side: 'runner', cardId: umbrellaId, cardCode: UMBRELLA }),
-    ]);
+    expect(detectTableFx(beforeBreak, s, null).passiveTriggers).toContainEqual({
+      cardId: umbrellaId,
+      side: 'runner',
+      cardCode: UMBRELLA,
+    });
 
     // Runner accepts Umbrella draw -> fires card_fired on Umbrella
     const beforeRunnerDraw = s;
