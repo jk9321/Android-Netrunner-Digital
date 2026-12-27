@@ -73,6 +73,7 @@ export class Pilot {
   private central = new Map<string, number>();
   private judged = new Map<string, boolean>();
   private placed = -1;
+  private why = -1;
   private turn = -1;
   private follow = false;
   private targets: { key: string; id: string | null; central: boolean } = { key: '', id: null, central: false };
@@ -86,7 +87,12 @@ export class Pilot {
   }
   private hit(k: string) { this.stats[k] = (this.stats[k] ?? 0) + 1; }
 
-  chooseOffTurn(s: GameState) { this.see(s); return this.held.chooseOffTurn?.(s) ?? null; }
+  chooseOffTurn(s: GameState) {
+    this.see(s);
+    // Held pieces stay held on the Corp's turn
+    barred.uses = this.sim ? new Set() : new Set(rigOf(s).filter(c => [SMC, 'Simulchip'].includes(name(c))).map(c => c.instanceId));
+    try { return this.held.chooseOffTurn?.({ ...s }) ?? null; } finally { barred.uses = new Set(); }
+  }
   private see(s: GameState) { if (this.sim) return; for (const a of [this.held, this.free]) a.runnerContext().remember(s); }
 
   /** The Corp's list holds eight or more cards that print damage (public: open decklists). */
@@ -199,7 +205,7 @@ export class Pilot {
     }).filter(r => r.likely).sort((a, b) => b.pts - a.pts);
     let id: string | null = rows[0]?.id ?? null, central = false;
     if (!id) {
-      const ok = ['hq', 'rd'].filter(c => this.central.get(c) !== s.turnNumber && iceIn(s, c).length && (c !== 'hq' || s.corp.hq.length)).filter(c => { const o = this.check(s, c); return this.ready(s, o) && o.places.length + o.fetch.length <= 1; });
+      const ok = ['hq', 'rd'].filter(c => this.central.get(c) !== s.turnNumber && iceIn(s, c).length && (c !== 'hq' || s.corp.hq.length)).filter(c => { const o = this.check(s, c); return this.ready(s, o) === 'yes' && s.runner.credits >= o.credits && o.places.length + o.fetch.length <= 1; });
       if (ok.length) { central = true; id = ok.length === 1 ? ok[0] : inDecision(guess(s, 0), 'runner', () => (runWorth(guess(s, 0), 'hq') >= runWorth(guess(s, 0), 'rd') ? 'hq' : 'rd')); }
     }
     this.targets = { key, id, central };
@@ -269,7 +275,7 @@ export class Pilot {
   chooseAction(s: GameState): GameAction {
     this.see(s);
     const p = activePrompt(s) as any;
-    if (p) return this.answer(s, p) ?? this.inner(s);
+    if (p) return (this.follow ? null : this.answer(s, p)) ?? this.inner(s);
     if (s.activeRun) return this.inRun(s) ?? this.inner(s);
     if (!atMain(s)) {
       if (this.sim || s.activePlayer !== 'runner' || s.winner || this.follow) return this.inner(s);
@@ -284,6 +290,7 @@ export class Pilot {
     if (t.id) {
       const o = this.check(s, t.id), how = this.ready(s, o);
       if (how) this.hit('ready');
+      else if (!this.sim && !t.central && this.why !== s.turnNumber) { this.why = s.turnNumber; this.hit(`no:${o.open.length ? (o.open[0].seen ? (o.open[0].strong || o.open[0].onlyBreaker ? 'strongIce' : o.open[0].gate ? 'gate' : 'otherIce') : 'facedown') : o.engine && !o.umbrella ? 'umbrella' : o.clicks > s.runner.clicks ? 'clicks' : 'credits'}`); }
       if (how && this.sound(s, t.id)) {
         const a = this.step(s, o, how);
         if (a) { if (a.type === 'INITIATE_RUN' || a.type === 'PLAY_OPERATION_OR_EVENT') { this.hit(t.central ? 'runCentral' : 'runRemote'); if (t.central) this.central.set(t.id, s.turnNumber); } else this.hit('lineStep'); return a; }
@@ -335,9 +342,11 @@ export class Pilot {
     if (!ices.length) return false;
     const m = this.matters(s), vern = rigOf(s).some(c => name(c) === VERN);
     const pool: string[] = [...(s.runner.grip as any[]), ...(vern ? (s.runner.rig.programs as any[]).filter(c => !m.has(c.hostedOnId)) : [])].map(name).filter(n => TROJANS.includes(n));
-    return ices.every(i => { if (i.on.length && i.gate) return true; const k = pool.findIndex(t => fitsIce(i, t)); if (k < 0) return false; pool.splice(k, 1); return true; });
+    let trojans = 0;
+    const all = ices.every(i => { if (i.on.length && i.gate) { trojans++; return true; } if (!i.gate && this.answered(s, i)) return true; const k = pool.findIndex(t => fitsIce(i, t)); if (k < 0) return false; pool.splice(k, 1); trojans++; return true; });
+    return all && trojans > 0;
   }
-  private inner(s: GameState): GameAction { return this.held.chooseAction(s); }
+  private inner(s: GameState): GameAction { return (this.follow ? this.free : this.held).chooseAction(s); }
 
   /** Rule 7 in the run: a flexible piece at an ice with no answer; no jacking out while every ice ahead has one. */
   private inRun(s: GameState): GameAction | null {
@@ -386,6 +395,7 @@ export class Pilot {
   /** The Runner's prompts the rules speak on. */
   private answer(s: GameState, p: any): GameAction | null {
     if (p.side !== 'runner') return null;
+    if (p.kind === 'discard') return this.discard(s);
     const legal = (getLegalActions(s, 'runner') as any[]).filter(a => a.type === 'RESOLVE_PROMPT');
     const src = p.source ? findCardAnywhere(s, p.source.instanceId) : null, from = src ? name(src) : p.source ? cardDef({ cardCode: p.source.cardCode } as any).title : '';
     const cards = legal.filter(a => a.choice.kind === 'effect_cards');
@@ -421,6 +431,19 @@ export class Pilot {
     this.want = null;
     return null;
   }
+  /** Down to the hand size: today's pick, but the pieces the plan holds go last. */
+  private discard(s: GameState): GameAction | null {
+    const a: any = this.held.chooseAction(s);
+    const ids: string[] | undefined = a.cardInstanceIds ?? a.choice?.cardInstanceIds;
+    if (this.sim || !ids) return a;
+    const big = this.big(s), used = big ? this.check(s, big).used : new Set<string>();
+    const keep = (c: any) => ['Umbrella', CH, SMC].includes(name(c)) || used.has(c.instanceId);
+    const out = [...ids], grip = s.runner.grip as any[];
+    for (let i = 0; i < out.length; i++) if (keep(grip.find(c => c.instanceId === out[i]))) { const o = grip.find(c => !out.includes(c.instanceId) && !keep(c)); if (o) out[i] = o.instanceId; }
+    const b = a.choice ? { ...a, choice: { ...a.choice, cardInstanceIds: out } } : { ...a, cardInstanceIds: out };
+    if (JSON.stringify(out) !== JSON.stringify(ids) && isLegalAction(s, b)) { this.hit('discardKept'); return b; }
+    return a;
+  }
   /** Rule 5: what a search card used outside a line takes. */
   private piece(s: GameState): { name: string; ice?: string } | null {
     const own = new Set([...rigOf(s), ...s.runner.grip].map(name));
@@ -428,6 +451,11 @@ export class Pilot {
     const big = this.big(s);
     const live = (n: string) => rigOf(s).some(c => name(c) === n && power(c) > 0) || s.runner.grip.some(c => name(c) === n);
     const open = big ? [...iceIn(s, big)].reverse().map(c => read(s, c)).filter(i => i.seen && !this.answered(s, i)) : [];
+    if (open.length && rigOf(s).some(c => name(c) === 'Umbrella')) {
+      const i = open[0], zone = [...s.runner.stack, ...s.runner.heap].map(name);
+      const t = i.strong || i.onlyBreaker ? undefined : i.gate ? TROJANS.find(x => x !== CH && zone.includes(x)) : zone.includes(CH) ? CH : undefined;
+      if (t && !s.runner.grip.some(c => name(c) === t)) return { name: t, ice: i.c.instanceId };
+    }
     for (const i of open) { if (i.barrier && !live('Propeller')) return { name: 'Propeller' }; if (i.sentry && !live('Revolver')) return { name: 'Revolver' }; }
     return !live('Propeller') ? { name: 'Propeller' } : !live('Revolver') ? { name: 'Revolver' } : null;
   }
