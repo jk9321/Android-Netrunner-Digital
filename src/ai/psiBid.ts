@@ -29,9 +29,13 @@ export function psiBid(state: GameState, side: SideCode, prompt: PsiPrompt, memo
 
 /** The odds `side` gives each of its bids, in the prompt's order; undefined when the engine refuses a pair (noted by settled). */
 export function psiMix(state: GameState, side: SideCode, prompt: PsiPrompt, memory?: RunnerMemory): number[] | undefined {
-  const boards = psiBoards(state, side, prompt);
-  return boards && bestMix(boards.map(row => row.map(end => bidWorth(state, end, side, memory))));
+  const table = psiTable(state, side, prompt, memory);
+  return table && bestMix(table);
 }
+
+/** What each of `side`'s bids (rows) is worth to it against each bid the other side can afford (columns). */
+export const psiTable = (state: GameState, side: SideCode, prompt: PsiPrompt, memory?: RunnerMemory): number[][] | undefined =>
+  psiBoards(state, side, prompt)?.map(row => row.map(end => bidWorth(state, end, side, memory)));
 
 /**
  * The number in [0, 1) that picks from the mix: a hash of the game's hidden random state (never shown to a player:
@@ -100,13 +104,19 @@ function psiEnd(state: GameState, action: GameAction, source: string): GameState
 }
 
 /**
+ * A run already successful at position 0: all its ice is behind it (rules 6.9.5). The engine leaves such a run's position
+ * empty, as it is before the first ice, and the Runner's run owner (runs.ts runRestWorth) would charge that ice again.
+ */
+const icePassed = (state: GameState): GameState => (state.activeRun?.isSuccessful ? { ...state, activeRun: { ...state.activeRun, icePosition: 0 } } : state);
+
+/**
  * What an end is worth to `side`, by the owner that sees what the bids decide: the Runner's by scoreOutcome (with the
  * rest of its run); the Corp's, on a run already successful, by the let-in owner (corpPorts.runWorth: the agendas it knows
  * are there), earlier in a run by the Runner's own price of it, turned round (the let-in reads no ice still to pass), and
  * off a run by its board.
  */
 function bidWorth(before: GameState, end: GameState, side: SideCode, memory?: RunnerMemory): number {
-  if (side === 'runner') return scoreOutcome(before, end, 'runner', memory);
+  if (side === 'runner') return scoreOutcome(before, icePassed(end), 'runner', memory);
   if (!before.activeRun) return evaluate(end, 'corp');
   if (before.activeRun.isSuccessful) return corpPorts.runWorth(end);
   return -modelling('runner', () => scoreOutcome(before, end, 'runner'));

@@ -100,6 +100,15 @@ describe('Psi Game bids (rules 10.14)', () => {
     expect([...seen.runner].sort()).toEqual(['0', '1', '2']);
   });
 
+  it("the Runner bids for what is behind the ice it has already passed: the ice is not charged again (6.9.5)", () => {
+    const open = corpBids(adrian(9, 9), 0);
+    const iced = copyBoard(open);
+    installIceForTest(iced, CARD.palisade, 'remote-1', true);
+    const mix = mixOf(iced, 'runner');
+    expect(mix[0]).toBeLessThan(0.6);
+    mixOf(open, 'runner').forEach((p, i) => expect(mix[i]).toBeCloseTo(p, 1));
+  });
+
   it("the Runner's bid never reads the Corp's sealed bid (10.14.2) or the hidden cards", () => {
     // The agent's own answer: on its view of the board, the hidden cards dealt again (runnerAI.ts promptAnswer)
     const played = (t: GameState) => JSON.stringify(createAgent('runner', 'normal').chooseAction(t));
