@@ -7,8 +7,8 @@
 import { newCustomDeckId, storedEntries, subscribeCustomDecks, writeEntries } from '../data/customDecks';
 import { loadFavoriteDecks, saveFavoriteDecks } from '../data/deckPrefs';
 import { applyResponse, freshState, needsFullPull, nextChanges, pendingChanges } from './merge';
-import { AccountError, AccountInfo, SIGN_IN_RETURNS, SignInMethod, SignInReturn, SyncRequest, SyncResponse, toSyncDeck } from './protocol';
-import { clearSyncState, loadSyncState, saveSyncState } from './syncState';
+import { AccountError, AccountInfo, SIGN_IN_RETURNS, SignInMethod, SignInReturn, SignInWay, SyncRequest, SyncResponse, toSyncDeck } from './protocol';
+import { clearSyncState, loadSyncState, noteSignedOut, saveSyncState } from './syncState';
 
 export type Provider = Exclude<SignInMethod, 'email'>;
 
@@ -18,7 +18,7 @@ export interface AccountView {
   turnstileKey?: string;
   providers: Provider[];
   id?: string;
-  methods: SignInMethod[];
+  ways: SignInWay[];
   sync: 'idle' | 'syncing' | 'failed';
   /** When the decks were last in step, this visit. */
   syncedAt: number | null;
@@ -32,9 +32,7 @@ export interface AccountView {
   back: SignInReturn | null;
 }
 
-const START: AccountView = { phase: 'off', providers: [], methods: [], sync: 'idle', syncedAt: null, otherAccount: false, full: 0, unsyncable: 0, back: null };
-/** Signed out, on a site that has accounts. */
-const signedOut = (): AccountView => ({ ...START, phase: 'out', turnstileKey: view.turnstileKey, providers: view.providers, back: view.back });
+const START: AccountView = { phase: 'off', providers: [], ways: [], sync: 'idle', syncedAt: null, otherAccount: false, full: 0, unsyncable: 0, back: null };
 
 let view = START;
 const listeners = new Set<() => void>();
@@ -46,6 +44,12 @@ export function subscribeAccount(listener: () => void): () => void {
 function update(change: Partial<AccountView>) {
   view = { ...view, ...change };
   listeners.forEach(l => l());
+}
+
+/** Nobody is signed in here, on a site that has accounts. */
+function showSignedOut() {
+  noteSignedOut();
+  update({ ...START, phase: 'out', id: undefined, turnstileKey: view.turnstileKey, providers: view.providers, back: view.back });
 }
 
 type Answer<T> = { ok: true; value: T } | { ok: false; error: AccountError | 'offline' };
@@ -67,7 +71,7 @@ export async function refreshAccount(): Promise<void> {
   const { account, turnstileKey, providers = [] } = res.value;
   update({ turnstileKey, providers });
   if (!account) {
-    update(signedOut());
+    showSignedOut();
     return;
   }
   const state = loadSyncState();
@@ -75,7 +79,8 @@ export async function refreshAccount(): Promise<void> {
   const joined = !!state && account.joined.includes(state.account);
   const otherAccount = !!state && !joined && state.account !== account.id && Object.keys(state.base).length > 0;
   if (!otherAccount && state?.account !== account.id) saveSyncState(freshState(account.id));
-  update({ phase: 'in', id: account.id, methods: account.methods, otherAccount });
+  else if (state?.signedOut && !otherAccount) saveSyncState({ ...state, signedOut: undefined });
+  update({ phase: 'in', id: account.id, ways: account.ways, otherAccount });
   await syncNow();
 }
 
@@ -84,32 +89,47 @@ const MAX_ROUNDS = 12;
 
 async function syncRounds(account: string): Promise<boolean> {
   const full = new Set<string>();
+  // Past the day's allowance for saving, the account's decks still come down
+  let onlyFetch = false;
   for (let round = 0; round < MAX_ROUNDS; round++) {
     const state = loadSyncState();
     if (!state || state.account !== account) return false;
     const entries = storedEntries();
-    const sent = nextChanges(entries, state, full);
+    const sent = onlyFetch ? [] : nextChanges(entries, state, full);
     const res = await call<SyncResponse>('sync', { account, since: needsFullPull(entries, state) ? 0 : Math.max(0, state.cursor), changes: sent } satisfies SyncRequest);
     if (!res.ok) {
+      if (res.error === 'limit' && sent.length > 0) {
+        onlyFetch = true;
+        continue;
+      }
       // Signed out elsewhere, or another tab signed in as someone else
-      if (res.error === 'signed-out' || res.error === 'account') update(signedOut());
+      if (res.error === 'signed-out' || res.error === 'account') showSignedOut();
       return false;
+    }
+    if (res.value.version < state.cursor) {
+      // The account was put back to an earlier day: these numbers describe decks it may not have
+      if (!saveSyncState(freshState(account))) return false;
+      continue;
     }
     res.value.full.forEach(id => full.add(id));
     // Read again: a deck may have been saved or deleted here while the request was out
     const now = loadSyncState();
-    if (!now || now.account !== account) return false;
+    if (!now || now.account !== account || now.signedOut) return false;
     const before = storedEntries();
     const merged = applyResponse(before, now, sent, res.value, newCustomDeckId);
     if (Object.keys(merged.replaced).length > 0) saveFavoriteDecks([...new Set(loadFavoriteDecks().map(id => merged.replaced[id] ?? id))]);
     // The decks first: numbers without the decks they describe would look like decks someone lost
     if (JSON.stringify(merged.entries) !== JSON.stringify(before) && !writeQuietly(merged.entries)) return false;
     if (!saveSyncState(merged.state)) return false;
-    const left = pendingChanges(merged.entries, merged.state).filter(c => !full.has(c.id));
+    const waiting = pendingChanges(merged.entries, merged.state);
+    // No room for one new deck is no room for the others
+    if (res.value.full.length > 0) waiting.filter(c => c.base === 0).forEach(c => full.add(c.id));
+    const left = waiting.filter(c => !full.has(c.id));
     if (left.length === 0) {
       update({ full: full.size, unsyncable: merged.entries.filter(e => !toSyncDeck(e)).length });
       return true;
     }
+    if (onlyFetch) return false;
   }
   return false;
 }
@@ -124,26 +144,28 @@ function writeQuietly(entries: unknown[]): boolean {
   }
 }
 
-let running: Promise<void> | null = null;
+let running: Promise<boolean> | null = null;
 let again = false;
 
-/** Brings the decks here and in the account in step. Calls made while one is running become one more run after it. */
-export function syncNow(): Promise<void> {
+/** Brings the decks here and in the account in step. Calls made while one is running become one more run after it. Says whether they are in step now. */
+export function syncNow(): Promise<boolean> {
   const account = view.id;
-  if (view.phase !== 'in' || view.otherAccount || !account) return Promise.resolve();
+  if (view.phase !== 'in' || view.otherAccount || !account) return Promise.resolve(false);
   if (running) {
     again = true;
     return running;
   }
   running = (async () => {
+    let ok: boolean;
     do {
       again = false;
       update({ sync: 'syncing' });
       const rounds = () => syncRounds(account).catch(() => false);
       // Two tabs syncing at once would each answer for the other's half-done work
-      const ok = await (typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request('netrunner-deck-sync', rounds) : rounds());
+      ok = await (typeof navigator !== 'undefined' && navigator.locks ? navigator.locks.request('netrunner-deck-sync', rounds) : rounds());
       if (view.phase === 'in') update(ok ? { sync: 'idle', syncedAt: Date.now() } : { sync: 'failed' });
     } while (again && view.phase === 'in');
+    return ok && view.phase === 'in';
   })().finally(() => {
     running = null;
   });
@@ -164,7 +186,7 @@ export const clearReturn = () => {
   if (view.back) update({ back: null });
 };
 
-/** Starts the account for this page: now, when a deck is saved or deleted, and when the player comes back to the tab. Returns a stop. */
+/** Starts the account for this page: now, when a deck is saved or deleted, and when the player comes back to the tab or online. Returns a stop. */
 export function startAccount(): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const stopDecks = subscribeCustomDecks(() => {
@@ -176,12 +198,14 @@ export function startAccount(): () => void {
     if (document.visibilityState === 'visible') void (view.phase === 'in' ? syncNow() : refreshAccount());
   };
   document.addEventListener('visibilitychange', onVisible);
+  window.addEventListener('online', onVisible);
   takeReturn();
   void refreshAccount();
   return () => {
     clearTimeout(timer);
     stopDecks();
     document.removeEventListener('visibilitychange', onVisible);
+    window.removeEventListener('online', onVisible);
   };
 }
 
@@ -195,7 +219,7 @@ export async function leaveFor(provider: Provider, add: boolean): Promise<Answer
 }
 
 export async function verifyCode(code: string, add = false): Promise<Answer<{ ok: true; result?: SignInReturn }>> {
-  const res = await call<{ ok: true; result?: SignInReturn }>('verify', { code, add });
+  const res = await call<{ ok: true; result?: SignInReturn }>('verify', { code, add, account: add ? view.id : undefined });
   if (res.ok) {
     await refreshAccount();
     if (res.value.result) update({ back: res.value.result });
@@ -211,26 +235,38 @@ export async function addDecksToThisAccount(): Promise<void> {
   await syncNow();
 }
 
+/** Takes away a way to sign in; the server keeps the last one. */
+export async function removeSignInWay(way: string): Promise<boolean> {
+  const res = await call<{ ways: SignInWay[] }>('remove-way', { account: view.id, way });
+  if (res.ok) update({ ways: res.value.ways });
+  return res.ok;
+}
+
+/** Ends the account's sign-ins everywhere but here. */
+export const signOutOthers = async (): Promise<boolean> => (await call('sign-out-others', { account: view.id })).ok;
+
 /**
- * Signs out. With `removeDecks`, takes the decks the account holds off this
- * device; a deck the account doesn't have yet stays. Without it they stay, with
- * their sync numbers, so signing in again picks up where it left off.
+ * Signs out. With `removeDecks`, takes the decks the account surely holds off
+ * this device; anything else stays, and 'kept' says so. Without it they stay,
+ * with their sync numbers, so signing in again picks up where it left off.
  */
-export async function signOut(removeDecks: boolean): Promise<boolean> {
-  if (removeDecks) await syncNow();
+export async function signOut(removeDecks: boolean): Promise<'out' | 'kept' | 'failed'> {
+  const account = view.id;
+  const inStep = removeDecks && (await syncNow());
   const res = await call('sign-out', {});
-  if (!res.ok && res.error !== 'signed-out') return false;
+  if (!res.ok && res.error !== 'signed-out') return 'failed';
   const state = loadSyncState();
-  if (removeDecks && state && state.account === view.id) {
+  // An answer of 'signed-out' can mean the account is gone, and these the only copies
+  if (inStep && res.ok && state && state.account === account) {
     const unsent = new Set(pendingChanges(storedEntries(), state).map(c => c.id));
     const held = (e: unknown) => {
-      const id = (e as { id?: string } | null)?.id;
+      const id = toSyncDeck(e)?.id;
       return !!id && id in state.base && !unsent.has(id);
     };
     if (writeQuietly(storedEntries().filter(e => !held(e)))) clearSyncState();
   }
-  update(signedOut());
-  return true;
+  showSignedOut();
+  return removeDecks && storedEntries().length > 0 ? 'kept' : 'out';
 }
 
 /** Erases the account on the server. The decks on this device stay. */
@@ -238,6 +274,6 @@ export async function deleteAccount(): Promise<boolean> {
   const res = await call('delete', { account: view.id });
   if (!res.ok) return false;
   clearSyncState();
-  update(signedOut());
+  showSignedOut();
   return true;
 }

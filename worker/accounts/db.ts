@@ -19,8 +19,8 @@ export interface Database {
 /**
  * accounts.version counts deck writes; a deck's rev is the version that wrote
  * it. decks.base is the revision that write replaced (the sync upsert reads it).
- * A deleted deck keeps its row for as long as the account, and its body for
- * DELETED_BODY_DAYS. `joined` remembers accounts that became part of another, so
+ * A deleted deck keeps its row (up to MAX_MARKERS of them, decks.ts), and its body
+ * for DELETED_BODY_DAYS. `joined` remembers accounts that became part of another, so
  * their devices carry on with it. No email address, name or IP address is stored: subjects
  * and counter keys are keyed hashes (auth.ts).
  */
@@ -49,18 +49,21 @@ export async function withTables<T>(db: Database, work: () => Promise<T>): Promi
   }
 }
 
-/** Counts one use of `key` until `expiresAt` and says whether it is within `limit`. */
-export async function withinLimit(db: Database, key: string, limit: number, now: number, expiresAt: number): Promise<boolean> {
+/** Counts `uses` of `key` until `expiresAt` and says whether it is within `limit`. */
+export async function withinLimit(db: Database, key: string, limit: number, now: number, expiresAt: number, uses = 1): Promise<boolean> {
   const row = await db
     .prepare(
-      `INSERT INTO counters (key, n, expires_at) VALUES (?1, 1, ?2)
-       ON CONFLICT (key) DO UPDATE SET n = CASE WHEN expires_at <= ?3 THEN 1 ELSE n + 1 END, expires_at = CASE WHEN expires_at <= ?3 THEN excluded.expires_at ELSE expires_at END
+      `INSERT INTO counters (key, n, expires_at) VALUES (?1, ?4, ?2)
+       ON CONFLICT (key) DO UPDATE SET n = CASE WHEN expires_at <= ?3 THEN ?4 ELSE n + ?4 END, expires_at = CASE WHEN expires_at <= ?3 THEN excluded.expires_at ELSE expires_at END
        RETURNING n`,
     )
-    .bind(key, expiresAt, now)
+    .bind(key, expiresAt, now, uses)
     .first<{ n: number }>();
-  return (row?.n ?? 1) <= limit;
+  return (row?.n ?? uses) <= limit;
 }
+
+/** Takes back one use, for something that then didn't happen. */
+export const uncount = (db: Database, key: string) => db.prepare(`UPDATE counters SET n = n - 1 WHERE key = ?1 AND n > 0`).bind(key).run();
 
 const DAY = 24 * 60 * 60 * 1000;
 export const DELETED_BODY_DAYS = 30;

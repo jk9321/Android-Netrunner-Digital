@@ -13,10 +13,16 @@ export function loadSyncState(): SyncState | null {
 export const saveSyncState = (state: SyncState): boolean => writeStorageJson(STATE_KEY, state);
 export const clearSyncState = () => removeStorage(STATE_KEY);
 
-/** Someone deleted this deck here. Kept while signed out too, so the account hears about it at the next sign-in. */
+/** The player signed out here (or was signed out): the numbers stay for the next sign-in, and deleting a deck is tidying up this device. */
+export function noteSignedOut(): void {
+  const state = loadSyncState();
+  if (state && !state.signedOut) saveSyncState({ ...state, signedOut: true });
+}
+
+/** Someone deleted this deck here. The account hears of it at the next sync, also when offline now; signed out, only this device's copy goes. */
 export function noteDeckDeleted(id: string): void {
   const state = loadSyncState();
-  if (!state) return;
+  if (!state || state.signedOut) return;
   saveSyncState({ ...state, deleted: { ...state.deleted, [id]: state.base[id]?.rev ?? 0 } });
 }
 

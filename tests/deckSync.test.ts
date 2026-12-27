@@ -8,7 +8,7 @@ import { applyResponse, freshState, needsFullPull, nextChanges, pendingChanges }
 import type { SyncState } from '../src/account/merge';
 import { MAX_DECKS, SyncDeck, toSyncDeck } from '../src/account/protocol';
 import { cleanUp, withTables } from '../worker/accounts/db';
-import { parseSync, syncDecks } from '../worker/accounts/decks';
+import { MAX_MARKERS, parseSync, syncDecks } from '../worker/accounts/decks';
 import { fakeD1 } from './fakeD1';
 
 let db: ReturnType<typeof fakeD1>;
@@ -207,6 +207,40 @@ describe('limits and odd data', () => {
     await phone.sync();
     await laptop.sync();
     expect(laptop.names).toContain('a:1');
+  });
+
+  it('holds the limit whatever revision a change claims, and lets deletions make room', async () => {
+    const send = (changes: { id: string; base: number; deck: SyncDeck | null }[]) => syncDecks(db, 'acc', { account: 'acc', since: 0, changes }, clock++);
+    const lied = await send([{ id: 'x', base: 1, deck: deck('x') }, { id: 'y', base: 0, deck: null }]);
+    expect([lied.accepted, lied.unknown]).toEqual([{}, ['x', 'y']]);
+    const ids = Array.from({ length: MAX_DECKS + 9 }, (_, i) => `n${i}`);
+    const res = await send(ids.map(id => ({ id, base: 0, deck: deck(id) })));
+    expect(res.full).toEqual(ids.slice(MAX_DECKS - 1));
+    // Bringing a deleted deck back takes room as well
+    const gone = await send([{ id: 'n0', base: res.accepted.n0, deck: null }, { id: 'in', base: 0, deck: deck('in') }]);
+    expect(Object.keys(gone.accepted).sort()).toEqual(['in', 'n0']);
+    const back = { id: 'n0', base: gone.accepted.n0, deck: deck('n0') };
+    expect((await send([back])).full).toEqual(['n0']);
+    await send([{ id: 'n1', base: res.accepted.n1, deck: null }]);
+    expect((await send([back])).accepted).toHaveProperty('n0');
+    expect(db.raw.prepare(`SELECT COUNT(*) AS n FROM decks WHERE deleted_at IS NULL`).get()).toEqual({ n: MAX_DECKS });
+  });
+
+  it('forgets the oldest deletions, and never fills up with them', async () => {
+    db.raw.exec(`INSERT INTO decks (account_id, id, rev, base, deleted_at) WITH RECURSIVE i(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM i WHERE n < ${MAX_MARKERS + 50}) SELECT 'acc', 'old' || n, 0, 0, 1 FROM i`);
+    phone.remove('a');
+    await phone.sync();
+    expect(db.raw.prepare(`SELECT COUNT(*) AS n FROM decks`).get()).toEqual({ n: MAX_MARKERS });
+    expect(await both()).toEqual([]);
+    phone.save(deck('new'));
+    expect(await both()).toEqual(['new:3']);
+  });
+
+  it('uploads an edited deck again when the account has forgotten it', async () => {
+    db.raw.exec(`DELETE FROM decks`);
+    phone.save(deck('a', 'a', 1));
+    laptop.remove('a');
+    expect(await both()).toEqual(['a:1']);
   });
 
   it('refuses malformed requests', () => {

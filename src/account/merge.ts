@@ -21,6 +21,8 @@ export interface SyncState {
   base: Record<string, { rev: number; hash: string }>;
   /** Decks deleted here that the account hasn't heard about, with the revision they had (0: never uploaded). */
   deleted: Record<string, number>;
+  /** Nobody is signed in to the account here, so deletions aren't meant for it. */
+  signedOut?: true;
 }
 
 export const freshState = (account: string): SyncState => ({ account, cursor: -1, base: {}, deleted: {} });
@@ -74,12 +76,13 @@ export function pendingChanges(entries: unknown[], state: SyncState): DeckChange
   return changes;
 }
 
-/** The next request's changes, without those the account has refused. The first sync only fetches, so copies already in the account aren't uploaded again. */
+/** The next request's changes, without those the account has refused; new decks go last, so any number of them can't hold up an edit. The first sync only fetches, so copies already in the account aren't uploaded again. */
 export const nextChanges = (entries: unknown[], state: SyncState, refused: ReadonlySet<string>): DeckChange[] =>
   state.cursor < 0
     ? []
     : pendingChanges(entries, state)
         .filter(c => !refused.has(c.id))
+        .sort((a, b) => Number(a.base === 0) - Number(b.base === 0))
         .slice(0, MAX_CHANGES);
 
 const SUFFIX = ' (from this device)';
@@ -132,6 +135,12 @@ export function applyResponse(entries: unknown[], state: SyncState, sent: DeckCh
       if (present.has(id)) base[id] = { rev, hash: '' };
       else delete base[id];
     }
+  }
+
+  // The account has no trace of these: a deck goes up as a new one, and a deletion is done
+  for (const id of res.unknown) {
+    delete base[id];
+    if (sentById.get(id)?.deck === null) delete deleted[id];
   }
 
   const takenCopies = new Set<string>();

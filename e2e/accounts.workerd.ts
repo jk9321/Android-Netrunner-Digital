@@ -17,7 +17,8 @@ async function device(browser: Browser, decks: unknown[] = []): Promise<{ contex
 
 const names = (page: Page) => page.evaluate(k => (JSON.parse(localStorage.getItem(k) ?? '[]') as { name: string }[]).map(d => d.name).sort(), DECKS);
 
-async function signIn(page: Page, email: string) {
+/** The local Worker, like the real one, sends a connection few codes a minute, so the tests share their sign-ins. */
+async function signIn(page: Page, email: string, wrongFirst = false) {
   const count = () => readFileSync(LOG, 'utf8').split(`Account code for ${email}: `).length;
   const before = count();
   await page.getByTestId('account-button').click();
@@ -25,6 +26,11 @@ async function signIn(page: Page, email: string) {
   await page.getByTestId('account-send').click();
   await expect(page.getByTestId('account-code')).toBeVisible();
   await expect.poll(count).toBeGreaterThan(before);
+  if (wrongFirst) {
+    await page.getByTestId('account-code').fill('000000');
+    await page.getByTestId('account-verify').click();
+    await expect(page.getByTestId('account-error')).toContainText("isn't right");
+  }
   await page.getByTestId('account-code').fill(readFileSync(LOG, 'utf8').split(`Account code for ${email}: `).at(-1)!.slice(0, 6));
   await page.getByTestId('account-verify').click();
 }
@@ -92,7 +98,15 @@ test('another account is asked about, and deleting an account leaves the decks h
   await signIn(page, 'one@example.com');
   await syncedAfterSignIn(page);
   await page.getByTestId('account-sign-out').click();
-  await signIn(page, 'two@example.com');
+  await signIn(page, 'two@example.com', true);
+  await expect(page.getByTestId('account-other')).toBeVisible();
+  // Leaving without adding them: they stay, and the page says so
+  await page.getByTestId('account-remove-decks').check();
+  await page.getByTestId('account-sign-out').click();
+  await expect(page.getByText('Some decks are still on this device')).toBeVisible();
+  await page.getByTestId('dialog-confirm').click();
+  expect(await names(page)).toEqual(['Mine']);
+  await signIn(page, 'three@example.com');
   await expect(page.getByTestId('account-other')).toBeVisible();
   await page.getByTestId('account-add-decks').click();
   await synced(page);
@@ -104,22 +118,17 @@ test('another account is asked about, and deleting an account leaves the decks h
   await page.goto('/?account=in');
   await expect(page.getByTestId('account-button')).toHaveText('Decks synced');
   await expect(page.getByTestId('account-dialog')).toBeHidden();
+  await page.goto('/?account=second');
+  await expect(page.getByTestId('account-error')).toContainText('already has another');
   await page.goto('/?account=joined');
   await expect(page.getByTestId('account-said')).toContainText('now one');
+  await expect(page.getByTestId('account-ways')).toContainText('Email added');
+  await page.getByTestId('account-sign-out-others').click();
+  await expect(page.getByText('Signed out everywhere but here.')).toBeVisible();
   await page.getByTestId('account-delete').click();
   await page.getByTestId('dialog-confirm').click();
   await expect(page.getByTestId('account-button')).toHaveText('Sign in');
   expect(await names(page)).toEqual(['Mine']);
-});
-
-test('a wrong code says so', async ({ browser }) => {
-  const { page } = await device(browser);
-  await page.getByTestId('account-button').click();
-  await page.getByTestId('account-email').fill('wrong@example.com');
-  await page.getByTestId('account-send').click();
-  await page.getByTestId('account-code').fill('000000');
-  await page.getByTestId('account-verify').click();
-  await expect(page.getByTestId('account-error')).toContainText("isn't right");
 });
 
 test('leaving for Google and cancelling comes back with a word about it', async ({ browser }) => {

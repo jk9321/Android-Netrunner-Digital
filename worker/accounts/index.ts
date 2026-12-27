@@ -7,10 +7,12 @@
  *
  *   GET  /api/account          who is signed in
  *   POST /api/account/code     { email, robot } sends a 6-digit code
- *   POST /api/account/verify   { code, add } signs in; `add`: adds the address to the account signed in
+ *   POST /api/account/verify   { code, add, account } signs in; `add`: adds the address to `account`, the one signed in
  *   POST /api/account/start    { provider, add } where to go to sign in with Google or Discord
  *   GET  /api/account/<provider>/callback  the way back, to /?account=<SignInReturn>
  *   POST /api/account/sync     SyncRequest -> SyncResponse
+ *   POST /api/account/remove-way       { account, way } takes away a way to sign in, never the last
+ *   POST /api/account/sign-out-others  { account } ends every other sign-in of the account
  *   POST /api/account/sign-out
  *   POST /api/account/delete
  */
@@ -18,7 +20,6 @@ import type { AccountError, AccountInfo, SignInReturn } from '../../src/account/
 import { MAX_SYNC_BYTES } from '../../src/account/protocol';
 import { PRODUCTION_HOSTS } from '../../server/forward';
 import { json, readBody } from '../../server/http';
-import { sameOrigin } from '../bugReport';
 import type { RateLimiter } from '../../server/cf';
 import {
   accountFor,
@@ -26,24 +27,29 @@ import {
   addToAccount,
   checkCode,
   cleanEmail,
+  connectionOf,
   deleteAccount,
   endFlowCookie,
+  endOtherSessions,
+  endPreviousSession,
   endSession,
   endSessionCookie,
   endTripCookie,
   forgetCode,
   joinedInto,
   keyedHash,
-  methodsOf,
+  mailboxOf,
   randomToken,
   readSession,
   readTrip,
+  removeWay,
   sessionCookie,
   startCode,
   startSession,
   tripCookie,
+  waysOf,
 } from './auth';
-import { Database, cleanUp, nextMidnight, withTables, withinLimit } from './db';
+import { Database, cleanUp, nextMidnight, uncount, withTables, withinLimit } from './db';
 import { parseSync, syncDecks } from './decks';
 import { Provider, ProviderKeys, authorizeUrl, fetchPerson, tripState } from './providers';
 
@@ -64,7 +70,9 @@ export interface AccountsEnv {
   GOOGLE_CLIENT_SECRET?: string;
   DISCORD_CLIENT_ID?: string;
   DISCORD_CLIENT_SECRET?: string;
+  /** Burst limits per connection: asking for codes, and every request. */
   ACCOUNT_RATE_LIMITER?: RateLimiter;
+  ACCOUNT_CALL_LIMITER?: RateLimiter;
   /** Set only by `wrangler dev --var` for local tests: the code goes to the console, and there is no bot check. Ignored off localhost. */
   ACCOUNTS_LOCAL?: string;
 }
@@ -73,8 +81,12 @@ export interface AccountsEnv {
 export const DAILY_EMAILS = { live: 50, preview: 10 };
 export const DAILY_CODES_PER_ADDRESS = 5;
 export const DAILY_CODES_PER_CONNECTION = 10;
-/** Sync requests that change something, per account and day. */
-export const DAILY_SYNC_WRITES = 1_000;
+/**
+ * Decks saved to or deleted from an account per day, per account and per
+ * connection (which a new account doesn't start again). Each writes up to
+ * three rows, and all of the site's D1 databases share 100,000 a day free.
+ */
+export const DAILY_DECK_WRITES = { account: 500, connection: 2_000 };
 
 const PATH = '/api/account';
 export const isAccountsPath = (pathname: string) => pathname === PATH || pathname.startsWith(`${PATH}/`);
@@ -83,6 +95,9 @@ const isLocal = (env: AccountsEnv, host: string) => env.ACCOUNTS_LOCAL === '1' &
 const isLive = (host: string) => PRODUCTION_HOSTS.includes(host);
 
 const fail = (error: AccountError, status: number) => json({ error }, status);
+
+const ipOf = (request: Request) => request.headers.get('CF-Connecting-IP') ?? 'unknown';
+const connectionHash = (key: string, request: Request) => keyedHash(key, 'ip', connectionOf(ipOf(request)));
 
 function withCookies(response: Response, ...cookies: (string | undefined)[]): Response {
   for (const c of cookies) if (c) response.headers.append('Set-Cookie', c);
@@ -114,6 +129,7 @@ async function finishTrip(request: Request, env: AccountsEnv, db: Database, key:
   const proof = { provider, subject: await keyedHash(key, provider, person.subject), emailHash: person.email && (await keyedHash(key, 'email', person.email)) };
   if (session) return end(await addToAccount(db, session.account, proof, now), ...(session.renewed ? [session.renewed] : []));
   const account = await accountForPerson(db, proof, now);
+  await endPreviousSession(db, key, request);
   return end('in', sessionCookie(await startSession(db, key, account, now)));
 }
 
@@ -148,22 +164,25 @@ async function requestCode(request: Request, env: AccountsEnv, db: Database, key
   const local = isLocal(env, host);
   const email = cleanEmail(body.email);
   if (!email) return fail('email', 400);
-  const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
-  const ipHash = await keyedHash(key, 'ip', ip);
+  const ip = ipOf(request);
+  const ipHash = await connectionHash(key, request);
   if (env.ACCOUNT_RATE_LIMITER && !(await env.ACCOUNT_RATE_LIMITER.limit({ key: ipHash })).success) return fail('limit', 429);
   if (!local && !(await passesBotCheck(env, body.robot, ip))) return fail('robot', 403);
 
   const emailHash = await keyedHash(key, 'email', email);
+  const inbox = await keyedHash(key, 'inbox', mailboxOf(email));
   const midnight = nextMidnight(now);
   if (!(await withinLimit(db, `connection:${ipHash}`, DAILY_CODES_PER_CONNECTION, now, midnight))) return fail('limit', 429);
-  if (!(await withinLimit(db, `minute:${emailHash}`, 1, now, now + 60_000))) return fail('wait', 429);
-  if (!(await withinLimit(db, `address:${emailHash}`, DAILY_CODES_PER_ADDRESS, now, midnight))) return fail('limit', 429);
+  if (!(await withinLimit(db, `minute:${inbox}`, 1, now, now + 60_000))) return fail('wait', 429);
+  if (!(await withinLimit(db, `address:${inbox}`, DAILY_CODES_PER_ADDRESS, now, midnight))) return fail('limit', 429);
   if (!(await withinLimit(db, 'emails', isLive(host) ? DAILY_EMAILS.live : DAILY_EMAILS.preview, now, midnight))) return fail('busy', 503);
 
   const { code, flowHash, cookie } = await startCode(db, key, emailHash, now);
   if (local) console.log(`Account code for ${email}: ${code}`);
   else if (!(await sendCode(env, email, code))) {
     await forgetCode(db, flowHash);
+    // Nothing went out, so trying again isn't too soon and the day's emails aren't used
+    await Promise.all([uncount(db, `minute:${inbox}`), uncount(db, 'emails')]);
     return fail('send', 502);
   }
   return withCookies(json({ ok: true }), cookie);
@@ -174,15 +193,17 @@ async function route(request: Request, env: AccountsEnv, db: Database, key: stri
   if (action === 'verify') {
     const code = typeof body.code === 'string' ? body.code.replace(/\s/g, '') : '';
     if (!/^\d{6}$/.test(code)) return fail('code', 400);
+    const current = body.add === true ? await readSession(db, key, request, now) : null;
+    if (body.add === true && !current) return fail('signed-out', 401);
+    if (current && body.account !== current.account) return fail('account', 409);
     const checked = await checkCode(db, key, request, code, now);
     if (typeof checked === 'string') return fail(checked, 400);
-    if (body.add === true) {
-      const current = await readSession(db, key, request, now);
-      if (!current) return fail('signed-out', 401);
+    if (current) {
       const result = await addToAccount(db, current.account, { provider: 'email', subject: checked.emailHash, emailHash: null }, now);
       return withCookies(json({ ok: true, result }), endFlowCookie());
     }
     const account = await accountFor(db, 'email', checked.emailHash, now);
+    await endPreviousSession(db, key, request);
     return withCookies(json({ ok: true }), sessionCookie(await startSession(db, key, account, now)), endFlowCookie());
   }
 
@@ -201,7 +222,7 @@ async function route(request: Request, env: AccountsEnv, db: Database, key: stri
       enabled: true,
       turnstileKey: env.TURNSTILE_SITE_KEY,
       providers: providersOf(env),
-      account: session ? { id: session.account, methods: await methodsOf(db, session.account), joined: await joinedInto(db, session.account) } : undefined,
+      account: session ? { id: session.account, ways: await waysOf(db, session.account), joined: await joinedInto(db, session.account) } : undefined,
     };
     return withCookies(json(info), session?.renewed);
   }
@@ -210,20 +231,33 @@ async function route(request: Request, env: AccountsEnv, db: Database, key: stri
     await endSession(db, session.tokenHash);
     return withCookies(json({ ok: true }), endSessionCookie());
   }
+  // The page names the account it shows, so another tab's newer sign-in can't be changed by mistake
+  if (body.account !== session.account) return fail('account', 409);
+  if (action === 'sign-out-others') {
+    await endOtherSessions(db, session);
+    return json({ ok: true });
+  }
+  if (action === 'remove-way') {
+    if (typeof body.way !== 'string') return fail('bad-request', 400);
+    await removeWay(db, session.account, body.way);
+    return json({ ways: await waysOf(db, session.account) });
+  }
   if (action === 'delete') {
-    // The page names the account it shows, so another tab's newer sign-in can't be erased by mistake
-    if (body.account !== session.account) return fail('account', 409);
     await deleteAccount(db, session.account);
     return withCookies(json({ ok: true }), endSessionCookie());
   }
   const sync = parseSync(body);
   if (!sync) return fail('bad-request', 400);
-  if (sync.account !== session.account) return fail('account', 409);
-  if (sync.changes.length > 0 && !(await withinLimit(db, `sync:${session.account}`, DAILY_SYNC_WRITES, now, nextMidnight(now)))) return fail('limit', 429);
+  const count = sync.changes.length;
+  if (count > 0) {
+    const midnight = nextMidnight(now);
+    if (!(await withinLimit(db, `sync:${session.account}`, DAILY_DECK_WRITES.account, now, midnight, count))) return fail('limit', 429);
+    if (!(await withinLimit(db, `sync-from:${await connectionHash(key, request)}`, DAILY_DECK_WRITES.connection, now, midnight, count))) return fail('limit', 429);
+  }
   return withCookies(json(await syncDecks(db, session.account, sync, now)), session.renewed);
 }
 
-const POSTS = ['code', 'verify', 'start', 'sync', 'sign-out', 'delete'];
+const POSTS = ['code', 'verify', 'start', 'sync', 'remove-way', 'sign-out-others', 'sign-out', 'delete'];
 
 export async function handleAccounts(request: Request, env: AccountsEnv, now = Date.now()): Promise<Response> {
   const { pathname, host } = new URL(request.url);
@@ -237,9 +271,12 @@ export async function handleAccounts(request: Request, env: AccountsEnv, now = D
   const canSend = env.RESEND_API_KEY && env.ACCOUNT_EMAIL_FROM && env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY;
   if (!db || !key || !(canSend || isLocal(env, host))) return action === '' ? json({ enabled: false } satisfies AccountInfo) : fail('server', 503);
 
+  if (env.ACCOUNT_CALL_LIMITER && !(await env.ACCOUNT_CALL_LIMITER.limit({ key: await connectionHash(key, request) })).success) return fail('limit', 429);
+
   let body: Record<string, unknown> = {};
   if (request.method === 'POST') {
-    if (!sameOrigin(request)) return fail('bad-request', 403);
+    // The whole origin: a page on http:// under the same name could be anyone's
+    if (request.headers.get('Origin') !== new URL(request.url).origin) return fail('bad-request', 403);
     const read = await readBody(request, action === 'sync' ? MAX_SYNC_BYTES : 8_000);
     if (!read.ok || !read.value || typeof read.value !== 'object') return fail('bad-request', !read.ok && read.tooBig ? 413 : 400);
     body = read.value as Record<string, unknown>;

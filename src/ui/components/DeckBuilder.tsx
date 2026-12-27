@@ -280,6 +280,7 @@ export const DeckBuilder: React.FC<DeckBuilderProps> = ({ initial, onSave, onCan
           <input
             value={name}
             onChange={e => setName(e.target.value)}
+            maxLength={200}
             placeholder="Deck name"
             aria-label="Deck name"
             data-testid="deck-name"

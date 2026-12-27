@@ -36,7 +36,9 @@
       "simple": { "limit": 2, "period": 60 }
     },
     // Asking for sign-in codes, per connection; the daily limits are in worker/accounts
-    { "name": "ACCOUNT_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } }
+    { "name": "ACCOUNT_RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } },
+    // Every request about an account, per connection
+    { "name": "ACCOUNT_CALL_LIMITER", "namespace_id": "1003", "simple": { "limit": 120, "period": 60 } }
   ],
   // The game Workers (multiplayer, server/forward.ts): production hosts use GAMES, previews GAMES_STAGING.
   // Both Workers must exist before the site deploys with these lines (docs/multiplayer-server.md).

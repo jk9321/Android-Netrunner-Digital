@@ -1,7 +1,7 @@
 /** The site Worker's accounts (worker/accounts): signing in with an emailed code, staying signed in, the limits, and deleting an account. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AccountsEnv, DAILY_CODES_PER_ADDRESS, DAILY_CODES_PER_CONNECTION, DAILY_EMAILS, cleanUpAccounts, handleAccounts } from '../worker/accounts';
-import { CODE_TRIES, cleanEmail, randomCode } from '../worker/accounts/auth';
+import { AccountsEnv, DAILY_CODES_PER_ADDRESS, DAILY_CODES_PER_CONNECTION, DAILY_DECK_WRITES, DAILY_EMAILS, cleanUpAccounts, handleAccounts } from '../worker/accounts';
+import { CODE_TRIES, addToAccount, cleanEmail, connectionOf, keyedHash, randomCode } from '../worker/accounts/auth';
 import { fakeD1 } from './fakeD1';
 
 const LIVE = 'https://stackheap.run';
@@ -87,7 +87,7 @@ class Browser {
       else this.cookies.set(name, value);
     }
     this.location = res.headers.get('Location');
-    return { status: res.status, body: (res.status === 303 ? {} : await res.json()) as Record<string, never> & { error?: string; account?: { id: string; methods: string[]; joined: string[] } } };
+    return { status: res.status, body: (res.status === 303 ? {} : await res.json()) as Record<string, never> & { error?: string; account?: { id: string; ways: { id: string; method: string }[]; joined: string[] } } };
   }
   ask = (email: string) => this.call('code', { email, robot: 'human' });
   /** Goes to the provider and comes back as this person; returns how the page is told it went. */
@@ -99,7 +99,10 @@ class Browser {
     await this.call(`${provider}/callback?${new URLSearchParams(person ? { code, state } : { error: 'access_denied', state })}`);
     return this.location!.replace('/?account=', '');
   }
-  me = async () => (await this.call('')).body.account;
+  async me() {
+    const account = (await this.call('')).body.account;
+    return account && { id: account.id, methods: account.ways.map(w => w.method), joined: account.joined };
+  }
   async signIn(email: string) {
     expect((await this.ask(email)).status).toBe(200);
     expect((await this.call('verify', { code: sent.at(-1)!.code })).status).toBe(200);
@@ -269,16 +272,70 @@ describe('adding a way to sign in', () => {
       return r.deck && `${r.deck.name}:${r.deck.cards['Hedge Fund']}`;
     });
 
+  it('adds no second of a kind, not even the address that comes with Google', async () => {
+    const b = new Browser();
+    const id = await b.signIn('ann@example.com');
+    await b.ask('evil@example.com');
+    expect((await b.call('verify', { code: sent.at(-1)!.code, add: true, account: id })).body.result).toBe('second');
+    expect(await b.visit('google', { id: 'g-1', email: 'evil@example.com', verified: true }, true)).toBe('added');
+    expect(await b.visit('google', { id: 'g-2' }, true)).toBe('second');
+    expect((await b.me())!.methods).toEqual(['email', 'google']);
+    now += 61_000;
+    expect(await new Browser().signIn('evil@example.com')).not.toBe(id);
+  });
+
+  it('takes a way to sign in away again, but never the last', async () => {
+    const b = new Browser();
+    const id = await b.signIn('ann@example.com');
+    await b.visit('discord', { id: 'd-1' }, true);
+    const { ways } = (await b.call('')).body.account!;
+    expect((await b.call('remove-way', { account: 'other', way: ways[1].id })).body.error).toBe('account');
+    expect((await b.call('remove-way', { account: id, way: ways[1].id })).body.ways).toHaveLength(1);
+    expect((await b.call('remove-way', { account: id, way: ways[0].id })).body.ways).toEqual([ways[0]]);
+    const other = new Browser();
+    await other.visit('discord', { id: 'd-1' });
+    expect((await other.me())!.id).not.toBe(id);
+  });
+
+  it('changes nothing when either account is gone, or both join each other', async () => {
+    const [mail, disc] = [new Browser(), new Browser()];
+    const a = await mail.signIn('ann@example.com');
+    await disc.visit('discord', { id: 'd-1' });
+    const b = (await disc.me())!.id;
+    await push(mail, a, deck('a1', 'A'));
+    await push(disc, b, deck('b1', 'B'));
+    const hash = (purpose: string, value: string) => keyedHash('a-long-secret', purpose, value);
+    const [email, discord] = [await hash('email', 'ann@example.com'), await hash('discord', 'd-1')];
+    const db = env.ACCOUNTS_DB;
+    expect(await addToAccount(db, 'erased', { provider: 'discord', subject: discord, emailHash: null }, now)).toBe('failed');
+    expect(await decksOf(disc, b)).toEqual(['B:3']);
+    expect(
+      await Promise.all([
+        addToAccount(db, a, { provider: 'discord', subject: discord, emailHash: null }, now),
+        addToAccount(db, b, { provider: 'email', subject: email, emailHash: null }, now),
+      ]),
+    ).toContain('joined');
+    expect((await decksOf(mail, (await mail.me())!.id)).sort()).toEqual(['A:3', 'B:3']);
+    expect((await disc.me())!.id).toBe((await mail.me())!.id);
+  });
+
+  it('makes the account again when only its way in is left', async () => {
+    const b = new Browser();
+    const id = await b.signIn('ann@example.com');
+    env.ACCOUNTS_DB.raw.exec(`DELETE FROM accounts`);
+    expect(await b.me()).toBeUndefined();
+    expect(await b.signIn('ann@example.com')).toBe(id);
+    expect((await push(b, id, deck('a', 'A'))).body).toMatchObject({ accepted: { a: 1 } });
+  });
+
   it('opens the account by the new way too', async () => {
     const b = new Browser();
     const id = await b.signIn('ann@example.com');
     expect(await b.visit('discord', { id: 'd-1', email: 'other@example.com', verified: true }, true)).toBe('added');
     expect(await b.visit('discord', { id: 'd-1' }, true)).toBe('added');
-    for (const sign of [(x: Browser) => x.visit('discord', { id: 'd-1' }), (x: Browser) => x.signIn('other@example.com')]) {
-      const x = new Browser();
-      await sign(x);
-      expect((await x.me())!.id).toBe(id);
-    }
+    const x = new Browser();
+    await x.visit('discord', { id: 'd-1' });
+    expect((await x.me())!.id).toBe(id);
   });
 
   it('joins two accounts, keeping every deck of both and one of exact copies', async () => {
@@ -306,7 +363,10 @@ describe('adding a way to sign in', () => {
     await third.visit('google', { id: 'g-3' });
     now += 61_000;
     await third.ask('ann@example.com');
-    expect((await third.call('verify', { code: sent.at(-1)!.code, add: true })).body.result).toBe('joined');
+    const code = sent.at(-1)!.code;
+    // Asked for by a window that showed another account
+    expect((await third.call('verify', { code, add: true, account: into })).body.error).toBe('account');
+    expect((await third.call('verify', { code, add: true, account: (await third.me())!.id })).body.result).toBe('joined');
     expect((await disc.me())!.joined.sort()).toEqual([from, into].sort());
     await disc.call('delete', { account: (await disc.me())!.id });
     for (const t of ['accounts', 'identities', 'sessions', 'decks', 'joined']) expect(env.ACCOUNTS_DB.raw.prepare(`SELECT * FROM ${t}`).all()).toEqual([]);
@@ -349,6 +409,28 @@ describe('limits on sending codes', () => {
     expect((await ask(9)).status).toBe(200);
   });
 
+  it('counts a home IPv6 line as one connection, and +tags and Gmail dots as one inbox', async () => {
+    let ok = 0;
+    for (let i = 0; i < 20; i++) if ((await new Browser(LIVE, `2001:db8:1:1::${i.toString(16)}`).ask(`p${i}@example.com`)).status === 200) ok++;
+    expect(ok).toBe(DAILY_CODES_PER_CONNECTION);
+    expect((await new Browser(LIVE, '2001:db8:1:2::1').ask('Some.One+a@gmail.com')).status).toBe(200);
+    expect((await new Browser(LIVE, '2001:db8:1:3::1').ask('someone+b@googlemail.com')).body.error).toBe('wait');
+    expect(['2001:DB8:0:01::5', '2001:db8:0:1:9:9:9:9', '2001:db8::1:0:0:0:7', '::ffff:1.2.3.4', '1.2.3.4', '::1'].map(connectionOf)).toEqual(['2001:db8:0:1', '2001:db8:0:1', '2001:db8:0:1', '1.2.3.4', '1.2.3.4', '0:0:0:0']);
+    // Still two accounts
+    expect(await new Browser(LIVE, '10.0.0.1').signIn('a+1@example.com')).not.toBe(await new Browser(LIVE, '10.0.0.2').signIn('b+1@example.com'));
+  });
+
+  it('limits every request, and the decks saved in a day', async () => {
+    const b = new Browser();
+    const account = await b.signIn('p@example.com');
+    const save = (from: number) => b.call('sync', { account, since: 0, changes: Array.from({ length: 50 }, (_, i) => ({ id: `d${from}-${i}`, base: 1, deck: null })) });
+    for (let i = 0; i < DAILY_DECK_WRITES.account / 50; i++) expect((await save(i)).status).toBe(200);
+    expect((await save(99)).body.error).toBe('limit');
+    expect((await b.call('sync', { account, since: 0, changes: [] })).status).toBe(200);
+    env.ACCOUNT_CALL_LIMITER = { limit: async () => ({ success: false }) };
+    expect((await b.call('')).status).toBe(429);
+  });
+
   it('caps one connection, and the whole site at 50 a day (10 off the live site)', async () => {
     const b = new Browser();
     for (let i = 0; i < DAILY_CODES_PER_CONNECTION; i++) expect((await b.ask(`p${i}@example.com`)).status).toBe(200);
@@ -368,6 +450,9 @@ describe('limits on sending codes', () => {
     expect((await b.ask('p@example.com')).body.error).toBe('send');
     expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain('example.com');
     expect(env.ACCOUNTS_DB.raw.prepare(`SELECT * FROM codes`).all()).toEqual([]);
+    mailOk = true;
+    expect((await b.ask('p@example.com')).status).toBe(200);
+    expect(env.ACCOUNTS_DB.raw.prepare(`SELECT n FROM counters WHERE key = 'emails'`).get()).toEqual({ n: 1 });
   });
 });
 
@@ -399,11 +484,27 @@ describe('a signed-in browser', () => {
     expect((await new Browser().call('sync', push)).body.error).toBe('signed-out');
     expect((await a.call('sync', { ...push, changes: 'x' })).body.error).toBe('bad-request');
     expect((await a.call('sync', push, { Origin: 'https://evil.test' })).status).toBe(403);
+    expect((await a.call('sync', push, { Origin: LIVE.replace('https', 'http') })).status).toBe(403);
   });
 
-  it('signs out for good', async () => {
+  it('can end every other sign-in', async () => {
+    const [a, b, stranger] = [new Browser(), new Browser(), new Browser()];
+    const account = await a.signIn('p@example.com');
+    await b.signIn('p@example.com');
+    await stranger.signIn('q@example.com');
+    expect((await a.call('sign-out-others', { account })).status).toBe(200);
+    expect(await a.me()).toBeDefined();
+    expect(await b.me()).toBeUndefined();
+    expect(await stranger.me()).toBeDefined();
+  });
+
+  it('signs out for good, an earlier sign-in here included', async () => {
     const b = new Browser();
     await b.signIn('p@example.com');
+    const older = new Browser();
+    older.cookies = new Map(b.cookies);
+    await b.signIn('p@example.com');
+    expect(await older.me()).toBeUndefined();
     const stolen = new Map(b.cookies);
     await b.call('sign-out', {});
     b.cookies = stolen;

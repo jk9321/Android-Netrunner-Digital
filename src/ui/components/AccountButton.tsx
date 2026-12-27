@@ -1,11 +1,11 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, Check, Cloud, CloudOff, Loader2, LogOut, Mail, RefreshCw, Trash2, X } from 'lucide-react';
-import { accountView, addDecksToThisAccount, clearReturn, deleteAccount, requestCode, signOut, subscribeAccount, syncNow, verifyCode } from '../../account/client';
+import { accountView, addDecksToThisAccount, clearReturn, deleteAccount, removeSignInWay, requestCode, signOut, signOutOthers, subscribeAccount, syncNow, verifyCode } from '../../account/client';
 import type { AccountView } from '../../account/client';
-import { AccountError, MAX_DECKS, SignInReturn } from '../../account/protocol';
+import { AccountError, MAX_DECKS, SignInReturn, SignInWay } from '../../account/protocol';
 import { useFocusTrap } from '../useFocusTrap';
-import { showConfirm } from './Dialog';
+import { showAlert, showConfirm } from './Dialog';
 import { ProviderButtons } from './ProviderButtons';
 import { TurnstileCheck } from './TurnstileCheck';
 
@@ -109,8 +109,10 @@ const Problem = ({ children }: { children: React.ReactNode }) => (
   </p>
 );
 
+const SECOND = 'Nothing changed: this account already has another sign-in of that kind. Remove that one first.';
 /** What to say after a trip to Google or Discord that didn't sign in. */
-const returnProblem = (back: SignInReturn | null) => (back === 'cancelled' ? 'Nothing changed: you cancelled before it finished.' : back === 'failed' || back === 'in' ? "That didn't work. Please try again." : null);
+const returnProblem = (back: SignInReturn | null) => 
+  back === 'cancelled' ? 'Nothing changed: you cancelled before it finished.' : back === 'second' ? SECOND : back === 'failed' || back === 'in' ? "That didn't work. Please try again." : null;
 
 /** `add`: proves another address for the account signed in, instead of signing in. */
 function SignIn({ view: { turnstileKey, providers, back }, onClose, add = false }: { view: AccountView; onClose: () => void; add?: boolean }) {
@@ -225,20 +227,46 @@ function SignIn({ view: { turnstileKey, providers, back }, onClose, add = false 
   );
 }
 
-const METHOD_NAMES = { email: 'email', google: 'Google', discord: 'Discord' };
+const METHOD_NAMES = { email: 'Email', google: 'Google', discord: 'Discord' };
 
 function Account({ view, onClose }: { view: AccountView; onClose: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [removeDecks, setRemoveDecks] = useState(false);
   const [addingEmail, setAddingEmail] = useState(false);
-  const run = async (work: () => Promise<boolean>, failed: string) => {
+  const [done, setDone] = useState<string | null>(null);
+  const has = (method: SignInWay['method']) => view.ways.some(w => w.method === method);
+  /** Does `work` with the buttons off. Says whether it worked, and `failed` when not. */
+  const run = async (work: () => Promise<boolean>, failed: string): Promise<boolean> => {
     setBusy(true);
     setError(null);
+    setDone(null);
     const ok = await work();
     setBusy(false);
-    if (ok) onClose();
-    else setError(failed);
+    if (!ok) setError(failed);
+    return ok;
+  };
+  const leave = async () => {
+    let kept = false;
+    const ok = await run(async () => {
+      const result = await signOut(removeDecks);
+      kept = result === 'kept';
+      return result !== 'failed';
+    }, "You couldn't be signed out. Check your connection and try again.");
+    if (!ok) return;
+    onClose();
+    if (kept) await showAlert("You're signed out. Some decks are still on this device, because we couldn't be sure your account has them. If this isn't your computer, delete them from the deck list. That won't touch your account.", { title: 'Decks kept' });
+  };
+  const remove = async (way: SignInWay) => {
+    const sure = await showConfirm(`You won't be able to sign in this way any more. Devices already signed in stay signed in, so if one of them isn't yours, also use "Sign out everywhere else".`, {
+      title: `Remove ${METHOD_NAMES[way.method]}`,
+      confirmLabel: 'Remove',
+      danger: true,
+    });
+    if (sure) await run(() => removeSignInWay(way.id), 'It could not be removed. Please try again.');
+  };
+  const leaveOthers = async () => {
+    if (await run(signOutOthers, 'Your other devices could not be signed out. Please try again.')) setDone('Signed out everywhere but here.');
   };
   const erase = async () => {
     const sure = await showConfirm('This erases your account and the decks saved in it. Decks on this device stay here. It cannot be undone.', {
@@ -246,10 +274,10 @@ function Account({ view, onClose }: { view: AccountView; onClose: () => void }) 
       confirmLabel: 'Delete account',
       danger: true,
     });
-    if (sure) await run(deleteAccount, 'Your account could not be deleted. Please try again.');
+    if (sure && (await run(deleteAccount, 'Your account could not be deleted. Please try again.'))) onClose();
   };
 
-  const missing = view.providers.filter(p => !view.methods.includes(p));
+  const missing = view.providers.filter(p => !has(p));
   const said = view.back === 'joined' ? 'Your two accounts are now one, with the decks of both.' : view.back === 'added' ? 'Added. You can sign in with it from now on.' : null;
   const problem = view.back === 'in' ? null : returnProblem(view.back);
 
@@ -262,7 +290,6 @@ function Account({ view, onClose }: { view: AccountView; onClose: () => void }) 
         </p>
       )}
       {problem && <Problem>{problem}</Problem>}
-      <p className="text-sm">Signed in with {view.methods.map(m => METHOD_NAMES[m]).join(' and ')}.</p>
       {view.otherAccount ? (
         <div className="space-y-2 border border-amber-500/50 rounded-[2px] p-3">
           <p className="text-xs leading-relaxed text-amber-200" data-testid="account-other">
@@ -298,11 +325,36 @@ function Account({ view, onClose }: { view: AccountView; onClose: () => void }) 
         </p>
       )}
       {error && <Problem>{error}</Problem>}
-      {(missing.length > 0 || !view.methods.includes('email')) && (
+      <div className="border-t border-slate-800 pt-4 space-y-2">
+        <h3 className="text-xs text-slate-300">Ways to sign in to this account</h3>
+        <ul className="space-y-1" data-testid="account-ways">
+          {view.ways.map(way => (
+            <li key={way.id} className="flex items-center justify-between gap-3 text-sm">
+              <span>
+                {METHOD_NAMES[way.method]} <span className="text-xs text-slate-400">added {new Date(way.added).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+              </span>
+              {view.ways.length > 1 && (
+                <button type="button" disabled={busy} onClick={() => void remove(way)} aria-label={`Remove ${METHOD_NAMES[way.method]}`} className="px-2 py-1 text-xs text-slate-400 hover:text-pink-300 disabled:opacity-40">
+                  Remove
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+        <button type="button" disabled={busy} onClick={() => void leaveOthers()} data-testid="account-sign-out-others" className="text-xs text-slate-300 underline hover:text-white disabled:opacity-40">
+          Sign out everywhere else
+        </button>
+        {done && (
+          <p className="text-xs text-emerald-300" role="status">
+            {done}
+          </p>
+        )}
+      </div>
+      {(missing.length > 0 || !has('email')) && (
         <div className="border-t border-slate-800 pt-4 space-y-2">
           <p className="text-xs text-slate-300 leading-relaxed">Add another way to sign in, in case you lose this one. If it already has an account here, the two become one and you keep the decks of both.</p>
           <ProviderButtons providers={missing} add onError={e => setError(errorText(e))} />
-          {!view.methods.includes('email') && (
+          {!has('email') && (
             <button type="button" className={`${secondary} w-full`} onClick={() => setAddingEmail(true)} data-testid="account-add-email">
               <Mail className="w-3.5 h-3.5" aria-hidden="true" /> Add an email address
             </button>
@@ -324,7 +376,7 @@ function Account({ view, onClose }: { view: AccountView; onClose: () => void }) 
           >
             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" /> Delete account
           </button>
-          <button type="button" className={secondary} disabled={busy} onClick={() => void run(() => signOut(removeDecks), "You couldn't be signed out. Check your connection and try again.")} data-testid="account-sign-out">
+          <button type="button" className={secondary} disabled={busy} onClick={() => void leave()} data-testid="account-sign-out">
             <LogOut className="w-3.5 h-3.5" aria-hidden="true" /> Sign out
           </button>
         </div>

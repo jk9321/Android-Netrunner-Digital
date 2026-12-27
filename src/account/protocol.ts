@@ -47,9 +47,19 @@ export interface SyncResponse {
   records: DeckRecord[];
   /** New decks refused because the account holds MAX_DECKS. */
   full: string[];
+  /** Changes to decks the account has never had, or has forgotten. */
+  unknown: string[];
 }
 
 export type SignInMethod = 'email' | 'google' | 'discord';
+
+/** One way into an account. An account has at most one of each kind, unless two accounts were joined. */
+export interface SignInWay {
+  /** Names it to the server; says nothing about the person. */
+  id: string;
+  method: SignInMethod;
+  added: number;
+}
 
 export interface AccountInfo {
   /** False when this server has no accounts set up: the page then shows no sign-in at all. */
@@ -59,17 +69,17 @@ export interface AccountInfo {
   /** The buttons to offer beside email. */
   providers?: Exclude<SignInMethod, 'email'>[];
   /** `joined`: earlier accounts that became part of this one. */
-  account?: { id: string; methods: SignInMethod[]; joined: string[] };
+  account?: { id: string; ways: SignInWay[]; joined: string[] };
 }
 
-/** How a trip to Google or Discord ended, as `/?account=...`. */
-export const SIGN_IN_RETURNS = ['in', 'added', 'joined', 'cancelled', 'failed'] as const;
+/** How a trip to Google or Discord ended, as `/?account=...`. 'second': the account already has another of that kind. */
+export const SIGN_IN_RETURNS = ['in', 'added', 'joined', 'second', 'cancelled', 'failed'] as const;
 export type SignInReturn = (typeof SIGN_IN_RETURNS)[number];
 
 export type AccountError =
   | 'email' // not an email address
   | 'wait' // this address was sent a code moments ago
-  | 'limit' // too many codes for this address or connection today
+  | 'limit' // too many codes for this address or connection today, or too many requests
   | 'busy' // the site's emails for today are used up
   | 'robot' // the bot check failed
   | 'send' // the email could not be sent

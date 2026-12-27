@@ -2,8 +2,8 @@
 import { DeckChange, DeckRecord, MAX_CHANGES, MAX_DECKS, SyncRequest, SyncResponse, toSyncDeck, validDeckId } from '../../src/account/protocol';
 import type { Database } from './db';
 
-/** Rows an account may hold, deleted decks' markers included. */
-export const MAX_ROWS = 2_000;
+/** Deleted decks an account remembers; the oldest go first. A device that missed one of those deletions keeps its copy. */
+export const MAX_MARKERS = 1_000;
 
 const wholeNumber = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 
@@ -30,54 +30,64 @@ interface Row {
 }
 
 export async function syncDecks(db: Database, account: string, { since, changes }: SyncRequest, now: number): Promise<SyncResponse> {
-  // Room for new decks; an edit or a deletion always goes through
-  const full: string[] = [];
-  let writes = changes;
-  if (changes.some(c => c.base === 0)) {
-    const held = await db
-      .prepare(`SELECT COUNT(*) AS n, COUNT(*) - COUNT(deleted_at) AS live FROM decks WHERE account_id = ?1`)
-      .bind(account)
-      .first<{ n: number; live: number }>();
-    let room = Math.min(MAX_DECKS - (held?.live ?? 0), MAX_ROWS - (held?.n ?? 0));
-    writes = changes.filter(c => {
-      if (c.base !== 0 || room-- > 0) return true;
-      full.push(c.id);
-      return false;
-    });
-  }
   // One statement for all changes: each lands only if its row is still at the revision the change was made on.
-  // `WHERE true` is SQLite's own fix for reading ON CONFLICT after a SELECT.
+  // `fresh` is a deck the account doesn't hold (never had, or deleted): it needs room, which this batch's deletions
+  // make. What the browser claims never counts: a change to an unknown deck is refused unless it says the deck is new.
   const write = [
     db.prepare(`UPDATE accounts SET version = version + 1 WHERE id = ?1`).bind(account),
     db
       .prepare(
         `INSERT INTO decks (account_id, id, rev, base, body, deleted_at)
-         SELECT a.id, j.value ->> 'id', a.version, j.value ->> 'base', j.value ->> 'body', CASE WHEN j.value ->> 'body' IS NULL THEN ?3 END
-         FROM accounts a, json_each(?2) j WHERE a.id = ?1
+         SELECT a.id, c.id, a.version, c.base, c.body, CASE WHEN c.body IS NULL THEN ?3 END
+         FROM accounts a, (
+           SELECT *, SUM(fresh) OVER (ORDER BY at) AS nth, SUM(frees) OVER () AS freed
+           FROM (
+             SELECT j.key AS at, j.value ->> 'id' AS id, j.value ->> 'base' AS base, j.value ->> 'body' AS body, d.id IS NOT NULL AS known,
+               j.value ->> 'body' IS NOT NULL AND (d.id IS NULL OR d.deleted_at IS NOT NULL) AS fresh,
+               j.value ->> 'body' IS NULL AND d.id IS NOT NULL AND d.deleted_at IS NULL AND d.rev = j.value ->> 'base' AS frees
+             FROM json_each(?2) j LEFT JOIN decks d ON d.account_id = ?1 AND d.id = j.value ->> 'id'
+           )
+         ) c
+         WHERE a.id = ?1 AND (c.known OR (c.fresh AND c.base = 0))
+           AND (NOT c.fresh OR c.nth <= ?4 + c.freed - (SELECT COUNT(*) FROM decks WHERE account_id = ?1 AND deleted_at IS NULL))
          ON CONFLICT (account_id, id) DO UPDATE SET rev = excluded.rev, base = excluded.base, body = COALESCE(excluded.body, body), deleted_at = excluded.deleted_at
          WHERE decks.rev = excluded.base
          RETURNING id, rev`,
       )
-      .bind(account, JSON.stringify(writes.map(c => ({ id: c.id, base: c.base, body: c.deck && JSON.stringify(c.deck) }))), now),
+      .bind(account, JSON.stringify(changes.map(c => ({ id: c.id, base: c.base, body: c.deck && JSON.stringify(c.deck) }))), now, MAX_DECKS),
   ];
+  const forget = db
+    .prepare(
+      `DELETE FROM decks WHERE account_id = ?1 AND id IN (SELECT id FROM decks WHERE account_id = ?1 AND deleted_at IS NOT NULL ORDER BY rev DESC LIMIT -1 OFFSET ?2)`,
+    )
+    .bind(account, MAX_MARKERS);
   const read = [
     db.prepare(`SELECT version FROM accounts WHERE id = ?1`).bind(account),
     db
       .prepare(`SELECT id, rev, body, deleted_at FROM decks WHERE account_id = ?1 AND (rev > ?2 OR id IN (SELECT value FROM json_each(?3))) ORDER BY rev, id`)
       .bind(account, since, JSON.stringify(changes.map(c => c.id))),
   ];
-  const results = await db.batch(writes.length > 0 ? [...write, ...read] : read);
-  const accepted = writes.length > 0 ? (results[1].results as unknown as Row[]) : [];
-  const [version, rows] = results.slice(-2);
+  const results = await db.batch([...(changes.length > 0 ? write : []), ...(changes.some(c => !c.deck) ? [forget] : []), ...read]);
+  const accepted = new Map((changes.length > 0 ? (results[1].results as unknown as Row[]) : []).map(r => [r.id, r.rev]));
+  const [version, decks] = results.slice(-2);
+  const rows = decks.results as unknown as Row[];
+  const byId = new Map(rows.map(r => [r.id, r]));
+  const refused = changes.filter(c => !accepted.has(c.id));
+  // Refused though nothing else had changed the deck: there was no room for it
+  const full = refused.filter(c => {
+    const row = byId.get(c.id);
+    return c.deck && (row ? row.deleted_at !== null && row.rev === c.base : c.base === 0);
+  });
   return {
     version: (version.results[0] as { version: number } | undefined)?.version ?? 0,
-    accepted: Object.fromEntries(accepted.map(r => [r.id, r.rev])),
-    records: (rows.results as unknown as Row[]).flatMap((r): DeckRecord[] => {
+    accepted: Object.fromEntries(accepted),
+    records: rows.flatMap((r): DeckRecord[] => {
       if (r.deleted_at !== null) return [{ id: r.id, rev: r.rev, deck: null }];
       // Left out rather than sent as null, which would delete it on every device
       const deck = r.body === null ? null : toSyncDeck(JSON.parse(r.body));
       return deck ? [{ id: r.id, rev: r.rev, deck }] : [];
     }),
-    full,
+    full: full.map(c => c.id),
+    unknown: refused.filter(c => !byId.has(c.id) && !full.includes(c)).map(c => c.id),
   };
 }
