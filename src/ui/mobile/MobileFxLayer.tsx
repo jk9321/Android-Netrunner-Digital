@@ -1,11 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { GameState, getCardDefinition } from '../../core';
 import { shouldReduceMotion } from '../animations';
+import { CardSplitRimTrace } from '../components/SectorRimTrace';
 import {
   type CardFlightAnchor,
   type CardFlightEvent,
   useCardCharged,
   useCardFlights,
+  useCardTriggered,
   useCounterDeltas,
   useDamageHits,
 } from '../tableFx';
@@ -426,6 +428,7 @@ export const MobileTileFx: React.FC<{
   rezFlashSeq?: number;
 }> = ({ cardId, rezFlashSeq = 0 }) => {
   const chargeSeq = useCardCharged(cardId);
+  const triggerFx = useCardTriggered(cardId);
   const deltas = useCounterDeltas(cardId);
 
   if (shouldReduceMotion()) return null;
@@ -446,6 +449,9 @@ export const MobileTileFx: React.FC<{
 
   return (
     <>
+      {triggerFx && (
+        <CardSplitRimTrace key={`m-trig-${triggerFx.seq}`} side={triggerFx.side} cardId={cardId} />
+      )}
       {rezFlashSeq > 0 && (
         <>
           <span

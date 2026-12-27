@@ -45,14 +45,56 @@ export function withSource<T>(card: CardInstance, fn: () => T): T {
 /** The card whose script is resolving now, if any. */
 export const currentSource = (): CardInstance | undefined => sources[sources.length - 1];
 
+const PERMANENT_TYPES = new Set(['asset', 'upgrade', 'agenda', 'hardware', 'resource', 'program', 'ice']);
+
+function isPublicBoardPermanent(state: GameState, card: CardInstance): boolean {
+  const def = cardDef(card);
+  if (!PERMANENT_TYPES.has(def.type_code)) return false;
+  if (def.side_code === 'corp') {
+    if (state.corp.scoreArea.some(c => c.instanceId === card.instanceId)) return true;
+    for (const server of Object.values(state.corp.servers)) {
+      for (const c of server.root) if (c.instanceId === card.instanceId) return c.isRezzed || Boolean(c.faceUp);
+      for (const c of server.ice) if (c.instanceId === card.instanceId) return c.isRezzed || Boolean(c.faceUp);
+    }
+    return false;
+  }
+  const { programs, hardware, resources } = state.runner.rig;
+  return (
+    programs.some(c => c.instanceId === card.instanceId) ||
+    hardware.some(c => c.instanceId === card.instanceId) ||
+    resources.some(c => c.instanceId === card.instanceId) ||
+    state.runner.scoreArea.some(c => c.instanceId === card.instanceId)
+  );
+}
+
+function tokenSnapshot(card: CardInstance): string {
+  const t = card.tokens;
+  return `${card.advancementCounters}:${t.credit ?? 0}:${t.virus ?? 0}:${t.power ?? 0}:${t.agenda ?? 0}`;
+}
+
 /**
  * Runs a card's script as withSource does. When the card is an identity and the script wrote a log line both sides see
- * (its own words, or a public stand-in for a secret one), signals id_fired.
+ * (its own words, or a public stand-in for a secret one), signals id_fired. When it is a publicly active permanent on
+ * the board and wrote a public log line or changed its own counters, signals card_fired.
  */
 export function resolveFrom<T>(state: GameState, card: CardInstance, fn: () => T): T {
   const logAt = state.log.length;
+  const publicPerm = isPublicBoardPermanent(state, card);
+  const tokensBefore = publicPerm ? tokenSnapshot(card) : '';
   const out = withSource(card, fn);
   signalIdentity(state, card, logAt);
+  if (publicPerm) {
+    const shown = state.log.length > logAt && state.log.slice(logAt).some(e => !e.secret || e.secret.publicMessage);
+    const countersChanged = tokenSnapshot(card) !== tokensBefore;
+    if (shown || countersChanged) {
+      emitSignal(state, {
+        type: 'card_fired',
+        side: cardDef(card).side_code,
+        cardId: card.instanceId,
+        cardCode: card.cardCode,
+      });
+    }
+  }
   return out;
 }
 

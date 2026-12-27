@@ -929,6 +929,12 @@ function signalView(sg: SignalEntry, seen: (realId: string) => string | undefine
       const id = cardId === undefined ? undefined : seen(cardId);
       return id ? { ...rest, cardId: id } : rest;
     }
+    case 'card_fired': {
+      // Public board permanent triggers: map the id and keep code only while the viewer sees the card's face
+      const { cardId, cardCode, ...rest } = sg;
+      const id = cardId === undefined ? undefined : seen(cardId);
+      return id ? { ...rest, cardId: id, ...(cardCode !== undefined && { cardCode }) } : rest;
+    }
     default:
       return { ...sg };
   }
