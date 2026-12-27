@@ -184,20 +184,41 @@ export function runsOnCounters(card: CardInstance): 'virus' | 'power' | undefine
 export const openingsLeft = (state: GameState, card: CardInstance): number => counterUse(state, card).openings;
 /** openingsLeft, and the counters past those the ice to open (iceToOpen) needs: the cover pays for the others (addRigCard). */
 function counterUse(state: GameState, card: CardInstance): { openings: number; spare: number } {
-  const facts = CARDS[card.cardCode]!.runFacts!.breaker!;
-  const script = breakerScript(card)!;
   const load = CARDS[card.cardCode]?.installLoads;
   const kind = runsOnCounters(card)!;
   const held = counters(card, kind) || (card.installedTurn === undefined && load?.counter === kind ? load.n : 0);
-  const each = memo(state, `countersAnIce:${card.cardCode}`, () => {
-    const met = [...installedIce(state).filter(i => i.isRezzed), ...unseenIcePool(state).map(c => ({ ...c, isRezzed: true }))].filter(i => iceSubtypes(i).includes(script.breaks as IceSubtype));
-    const base = cardDef(card).strength ?? 0;
-    const need = met.map(i => (facts.boostPerCounter ? Math.max(0, Math.ceil(((cardDef(i).strength ?? 0) - base) / facts.boostPerCounter.strength)) : Math.ceil(plannedSubroutines(state, i).length / script.breakMax)));
-    return need.length ? need.reduce((n, x) => n + x, 0) / need.length : 0;
+  return memo(state, `counterUse:${card.cardCode}:${held}`, () => {
+    const script = breakerScript(card)!;
+    const each = countersAnIce(state, card);
+    // Revolver's "[trash] or hosted power counter": trashing itself is one use more
+    const uses = held + (script.breakOrTrashSelf ? 1 : 0);
+    return { openings: each > 0 ? uses / each : Infinity, spare: Math.min(held, Math.max(0, uses - each * iceToOpen(state)[script.breaks as IceSubtype])) };
   });
-  // Revolver's "[trash] or hosted power counter": trashing itself is one use more
-  const uses = held + (script.breakOrTrashSelf ? 1 : 0);
-  return { openings: each > 0 ? uses / each : Infinity, spare: Math.min(held, Math.max(0, uses - each * iceToOpen(state)[script.breaks as IceSubtype])) };
+}
+/** The counters such a breaker spends on an ice of its subtype, on average (openingsLeft); 0 with no such ice. */
+function countersAnIce(state: GameState, card: CardInstance): number {
+  return memo(state, `countersAnIce:${card.cardCode}`, () => {
+    const facts = CARDS[card.cardCode]!.runFacts!.breaker!;
+    const script = breakerScript(card)!;
+    const base = cardDef(card).strength ?? 0;
+    const need = (ice: CardInstance) => (facts.boostPerCounter ? Math.max(0, Math.ceil(((cardDef(ice).strength ?? 0) - base) / facts.boostPerCounter.strength)) : Math.ceil(plannedSubroutines(state, ice).length / script.breakMax));
+    const met = (ice: CardInstance) => (iceSubtypes(ice).includes(script.breaks as IceSubtype) ? need(ice) : undefined);
+    // The copies of one unseen ice need the same
+    const unseen = new Map<string, number | undefined>();
+    let sum = 0;
+    let n = 0;
+    const count = (x: number | undefined) => {
+      if (x === undefined) return;
+      sum += x;
+      n++;
+    };
+    for (const ice of installedIce(state)) if (ice.isRezzed) count(met(ice));
+    for (const ice of unseenIcePool(state)) {
+      if (!unseen.has(ice.cardCode)) unseen.set(ice.cardCode, met({ ...ice, isRezzed: true }));
+      count(unseen.get(ice.cardCode));
+    }
+    return n ? sum / n : 0;
+  });
 }
 
 /**
@@ -212,8 +233,11 @@ function counterUse(state: GameState, card: CardInstance): { openings: number; s
  * Nothing with none at hand (helperAtHand). So the pair is not paid twice: installing the program moves this share by the ice it goes on, and only where the
  * programs are short; what the opened ice then costs is iceWorth's.
  */
-function hostedShares(state: GameState, card: CardInstance, covered: ReadonlySet<string>): Map<string, number> {
+function hostedShares(state: GameState, card: CardInstance, covered: ReadonlySet<string>): ReadonlyMap<string, number> {
   if (!helperAtHand(state, card)) return new Map();
+  return memo(state, `hostedShares:${card.cardCode}:${ICE_TYPES.filter(t => covered.has(t))}`, () => hostedSharesNow(state, card, covered));
+}
+function hostedSharesNow(state: GameState, card: CardInstance, covered: ReadonlySet<string>): Map<string, number> {
   const own = breakerScript(card)!.breaks;
   const { rig, grip, stack } = state.runner;
   const keyword = worksOnIceHosting(card)!;
