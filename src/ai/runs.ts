@@ -131,8 +131,10 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory): number {
   if (!server) return 0;
   const pos = run.icePosition;
   // Ice not yet passed: further in, and the one being approached (an encounter in progress is priced by its own answer).
-  // With the Runner's position empty, server.ice[pos] is the ice just outward of it, already passed (rules 6.2.4, 6.2.6b)
-  const ahead = server.ice.filter((_, i) => pos === null || i < pos || (i === pos && run.phase === 'approach_ice' && !run.positionEmpty));
+  // With the Runner's position empty, server.ice[pos] is the ice just outward of it, already passed (rules 6.2.4, 6.2.6b).
+  // No position at all: every ice is ahead in the Initiation Phase (6.9.1), none past the innermost or on a server without
+  // any, through the approach, the success and the breach (6.9.4, 6.9.5)
+  const ahead = server.ice.filter((_, i) => (pos === null ? run.phase === 'initiation' : i < pos || (i === pos && run.phase === 'approach_ice' && !run.positionEmpty)));
   const skip = ahead.some(ice => ice.isRezzed) ? bypassesAhead({ ...state, activeRun: { ...run, encounter: null } }, ahead, !!run.encounter) : new Set<string>();
   let credits = 0;
   let lost = 0;
