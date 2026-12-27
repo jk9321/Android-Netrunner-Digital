@@ -32,7 +32,7 @@ function count(g: any): any {
     if (b.activeRun && b.corp.servers[b.activeRun.server]) passed = b.corp.servers[b.activeRun.server].ice.map(x => x.instanceId);
     if (m.type === 'BREAK_SUBROUTINE') broke.add(m.breakerInstanceId);
     if (!b.activeRun && s.activeRun) { broke = new Set(); got = false; }
-    if (s.activeRun && s.activeRun.accessedCount > 0) got = true;
+    if (s.log.slice(b.log.length).some((l: any) => l.message.startsWith('Run successful'))) got = true;
     if (b.activeRun && got) for (const p of live) if ((p.host && passed.includes(p.host)) || broke.has(p.id)) p.paid ??= t;
     if (m.player === 'runner') {
       const n = T(b, m.cardInstanceId);
