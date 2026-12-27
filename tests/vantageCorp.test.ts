@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { cardDef, createCardInstance, executeAction, findCardAnywhere, GameState, getLegalActions, iceStrength, isLegalAction } from '../src/core';
 import { availableCredits, rezCost } from '../src/core/engine/cardEffects';
+import { endTheRun } from '../src/core/engine/runEnd';
+import { newSignals } from '../src/core/engine/signals';
 import { markSubroutinesBroken } from '../src/core/engine/ice';
 import { answer, cont, giveCard, installCorpForTest, installIceForTest, installProgramForTest, keepGoing, newGame, passTurn, play, rezForTest, run, scoreForTest, setIdentity, startRunnerTurn, useAbility, toCorp } from './helpers';
 import { RunFlag, runFlag } from '../src/core/engine/flags';
@@ -419,6 +421,18 @@ describe('Vantage Point ice', () => {
     expect(s.activeRun).toBeNull();
     expect(card(s, seeker).isRezzed).toBe(false);
     expect(card(s, leech).tokens.virus ?? 0).toBe(0);
+  });
+
+  it('Knowledge Seeker shows as fired when another card ends the run mid-encounter (runEnd.ts endRun)', () => {
+    let s = newGame();
+    const seeker = installIceForTest(s, V.seeker, 'hq');
+    card(s, seeker).tokens.virus = 3;
+    s = cont(run(s, 'hq'));
+    expect(s.activeRun?.encounter?.iceId).toBe(seeker);
+    const before = structuredClone(s);
+    endTheRun(s);
+    expect(card(s, seeker).isRezzed).toBe(false);
+    expect(newSignals(before, s).filter(x => x.type === 'card_fired' && x.cardId === seeker)).toHaveLength(1);
   });
 
   it('Lionsmane: 2 net, 2 net unless paid, 2 net unless the Runner jacks out', () => {

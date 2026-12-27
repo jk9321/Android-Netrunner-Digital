@@ -8,7 +8,8 @@ import { findInstalledCorpCard, removeCard, revealInHand } from '../engine/helpe
 import { rezForFree } from '../engine/actions/corp';
 import { dealMeatDamage, dealNetDamage, giveTags } from '../engine/damage';
 import { endTheRun } from '../engine/runEnd';
-import { availableCredits, corpTrashFromHQ, drawForEffect, installedIce, loadCredits, mayRez, noteRevealed, spendCredits, takeHostedCredits, trashInstalledCard, turnFlag, TurnFlag } from '../engine/cardEffects';
+import { availableCredits, corpTrashFromHQ, drawForEffect, installedIce, loadCredits, mayRez, noteRevealed, spendCredits, takeHostedCredits, trashInstalledCard, TurnFlag } from '../engine/cardEffects';
+import { firstThisTurn } from '../engine/triggers';
 import { CardScript, EffectContext } from './types';
 import { gainCredits } from './effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from './steps';
@@ -86,9 +87,10 @@ const realityFlow = prompts({
 });
 
 const realityPlus: CardScript = {
+  firstEachTurn: { tags_taken: () => true },
   triggers: {
     tags_taken: ctx => {
-      if (turnFlag(ctx.state, TurnFlag.tagEvents) !== 1) return;
+      if (!firstThisTurn(ctx.state, ctx.card)) return;
       realityFlow.choice(ctx, 'choice', choiceQuestion('corp', 'Reality Plus: gain 2 credits or draw 2 cards?', [
         { id: 'credits', label: 'Gain 2 credits' },
         { id: 'draw', label: 'Draw 2 cards' },

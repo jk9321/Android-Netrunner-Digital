@@ -224,7 +224,7 @@ describe('passive card firing signals & Top Rail turn-limit status', () => {
       for (const c of cards) {
         if (!permTypes.has(c.type_code) || !getCardScript(c.code)) continue;
         const text = String(c.text ?? '').toLowerCase();
-        if (!/once per turn|first\s+[\w\s]{1,40}each turn/.test(text)) continue;
+        if (!/once per turn|first\s+[\w\s]{1,50}(?:each turn|during each of (?:their|your) turns)/.test(text)) continue;
 
         const s = newGame();
         const inst = createCardInstance(s, c.code);
