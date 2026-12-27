@@ -154,6 +154,11 @@ describe('the safe answer', () => {
   });
 });
 
+it('makes room, when it has to and the AI has no answer, with the cheapest card', () => {
+  const trash = (title: string): DsOption => ({ id: title, label: `Trash ${title}`, card_title: title, category: 'choice' });
+  expect(fallbackOption({ id: 'x', kind: 'install_trash', options: ['Revolver', 'Fermenter', 'Propeller'].map(trash) }).id).toBe('Fermenter');
+});
+
 /** The moves a page's option stands for are legal in the game behind it, so a bot's answer is never refused. */
 it('the mirror offers only moves our game takes', () => {
   for (const { state, page, mirror } of pages('runner', 31, 120)) {
