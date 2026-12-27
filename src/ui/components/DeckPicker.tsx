@@ -445,7 +445,6 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
           >
             <FileDown className="w-3.5 h-3.5" /> Import deck
           </button>
-          <AccountButton className={headerButton} />
           {BulkImportModal && (
             <button
               type="button"
@@ -469,7 +468,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
           </h1>
           <p className="text-[13px] text-slate-400 mt-1">an unofficial netrunner client</p>
         </div>
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2 max-sm:max-w-[10.5rem]">
           <button
             type="button"
             onClick={togglePreGameMute}
@@ -484,6 +483,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
             {audioMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
           <WhatsNewButton />
+          <AccountButton className={headerButton} />
         </div>
       </header>
       {__BETA_TOOLS__ && <FinishedGameOffer />}

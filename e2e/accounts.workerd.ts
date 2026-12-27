@@ -141,5 +141,17 @@ test('leaving for Google and cancelling comes back with a word about it', async 
   await expect(page).toHaveURL('/');
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('account-dialog')).toBeHidden();
+});
 
+test('a new visitor is told about signing in once', async ({ browser }) => {
+  const context = await browser.newContext({ baseURL: 'http://localhost:8788', viewport: { width: 1280, height: 850 } });
+  const page = await context.newPage();
+  await page.goto('/');
+  const hint = page.getByTestId('sign-in-hint');
+  await expect(hint).toBeVisible();
+  await hint.getByRole('button').click();
+  await expect(hint).toBeHidden();
+  await page.reload();
+  await expect(page.getByTestId('account-button')).toBeVisible();
+  await expect(hint).toBeHidden();
 });

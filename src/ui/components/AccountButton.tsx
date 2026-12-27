@@ -4,6 +4,7 @@ import { AlertTriangle, Check, Cloud, CloudOff, Loader2, LogOut, Mail, RefreshCw
 import { accountView, addDecksToThisAccount, clearReturn, deleteAccount, removeSignInWay, requestCode, signOut, signOutOthers, subscribeAccount, syncNow, verifyCode } from '../../account/client';
 import type { AccountView } from '../../account/client';
 import { AccountError, MAX_DECKS, SignInReturn, SignInWay } from '../../account/protocol';
+import { readStorage, writeStorage } from '../storage';
 import { useFocusTrap } from '../useFocusTrap';
 import { showAlert, showConfirm } from './Dialog';
 import { ProviderButtons } from './ProviderButtons';
@@ -29,10 +30,19 @@ const secondary =
   'px-4 py-2 text-xs font-bold rounded-[2px] border border-slate-700 border-b-2 border-b-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 disabled:opacity-40 inline-flex items-center justify-center gap-1.5 active:translate-y-[1px]';
 const field = 'w-full bg-[#080d15] border border-slate-700 rounded-[2px] px-3 py-2 text-base focus:outline-none focus:border-cyan-400';
 
+/** Set once this browser has shown the hint about signing in. */
+const HINT_KEY = 'netrunner.signInHintSeen';
+
 /** "Sign in", or how the deck backup is doing. Shows nothing on a site without accounts. */
 export function AccountButton({ className = '' }: { className?: string }) {
   const view = useSyncExternalStore(subscribeAccount, accountView, accountView);
   const [open, setOpen] = useState(false);
+  // On one visit only, until the player closes it or opens the window
+  const [hint, setHint] = useState(() => readStorage(HINT_KEY) === null);
+  const { phase } = view;
+  useEffect(() => {
+    if (phase !== 'off') writeStorage(HINT_KEY, '1');
+  }, [phase]);
   // Back from Google or Discord: a plain sign-in needs no window, unless there is something to say or ask
   const showReturn = view.back !== null && view.phase !== 'off' && (view.back !== 'in' || view.otherAccount || view.phase === 'out');
   if (view.phase === 'off') return null;
@@ -40,11 +50,12 @@ export function AccountButton({ className = '' }: { className?: string }) {
   const trouble = signedIn && (view.sync === 'failed' || view.otherAccount || view.full > 0);
   const label = !signedIn ? 'Sign in' : trouble ? 'Decks not synced' : view.sync === 'syncing' ? 'Syncing' : 'Decks synced';
   return (
-    <>
+    <span className="relative inline-flex">
       <button
         type="button"
         onClick={() => {
           clearReturn();
+          setHint(false);
           setOpen(true);
         }}
         data-testid="account-button"
@@ -54,6 +65,17 @@ export function AccountButton({ className = '' }: { className?: string }) {
         {trouble ? <CloudOff className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" /> : <Cloud className={`w-3.5 h-3.5 ${signedIn ? 'text-emerald-400' : ''}`} aria-hidden="true" />}
         <span className={signedIn ? 'max-sm:sr-only' : ''}>{label}</span>
       </button>
+      {hint && !signedIn && !open && !showReturn && (
+        <>
+          <span aria-hidden="true" className="pointer-events-none absolute inset-0 rounded-[2px] border border-cyan-400 shadow-[0_0_14px_rgba(34,211,238,0.7)] animate-pulse" />
+          <span role="status" data-testid="sign-in-hint" className="absolute z-40 top-full right-0 mt-2 w-64 flex items-start gap-2 rounded-[2px] border border-cyan-400/70 bg-[#090d15] px-3 py-2 text-xs leading-relaxed text-slate-100 shadow-2xl">
+            <span>New: sign in to keep your decks on every device. It's optional.</span>
+            <button type="button" onClick={() => setHint(false)} aria-label="Close" className="-m-1 p-1 shrink-0 text-slate-400 hover:text-white">
+              <X className="w-4 h-4" aria-hidden="true" />
+            </button>
+          </span>
+        </>
+      )}
       {(open || showReturn) &&
         createPortal(
           <AccountDialog
@@ -65,7 +87,7 @@ export function AccountButton({ className = '' }: { className?: string }) {
           />,
           document.body,
         )}
-    </>
+    </span>
   );
 }
 
