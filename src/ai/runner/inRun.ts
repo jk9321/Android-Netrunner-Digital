@@ -37,8 +37,8 @@ const DEPTH = 4;
 const MAX_ANSWERS = 12;
 
 /** What the in-run readers did (a measurement turns it on; play never reads it). */
-export const inRunStats = { on: false, asked: 0, refused: 0, gaps: 0, deep: 0, serverContinue: 0 };
-const note = (k: 'asked' | 'refused' | 'gaps' | 'deep' | 'serverContinue') => {
+export const inRunStats = { on: false, asked: 0, refused: 0, gaps: 0, deep: 0, serverContinue: 0, installs: 0, held: 0, heldMissed: 0 };
+const note = (k: Exclude<keyof typeof inRunStats, 'on'>) => {
   if (inRunStats.on) inRunStats[k]++;
 };
 const deep = (v: number) => (note('deep'), v); // a value the run term takes past its bound, counted
@@ -93,6 +93,7 @@ export function walkRunAction(state: GameState, legal: GameAction[], memory: Run
   }
   const put = runInstall(state, legal, memory, board => runRest(board, memory));
   if (put) {
+    note('installs');
     if (holder) holder.install = { key: runKey(state), answers: put.answers };
     return put.action;
   }
@@ -134,8 +135,11 @@ export function walkPromptStep(state: GameState, memory: RunnerMemory | undefine
   if (!run || !prompt || prompt.side !== 'runner' || run.breached || run.isSuccessful || run.phase === 'access') return undefined;
   const key = runKey(state);
   const install = holder?.install;
-  const priced = install?.key === key && install.answers.length ? heldInstallAnswer(state, prompt, install) : undefined;
-  if (priced) return priced;
+  if (install?.key === key && install.answers.length) {
+    const priced = heldInstallAnswer(state, prompt, install);
+    note(priced ? 'held' : 'heldMissed');
+    if (priced) return priced;
+  }
   const legal = getLegalActions(state, 'runner');
   let last = holder?.last?.key === key ? holder.last : undefined;
   // At a run-begin prompt (beginCard) the line held as the run was picked answers (INITIATE_RUN's runs); a run a card began has none held, so the walk is asked there from the run's start (the `begin`
