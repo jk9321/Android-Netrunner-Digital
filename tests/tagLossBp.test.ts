@@ -54,6 +54,10 @@
  *   R-476 (HQ and R&D at the pool's odds, hiddenPool.ts zoneAgendaOdds; the zone count deleted) rewrote it again: 913 of
  *   2,792 boards moved (32 of 74 reports, 510 up and 403 down, median 1.7%, at most 64% on report-36); the rewrite also
  *   added the three reports filed since (report-136 to report-138, 123 boards).
+ *   Breakers that run on hosted counters covering what the counters still open (evaluate.ts counterUse), their counters no
+ *   longer paid beside the cover, and Umbrella covering by its trojans rewrote it again: 415 of 3,035 boards moved (12 up,
+ *   all on report-142 with Umbrella out; median 4.8%, at most 53% on report-108, a Propeller whose counters open 2 of 6.5
+ *   barriers); the rewrite also added the two reports filed since (report-143 and report-144, 131 boards).
  * "Today's" number is the beta fddc803 text of tagLoss, kept below as the reference. Plan copies are counted through a
  * module mock of boardPlansWorth (side 'runner').
  */

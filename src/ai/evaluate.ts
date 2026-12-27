@@ -154,9 +154,11 @@ const helperAtHand = (state: GameState, card: CardInstance): boolean => {
 
 /** The ice of each subtype the Runner has to open in the turns left: the rezzed ice of it, and the ice still to be rezzed (PACE.rezzes a turn, iceTypeOdds). */
 export function iceToOpen(state: GameState): Record<string, number> {
-  const odds = iceTypeOdds(state);
-  const up = installedIce(state).filter(i => i.isRezzed).map(i => iceSubtypes(i, state));
-  return Object.fromEntries(ICE_TYPES.map(t => [t, up.filter(ts => ts.includes(t)).length + PACE.rezzes * turnsLeft(state) * odds[t]]));
+  return memo(state, 'iceToOpen', () => {
+    const odds = iceTypeOdds(state);
+    const up = installedIce(state).filter(i => i.isRezzed).map(i => iceSubtypes(i, state));
+    return Object.fromEntries(ICE_TYPES.map(t => [t, up.filter(ts => ts.includes(t)).length + PACE.rezzes * turnsLeft(state) * odds[t]]));
+  });
 }
 
 /**
@@ -176,22 +178,26 @@ export function runsOnCounters(card: CardInstance): 'virus' | 'power' | undefine
 /**
  * The ice of its own subtype such a breaker still opens on its counters (a copy not installed yet: the counters it is
  * installed with), each at what such ice needs on average: the rezzed ice and the Corp's ice the Runner hasn't seen
- * (unseenIcePool, the same on every deal of the same knowledge). An empty copy opens none: a charge needs a counter
- * already there (rules 10.10.1).
+ * (unseenIcePool, the same on every deal of the same knowledge). An empty copy opens none, unless it can trash itself for
+ * a last break: a charge needs a counter already there (rules 10.10.1).
  */
-export function openingsLeft(state: GameState, card: CardInstance): number {
+export const openingsLeft = (state: GameState, card: CardInstance): number => counterUse(state, card).openings;
+/** openingsLeft, and the counters past those the ice to open (iceToOpen) needs: the cover pays for the others (addRigCard). */
+function counterUse(state: GameState, card: CardInstance): { openings: number; spare: number } {
   const facts = CARDS[card.cardCode]!.runFacts!.breaker!;
   const script = breakerScript(card)!;
   const load = CARDS[card.cardCode]?.installLoads;
   const kind = runsOnCounters(card)!;
-  const held = card.installedTurn === undefined && load?.counter === kind ? Math.max(load.n, counters(card, kind)) : counters(card, kind);
+  const held = counters(card, kind) || (card.installedTurn === undefined && load?.counter === kind ? load.n : 0);
   const each = memo(state, `countersAnIce:${card.cardCode}`, () => {
     const met = [...installedIce(state).filter(i => i.isRezzed), ...unseenIcePool(state).map(c => ({ ...c, isRezzed: true }))].filter(i => iceSubtypes(i).includes(script.breaks as IceSubtype));
     const base = cardDef(card).strength ?? 0;
     const need = met.map(i => (facts.boostPerCounter ? Math.max(0, Math.ceil(((cardDef(i).strength ?? 0) - base) / facts.boostPerCounter.strength)) : Math.ceil(plannedSubroutines(state, i).length / script.breakMax)));
     return need.length ? need.reduce((n, x) => n + x, 0) / need.length : 0;
   });
-  return each > 0 ? held / each : Infinity;
+  // Revolver's "[trash] or hosted power counter": trashing itself is one use more
+  const uses = held + (script.breakOrTrashSelf ? 1 : 0);
+  return { openings: each > 0 ? uses / each : Infinity, spare: Math.min(held, Math.max(0, uses - each * iceToOpen(state)[script.breaks as IceSubtype])) };
 }
 
 /**
@@ -373,8 +379,12 @@ function addRigCard(state: GameState, card: CardInstance, value: number, viewer:
   // (a profile) is worth what it will still pay, its hosted credits inside the owner's payout
   const profiled = !!profileOf(card.cardCode);
   value += isIcebreaker(card) ? 0 : RATES.rigCardScale * runnerCardValue(card.cardCode, state, card, profiled ? counters(card, 'credit') : undefined);
-  // Counters by what they do on this card, or the flat rates; not those a breaker runs on, which its cover pays for (rigCoverage)
-  const counted = (type: 'virus' | 'power') => (runsOnCounters(card) === type || (viewer === 'corp' && firstCounterPriced(card.cardCode, type)) ? 0 : countersWorth(state, card, type));
+  // Counters by what they do on this card, or the flat rates; of those a breaker runs on, the ones its cover doesn't pay for (counterUse)
+  const counted = (type: 'virus' | 'power') => {
+    if (viewer === 'corp' && firstCounterPriced(card.cardCode, type)) return 0;
+    const worth = countersWorth(state, card, type);
+    return worth && runsOnCounters(card) === type ? (worth * Math.min(counters(card, type), counterUse(state, card).spare)) / counters(card, type) : worth;
+  };
   value += (profiled ? 0 : countersWorth(state, card, 'credit')) + counted('virus') + counted('power');
   // Bling, Madani (playsHosted): cards to play later, worth what they would be in the grip; Madani's install
   // takes no click, so its programs keep the click they will save. Matryoshka's copies of itself (hostsCopies): each a

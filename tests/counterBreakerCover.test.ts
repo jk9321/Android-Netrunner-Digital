@@ -44,6 +44,16 @@ describe('a breaker that runs on hosted counters covers what they still open', (
     expect(cover(s).shares.get('barrier')).toBeUndefined();
   });
 
+  it('an empty Revolver still covers a little: it can trash itself to break one subroutine', () => {
+    const s = board([]);
+    const id = installProgramForTest(s, C.revolver);
+    const card = s.runner.rig.programs.find(c => c.instanceId === id)!;
+    card.installedTurn = '1-runner';
+    const empty = cover(s).shares.get('sentry') ?? 0;
+    expect(empty).toBeGreaterThan(0);
+    expect(empty).toBeLessThan(0.5);
+  });
+
   it('a nearly empty copy covers a share, more with each counter, and two copies add up', () => {
     const at = (...power: number[]) => {
       const s = board([C.palisade, C.palisade, C.palisade]);
@@ -69,13 +79,17 @@ describe('a breaker that runs on hosted counters covers what they still open', (
     expect(shares.reduce((n, x) => n + x, 0) / shares.length).toBeGreaterThan(0.85);
   });
 
-  it('the counters are not paid again beside the cover', () => {
-    const s = board([C.palisade]);
-    const card = propeller(s, 12);
-    const twelve = worth(s);
-    const more = structuredClone(s);
-    more.runner.rig.programs.find(c => c.instanceId === card.instanceId)!.tokens.power = 13;
-    expect(cover(s).covered.has('barrier')).toBe(true);
-    expect(worth(more)).toBeCloseTo(twelve, 9);
+  it('the counters its cover pays for are not paid again; one past them keeps its own worth, so a free charge is taken', () => {
+    const at = (power: number) => {
+      const s = board([C.palisade]);
+      propeller(s, power);
+      return { worth: worth(s), full: cover(s).covered.has('barrier'), share: cover(s).shares.get('barrier') ?? 1 };
+    };
+    const [one, two, twelve, thirteen] = [1, 2, 12, 13].map(at);
+    expect(two.full).toBe(false);
+    // Below full cover a counter moves the share alone, and the share moves in step with the counters
+    expect(two.share).toBeCloseTo(2 * one.share, 9);
+    expect(twelve.full).toBe(true);
+    expect(thirteen.worth - twelve.worth).toBeCloseTo(1, 9);
   });
 });

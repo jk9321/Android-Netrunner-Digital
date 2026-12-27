@@ -49,6 +49,9 @@
  * lines (189 of them with Audrey v2 as the breaker), median 0.05; re-recorded the same way.
  * Audrey v2's counters by the step (counterValues.ts counterSteps: the first 10, later ones 0, was 1.5 each): every row she
  * breaks on moves (38 rows); re-recorded the same way.
+ * Breakers that run on hosted counters cover what the counters still open (evaluate.ts counterUse): Hantu's few counters make
+ * it cheaper to lose, and the one average its rig joins moves by 0.02 (12 rows, 116 of 5,336 lines with the fault rows', all
+ * with Hantu or Slap Vandal as the breaker); re-recorded the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
