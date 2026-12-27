@@ -13,6 +13,7 @@ import { diagnoseLoad, installReloadWatch } from './ui/reloadReason';
 import { ReloadNotice } from './ui/components/ReloadNotice';
 import { hasSavedCustomDecks, requestPersistentStorage } from './data/customDecks';
 import { installWheelScroll } from './ui/wheelScroll';
+import { countVisit } from './ui/visitCounter';
 import './index.css';
 
 // Ask the browser not to clear saved decks when the device is low on space
@@ -25,6 +26,7 @@ applyAnimations(animationsEnabled());
 installChunkReload();
 const reloadMessage = diagnoseLoad();
 installReloadWatch();
+countVisit();
 
 if (!movingAway) ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
