@@ -11,8 +11,6 @@ import { isSelf, type, hasKeyword, title, ids, runSource, yesNo, isInstalledRunn
 
 export { isSelf, type, hasKeyword, title, ids, runSource, yesNo, isInstalled };
 
-export const onceKey = (card: CardInstance, n = 0) => `once:${card.instanceId}:${n}`;
-
 export const runnerTurn = (state: GameState) => state.activePlayer === 'runner';
 
 export const centralServers = ['hq', 'rd', 'archives'];

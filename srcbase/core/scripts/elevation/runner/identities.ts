@@ -8,12 +8,12 @@ import { getCardScript } from '../../index';
 import { installedIce } from '../../../engine/cardEffects';
 import { runnerInstallBlocker } from '../../../engine/actions/install';
 import { dealDamage } from '../../../engine/damage';
-import { corpTrashFromHQ, drawForEffect, flipIdentity, memoryLimit, useOncePerTurn } from '../../../engine/cardEffects';
+import { corpTrashFromHQ, drawForEffect, flipIdentity, memoryLimit } from '../../../engine/cardEffects';
+import { firstThisTurn } from '../../../engine/triggers';
 import { isIcebreaker } from '../../../engine/ice';
 import { CardScript } from '../../types';
 import { gainCredits, installRunnerHostChoice, installableRunnerCards } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts, RunnerHostData } from '../../steps';
-import { onceKey } from './helpers';
 import { RunFlag, runFlag } from '../../../engine/flags';
 import { isRunEvent } from '../../cardHelpers';
 
@@ -26,11 +26,14 @@ const ryoFlow = prompts({
   }),
 });
 
+const subroutineResolvedInRun = (state: GameState) => runFlag(state, RunFlag.subroutineResolved) > 0;
+
 export const ryo: CardScript = {
+  firstEachTurn: { successful_run: subroutineResolvedInRun },
   triggers: {
     successful_run: ctx => {
       const { state, card } = ctx;
-      if (!(runFlag(state, RunFlag.subroutineResolved) > 0) || !useOncePerTurn(state, onceKey(card))) return;
+      if (!subroutineResolvedInRun(state) || !firstThisTurn(state, card)) return;
       gainCredits(state, 'runner', 1);
       addLog(state, 'runner', 'Runner gained 1 [credit] (Ryō "Phoenix" Ōno).');
       const hq = state.corp.hq;

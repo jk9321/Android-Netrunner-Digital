@@ -14,6 +14,7 @@ import {
   takeHostedCredits,
   turnFlag,
   TurnFlag,
+  onceKey,
   useOncePerTurn,
 } from '../engine/cardEffects';
 import { breakBlocker, encounteredIce, iceSubroutines, markSubroutinesBroken } from '../engine/ice';
@@ -59,7 +60,7 @@ const rene: CardScript = {
 // and only counts as used once taken (9.1.6b), so it can wait for a later run.
 const zahyaFlow = prompts({
   gain: choice<{ credits: number }>(({ state, card }, a, data) => {
-    if (a.optionId !== 'gain' || !useOncePerTurn(state, `once:${card.instanceId}`)) return;
+    if (a.optionId !== 'gain' || !useOncePerTurn(state, onceKey(card))) return;
     const credits = Number(data.credits ?? 0);
     gainCredits(state, 'runner', credits);
     addLog(state, 'runner', `Runner gained ${credits} [credit] (Zahya Sadeghi).`);
@@ -70,7 +71,7 @@ const zahya: CardScript = {
   triggers: {
     run_ends: (ctx, e) => {
       const { state, card } = ctx;
-      if (!['hq', 'rd'].includes(e.server) || e.accessedCount === 0 || turnFlag(state, `once:${card.instanceId}`) > 0) return;
+      if (!['hq', 'rd'].includes(e.server) || e.accessedCount === 0 || turnFlag(state, onceKey(card)) > 0) return;
       zahyaFlow.choice(ctx, 'gain', choiceQuestion('runner', `Zahya Sadeghi: gain ${e.accessedCount} [credit] now? (Once per turn.)`, [
         { id: 'gain', label: `Gain ${e.accessedCount} [credit]` },
         { id: 'no', label: 'Save it for a later run' },
@@ -137,11 +138,12 @@ const carnivoreFlow = prompts({
 
 const carnivore: CardScript = {
   modifiers: { memory: 1 },
+  turnLimitSpent: (state, card) => turnFlag(state, onceKey(card)) > 0,
   accessAbility: {
     label: 'trash 2 cards from your grip to trash this card',
-    canUse: ({ state, card }) => state.runner.grip.length >= 2 && turnFlag(state, `once:${card.instanceId}`) === 0,
+    canUse: ({ state, card }) => state.runner.grip.length >= 2 && turnFlag(state, onceKey(card)) === 0,
     use: (ctx, accessed) => {
-      useOncePerTurn(ctx.state, `once:${ctx.card.instanceId}`);
+      useOncePerTurn(ctx.state, onceKey(ctx.card));
       carnivoreFlow.cards(ctx, 'carnivore', cardsQuestion('runner', 'Carnivore: choose 2 cards from your grip to trash.', ctx.state.runner.grip.map(c => c.instanceId), 2, 2), {
         accessedId: accessed.instanceId,
       });
@@ -152,6 +154,7 @@ const carnivore: CardScript = {
 
 // Docklands Pass: The first time each turn you breach HQ, access 1 additional card.
 const docklandsPass: CardScript = {
+  turnLimitSpent: state => turnFlag(state, TurnFlag.hqBreaches) > 0,
   modifiers: {
     breachAccesses: (state, _self, serverId) => (serverId === 'hq' && turnFlag(state, TurnFlag.hqBreaches) === 0 ? 1 : 0),
   },
@@ -176,6 +179,7 @@ const pennyshaver: CardScript = {
 
 // DZMZ Optimizer: +1 MU. The first program you install each turn costs 1 credit less to install.
 const dzmzOptimizer: CardScript = {
+  turnLimitSpent: state => turnFlag(state, TurnFlag.programsInstalled) > 0,
   modifiers: {
     memory: 1,
     runnerInstallCost: (state, _self, installing) =>
@@ -400,7 +404,10 @@ const smartwareDistributor: CardScript = {
 
 // Verbal Plasticity: The first time each turn you take the basic action to
 // draw 1 card, instead draw 2 cards.
-const verbalPlasticity: CardScript = { modifiers: { firstBasicDraw: 2 } };
+const verbalPlasticity: CardScript = {
+  turnLimitSpent: state => turnFlag(state, TurnFlag.basicDraws) > 0,
+  modifiers: { firstBasicDraw: 2 },
+};
 
 export const runnerCardScripts: Record<string, CardScript> = {
   '30001': rene,

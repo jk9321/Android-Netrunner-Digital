@@ -25,7 +25,6 @@ export const TurnFlag = {
   programsInstalled: 'programs_installed',
   basicDraws: 'basic_draws',
   accessTrashes: 'access_trashes',
-  tagEvents: 'tag_events',
   hqBreaches: 'hq_breaches',
   agendaPointsScored: 'agenda_points_scored',
   cannotScore: 'cannot_score',
@@ -138,6 +137,9 @@ export function bumpTurnFlag(state: GameState, key: string, by = 1): number {
   state.turnFlags[key] = turnFlag(state, key) + by;
   return state.turnFlags[key];
 }
+
+/** The turnFlags key of a card's "once per turn" ability; `n` tells apart several on one card (the AI reads this format: corp/hold.ts). */
+export const onceKey = (card: CardInstance, n = 0): string => `once:${card.instanceId}:${n}`;
 
 /** For "once per turn" abilities: true (and marks it used) the first time this turn. */
 export function useOncePerTurn(state: GameState, key: string): boolean {

@@ -4,7 +4,7 @@ import { shuffleRD } from '../../../engine/rdKnowledge';
 import { addLog } from '../../../engine/log';
 import { fromSetAside, setAside } from '../../../engine/helpers';
 import { dealMeatDamage } from '../../../engine/damage';
-import { availableCredits, corpTrashFromHQ, derez, installedIce, moveUpgrade, spendCredits, threatLevel, turnFlag, TurnFlag, upgradeAllowedIn, useOncePerTurn } from '../../../engine/cardEffects';
+import { onceKey, availableCredits, corpTrashFromHQ, derez, installedIce, moveUpgrade, spendCredits, threatLevel, turnFlag, TurnFlag, upgradeAllowedIn, useOncePerTurn } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { takeFromRD } from '../../effects';
 import { cards, cardsQuestion, choice, ChoiceQuestion, choiceQuestion, InstallData, prompts, psi } from '../../steps';
@@ -13,7 +13,6 @@ import {
   installAmongQuestion,
   installAndRez,
   installAndRezOptions,
-  onceKey,
   placeAdvancement,
   placeAdvancementQuestion,
   runOnServerOf,
@@ -198,6 +197,7 @@ const brasiliaFlow = prompts({
 });
 
 export const brasilia: CardScript = {
+  turnLimitSpent: (state, card) => turnFlag(state, onceKey(card)) > 0,
   triggers: {
     rezzed: (ctx, e) => {
       const { state } = ctx;

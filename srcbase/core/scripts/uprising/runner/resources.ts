@@ -8,7 +8,7 @@ import { shuffleRunnerStack } from '../../../engine/signals';
 import { installedRunnerCards, trashInstalledRunnerCard } from '../../../engine/damage';
 import { isIcebreaker } from '../../../engine/ice';
 import { turnStrengthKey } from '../../../engine/flags';
-import { addCounters, counters, drawForEffect, loadCredits, takeHostedCredits } from '../../../engine/cardEffects';
+import { onceKey, addCounters, counters, drawForEffect, loadCredits, takeHostedCredits } from '../../../engine/cardEffects';
 import { firstThisTurn } from '../../../engine/triggers';
 import { CardScript, EffectContext } from '../../types';
 import { gainCredits, installableRunnerCards, installRunnerHostChoice, linkValue } from '../../effects';
@@ -19,7 +19,6 @@ import { companionUpkeep, onSteal, placeCredit, runnerTurnBegins } from '../../d
 const onInstall = (fn: (ctx: EffectContext) => void) => (ctx: EffectContext, e: { card: { instanceId: string } }) => {
   if (e.card.instanceId === ctx.card.instanceId) fn(ctx);
 };
-const ownKey = (name: string, card: CardInstance) => `${name}:${card.instanceId}`;
 
 // Mystic Maemi (Companion - Virtual): When your turn begins and whenever you steal an agenda, place
 // 1[credit] on this resource. You can spend hosted credits to play events. When your turn ends, if
@@ -141,7 +140,7 @@ const cybertrooperTalut: CardScript = {
 // you have installed.
 const uniqueConnections = (state: GameState) => state.runner.rig.resources.filter(c => cardDef(c).uniqueness && hasKeyword(c, 'connection')).length;
 const pauleDiscount = (state: GameState, card: CardInstance) =>
-  state.activePlayer === 'runner' && !state.turnFlags[ownKey('paule', card)] ? uniqueConnections(state) : 0;
+  state.activePlayer === 'runner' && !state.turnFlags[onceKey(card)] ? uniqueConnections(state) : 0;
 const pauleTargets = (state: GameState, card: CardInstance) => installableRunnerCards(state, card.hostedCards ?? [], pauleDiscount(state, card));
 
 const pauleFlow = prompts({
@@ -156,13 +155,14 @@ const pauleFlow = prompts({
     const target = pauleTargets(ctx.state, ctx.card).find(c => c.instanceId === a.ids[0]);
     if (!target) return;
     const discount = pauleDiscount(ctx.state, ctx.card);
-    if (ctx.state.activePlayer === 'runner') ctx.state.turnFlags[ownKey('paule', ctx.card)] = 1;
+    if (ctx.state.activePlayer === 'runner') ctx.state.turnFlags[onceKey(ctx.card)] = 1;
     pauleFlow.installRunner(ctx, target.instanceId, 'hostIce', discount, a.trashFirst);
   }),
   hostIce: choice<RunnerHostData>((ctx, a, _d, source) => void installRunnerHostChoice(ctx.state, source, a.raw)),
 });
 
 const pauleSCafe: CardScript = {
+  turnLimitSpent: (state, card) => Boolean(state.turnFlags[onceKey(card)]),
   liveValue: (state, card) => `${pauleDiscount(state, card)} [credit] off the next install`,
   abilities: [
     {

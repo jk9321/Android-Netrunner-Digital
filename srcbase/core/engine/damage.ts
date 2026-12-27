@@ -113,7 +113,6 @@ export function giveTags(state: GameState, count: number): void {
   if (count <= 0) return;
   state.runner.tags += count;
   addLog(state, 'corp', `The Runner took ${count} tag(s) (now ${state.runner.tags}).`);
-  bumpTurnFlag(state, TurnFlag.tagEvents);
   fireTrigger(state, { type: 'tags_taken', count });
 }
 

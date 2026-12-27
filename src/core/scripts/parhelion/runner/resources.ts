@@ -27,6 +27,7 @@ const tsakhiaFlow = prompts({
 });
 
 const tsakhiaBankharGantulga: CardScript = {
+  turnLimitSpent: (state, card) => turnFlag(state, tsakhiaUsedKey(card.instanceId)) > 0,
   triggers: {
     turn_begins: runnerTurnBegins(ctx =>
       tsakhiaFlow.choice(

@@ -39,10 +39,13 @@ for (let i = order.length - 1; i > 0; i--) {
   [order[i], order[j]] = [order[j], order[i]];
 }
 
-function play(T: any, seed: number, corp: any, runner: any) {
+// corpOnly=1: the Runner and the engine are srcbase/ in both arms, the Corp srcbase/ or src/
+const corpOnly = !!arg('corpOnly', '');
+function play(Arm: any, seed: number, corp: any, runner: any) {
+  const T = corpOnly ? trees.base : Arm;
   const t0 = performance.now();
   const s0 = { ...T.core.createInitialGameState(T.decks.deckGameSetup(seed, corp, runner)), stops: { corp: 'ai', runner: 'ai' } };
-  const g = new T.playout.GameRunner(s0, { corp: T.ai.createAgent('corp', 'normal'), runner: T.ai.createAgent('runner', 'normal') });
+  const g = new T.playout.GameRunner(s0, { corp: Arm.ai.createAgent('corp', 'normal'), runner: T.ai.createAgent('runner', 'normal') });
   const moves: string[] = [], turns: number[] = [];
   let runs = 0, stolen = 0, puts = 0, down = 0, broke = 0, fetchU = 0, fetches = 0;
   const stats = T.inRun.inRunStats;

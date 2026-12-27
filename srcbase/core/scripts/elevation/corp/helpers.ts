@@ -9,8 +9,6 @@ import { isSelf, type, hasKeyword, archivesCards, serverOf, ids, installable } f
 
 export { isSelf, type, hasKeyword, archivesCards, serverOf, ids, installable };
 
-export const onceKey = (card: CardInstance) => `once:${card.instanceId}`;
-
 // Humanoid Resources: click click click, trash: Gain 4 credits and draw 3 cards. Install
 // up to 2 cards from HQ (one at a time). You may play 1 operation from HQ.
 /** Install up to `left` cards from HQ, one at a time; `then` 'operation': afterwards, you may play 1 operation from HQ. */
