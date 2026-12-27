@@ -318,6 +318,16 @@ describe('adding a way to sign in', () => {
     expect(env.ACCOUNTS_DB.raw.prepare(`SELECT * FROM removed`).all()).toEqual([]);
   });
 
+  it('leaves a removed address out when it comes along with Google', async () => {
+    const b = new Browser();
+    const id = await b.signIn('ann@example.com');
+    await b.visit('discord', { id: 'd-1' }, true);
+    now += 8 * DAY;
+    await b.call('remove-way', { account: id, way: (await b.call('')).body.account!.ways[0].id });
+    expect(await b.visit('google', { id: 'g-1', email: 'ann@example.com', verified: true }, true)).toBe('added');
+    expect((await b.me())!.methods).toEqual(['discord', 'google']);
+  });
+
   it('changes nothing when either account is gone, or both join each other', async () => {
     const [mail, disc] = [new Browser(), new Browser()];
     const a = await mail.signIn('ann@example.com');

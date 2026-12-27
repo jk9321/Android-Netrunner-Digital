@@ -139,6 +139,9 @@ const addIdentity = (db: Database, provider: SignInMethod, subject: string, acco
     .bind(provider, subject, account, now)
     .run();
 
+const wasRemoved = async (db: Database, account: string, provider: SignInMethod, subject: string) =>
+  !!(await db.prepare(`SELECT 1 FROM removed WHERE account_id = ?1 AND provider = ?2 AND subject = ?3`).bind(account, provider, subject).first());
+
 /** A proven identity: a hash of the provider's id for the person, and of the address the provider has verified. */
 export interface Proof {
   provider: SignInMethod;
@@ -150,8 +153,7 @@ export interface Proof {
 export async function accountForPerson(db: Database, { provider, subject, emailHash }: Proof, now: number): Promise<string> {
   if (await holderOf(db, provider, subject)) return accountFor(db, provider, subject, now);
   const byEmail = emailHash && (await holderOf(db, 'email', emailHash));
-  const removed = byEmail && (await db.prepare(`SELECT 1 FROM removed WHERE account_id = ?1 AND provider = ?2 AND subject = ?3`).bind(byEmail, provider, subject).first());
-  if (byEmail && !removed) await addIdentity(db, provider, subject, byEmail, now);
+  if (byEmail && !(await wasRemoved(db, byEmail, provider, subject))) await addIdentity(db, provider, subject, byEmail, now);
   const account = await accountFor(db, provider, subject, now);
   // From now on a code sent to the same address, or the other provider with it, opens this account too
   if (emailHash) await addIdentity(db, 'email', emailHash, account, now);
@@ -172,7 +174,7 @@ export async function addToAccount(db: Database, account: string, { provider, su
     if (!holder || !(await joinAccounts(db, holder, account, now))) return 'failed';
   }
   await db.prepare(`DELETE FROM removed WHERE account_id = ?1 AND provider = ?2 AND subject = ?3`).bind(account, provider, subject).run();
-  if (emailHash) await addIdentity(db, 'email', emailHash, account, now);
+  if (emailHash && !(await wasRemoved(db, account, 'email', emailHash))) await addIdentity(db, 'email', emailHash, account, now);
   return other ? 'joined' : 'added';
 }
 

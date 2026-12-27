@@ -64,7 +64,13 @@ export async function syncDecks(db: Database, account: string, { since, changes 
   const read = [
     db.prepare(`SELECT version FROM accounts WHERE id = ?1`).bind(account),
     db
-      .prepare(`SELECT id, rev, body, deleted_at FROM decks WHERE account_id = ?1 AND (rev > ?2 OR id IN (SELECT value FROM json_each(?3))) ORDER BY rev, id`)
+      // Two lookups, each by its own index (CROSS JOIN keeps SQLite from starting with the account): an OR reads every row of the account
+      .prepare(
+        `SELECT id, rev, body, deleted_at FROM decks WHERE account_id = ?1 AND rev > ?2
+         UNION ALL
+         SELECT d.id, d.rev, d.body, d.deleted_at FROM json_each(?3) j CROSS JOIN decks d WHERE d.account_id = ?1 AND d.id = j.value AND d.rev <= ?2
+         ORDER BY rev, id`,
+      )
       .bind(account, since, JSON.stringify(changes.map(c => c.id))),
   ];
   const results = await db.batch([...(changes.length > 0 ? write : []), ...(changes.some(c => !c.deck) ? [forget] : []), ...read]);

@@ -18,7 +18,7 @@ const ERROR_TEXT: Partial<Record<AccountError | 'offline', string>> = {
   send: 'The email could not be sent. Please check the address and try again.',
   code: "That code isn't right. Check the newest email and try again.",
   expired: 'That code no longer works. Ask for a new one.',
-  recent: 'You can remove this once your newest way to sign in is a week old. That stops someone who borrows your browser from locking you out.',
+  recent: 'Remove the newest one first, or wait until it is a week old. That stops someone who borrows your browser from locking you out.',
   offline: "The server can't be reached. Check your connection and try again.",
 };
 const errorText = (error: AccountError | 'offline') => ERROR_TEXT[error] ?? 'Something went wrong. Please try again later.';
