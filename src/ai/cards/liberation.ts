@@ -242,7 +242,7 @@ export const LIBERATION: Record<string, CardAI> = {
   // "Break 1 subroutine on host ice. Use this ability only once per encounter."
   '34026': { synergy: { gives: { breakers: 1 } }, runFacts: { breaker: { breaksPerEncounter: 1 } } },
   // Umbrella
-  '34027': { takesFromRd: true, synergy: { gives: { breakers: 1, draw: 0.5 } } },
+  '34027': { takesFromRd: true, synergy: { gives: { breakers: 1, draw: 0.5 } }, runFacts: { breaker: { worksOnIceHosting: 'trojan' } } },
   // Beatriz Friere Gonzalez
   '34028': {
     takesFromRd: true,

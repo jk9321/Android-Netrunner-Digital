@@ -1,4 +1,4 @@
-import { CardInstance, GameState, SideCode, cardDef } from '../core';
+import { CardInstance, GameState, SideCode, cardDef, getCardScript, hasKeyword } from '../core';
 import type { IceSubtype } from '../core/scripts/types';
 import { breakerScript, iceSubtypes, isIcebreaker } from '../core/engine/ice';
 import { advancementRequirement, counters, installedIce, rezCost } from '../core/engine/cardEffects';
@@ -15,9 +15,9 @@ import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCo
 import { PACE, rootSlot, runSuccess, turnStartPlacerWorth } from './effectValues';
 import { coreSlotWorth, flatlineOdds, lifeGrip, ownHandRead, tagsMoveClock } from './damageClock';
 import { breachAccessesTaken } from './accessPrices';
-import { corpRezzes, rezzableAside } from './iceCosts';
+import { corpRezzes, rezzableAside, unseenIcePool } from './iceCosts';
 import { remoteAgendaOdds } from './serverOdds';
-import { trashedCardCost } from './subroutineCosts';
+import { plannedSubroutines, trashedCardCost } from './subroutineCosts';
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
@@ -94,7 +94,7 @@ export function digValue(state: GameState, side: SideCode): number {
   if (covered.anyBreakers === 0) {
     const faced = new Set(Object.values(state.corp.servers).flatMap(s => s.ice.filter(i => i.isRezzed).flatMap(i => iceSubtypes(i, state))));
     for (const type of ICE_TYPES) {
-      if (!faced.has(type) || covered.covered.has(type)) continue;
+      if (!faced.has(type) || covered.covered.has(type) || (covered.shares.get(type) ?? 0) >= 1) continue;
       value += Math.min(1.2, 3 * odds(runner.stack, c => { const b = breakerTypesNow(state, c); return b === 'any' || !!b?.includes(type); }) * (1 + pressure));
     }
   }
@@ -117,7 +117,8 @@ const covers = (card: CardInstance, grip: CardInstance[]): boolean =>
  * Break X barrier subroutines") while that break is usable: a counter hosted, or the card not yet installed (it places
  * its counter on install, so a grip or stack copy, and the rig the install pricing imagines with it, can use it).
  * A breaker that breaks on its host ice only (oneIceBreaker: Slap Vandal) covers the subtypes that one ice has now
- * (oneIceHost), none with no such ice; how much of a subtype that is, is oneIceShares'.
+ * (oneIceHost), none with no such ice; how much of a subtype that is, is oneIceShares'. A breaker that works only on ice
+ * hosting another program (worksOnIceHosting: Umbrella) covers nothing with no such program at hand (helperAtHand).
  * The owner of "which types this breaker covers" for the rig, the hand and the stack; a run's break plans (breakPlans.ts) check
  * each ice on its own.
  */
@@ -128,6 +129,7 @@ export function breakerTypesNow(state: GameState, card: CardInstance): IceSubtyp
     const host = oneIceHost(state, card);
     return host ? iceSubtypes(host, state) : [];
   }
+  if (worksOnIceHosting(card) && !helperAtHand(state, card)) return [];
   if (script.breaks === 'any') return 'any';
   const types = new Set<IceSubtype>([script.breaks]);
   const also = script.alsoBreaks?.(state, card);
@@ -140,6 +142,97 @@ export function breakerTypesNow(state: GameState, card: CardInstance): IceSubtyp
 
 /** A breaker that works on its host ice only, once an encounter (Slap Vandal; the entry's breaksPerEncounter). */
 export const oneIceBreaker = (card: CardInstance): boolean => CARDS[card.cardCode]?.runFacts?.breaker?.breaksPerEncounter !== undefined;
+
+/** The keyword of the program an ice must host for this breaker to work on it (Umbrella: trojan); undefined for every other breaker. */
+const worksOnIceHosting = (card: CardInstance): string | undefined => CARDS[card.cardCode]?.runFacts?.breaker?.worksOnIceHosting;
+/** Has the Runner a program such a breaker can use at hand: on a piece of ice or in the grip? One in the stack alone is none yet. */
+const helperAtHand = (state: GameState, card: CardInstance): boolean => {
+  const keyword = worksOnIceHosting(card)!;
+  return state.runner.rig.programs.some(p => p.hostedOnId && hasKeyword(p, keyword)) || state.runner.grip.some(c => hasKeyword(c, keyword));
+};
+
+/** The ice of each subtype the Runner has to open in the turns left: the rezzed ice of it, and the ice still to be rezzed (PACE.rezzes a turn, iceTypeOdds). */
+export function iceToOpen(state: GameState): Record<string, number> {
+  const odds = iceTypeOdds(state);
+  const up = installedIce(state).filter(i => i.isRezzed).map(i => iceSubtypes(i, state));
+  return Object.fromEntries(ICE_TYPES.map(t => [t, up.filter(ts => ts.includes(t)).length + PACE.rezzes * turnsLeft(state) * odds[t]]));
+}
+
+/**
+ * The hosted counters without which an icebreaker opens (next to) nothing, by kind: a break that spends one (Revolver), or
+ * the only way to raise its strength (Propeller, Hantu). Undefined for a breaker that also works on credits, and for one
+ * whose first counter has its own price (Audrey v2: counterValues.ts firstCounter).
+ */
+export function runsOnCounters(card: CardInstance): 'virus' | 'power' | undefined {
+  const facts = CARDS[card.cardCode]?.runFacts?.breaker;
+  const script = breakerScript(card);
+  if (!facts || !script || script.breaks === 'any' || firstCounterPriced(card.cardCode)) return undefined;
+  if (facts.breakByCounter && !facts.breakByCounter.creditsPerSubroutine) return facts.breakByCounter.kind;
+  if (facts.boostPerCounter && (script.boostCost === Infinity || script.boostCounter)) return facts.boostPerCounter.kind;
+  return undefined;
+}
+
+/**
+ * The ice of its own subtype such a breaker still opens on its counters (a copy not installed yet: the counters it is
+ * installed with), each at what such ice needs on average: the rezzed ice and the Corp's ice the Runner hasn't seen
+ * (unseenIcePool, the same on every deal of the same knowledge). An empty copy opens none: a charge needs a counter
+ * already there (rules 10.10.1).
+ */
+export function openingsLeft(state: GameState, card: CardInstance): number {
+  const facts = CARDS[card.cardCode]!.runFacts!.breaker!;
+  const script = breakerScript(card)!;
+  const load = CARDS[card.cardCode]?.installLoads;
+  const kind = runsOnCounters(card)!;
+  const held = card.installedTurn === undefined && load?.counter === kind ? Math.max(load.n, counters(card, kind)) : counters(card, kind);
+  const each = memo(state, `countersAnIce:${card.cardCode}`, () => {
+    const met = [...installedIce(state).filter(i => i.isRezzed), ...unseenIcePool(state).map(c => ({ ...c, isRezzed: true }))].filter(i => iceSubtypes(i).includes(script.breaks as IceSubtype));
+    const base = cardDef(card).strength ?? 0;
+    const need = met.map(i => (facts.boostPerCounter ? Math.max(0, Math.ceil(((cardDef(i).strength ?? 0) - base) / facts.boostPerCounter.strength)) : Math.ceil(plannedSubroutines(state, i).length / script.breakMax)));
+    return need.length ? need.reduce((n, x) => n + x, 0) / need.length : 0;
+  });
+  return each > 0 ? held / each : Infinity;
+}
+
+/**
+ * The share of the ice of each subtype that a breaker working only on ice hosting another program (Umbrella) covers, by
+ * the programs it can use:
+ *  - the rezzed ice that hosts one and has the breaker's own subtype now counts for every subtype that ice has;
+ *  - each such program in the grip opens one ice more, each in the stack the chance it is drawn in the turns left
+ *    (PACE.drawTurns a turn);
+ *  - the ice to open is the rezzed ice of the subtype and the ice still to be rezzed (PACE.rezzes a turn, iceTypeOdds).
+ * A program that gives its host subtypes (Chromatophores) opens the other subtypes too: it is counted for those no other
+ * breaker covers (`covered`), by how much of each there is to open, and for the breaker's own only with none of them left.
+ * Nothing with none at hand (helperAtHand). So the pair is not paid twice: installing the program moves this share by the ice it goes on, and only where the
+ * programs are short; what the opened ice then costs is iceWorth's.
+ */
+function hostedShares(state: GameState, card: CardInstance, covered: ReadonlySet<string>): Map<string, number> {
+  if (!helperAtHand(state, card)) return new Map();
+  const own = breakerScript(card)!.breaks;
+  const { rig, grip, stack } = state.runner;
+  const keyword = worksOnIceHosting(card)!;
+  const helps = (c: CardInstance) => hasKeyword(c, keyword);
+  const opensAll = (c: CardInstance) => helps(c) && !!getCardScript(c.cardCode)?.grantsIceSubtypes?.length;
+  const turns = turnsLeft(state);
+  const drawn = stack.length ? Math.min(1, (PACE.drawTurns * turns) / stack.length) : 0;
+  const spare = (is: (c: CardInstance) => boolean) => grip.filter(is).length + drawn * stack.filter(is).length;
+  const hosts = new Set(rig.programs.filter(p => p.hostedOnId && helps(p)).map(p => p.hostedOnId));
+  const up = installedIce(state).filter(i => i.isRezzed).map(i => ({ types: iceSubtypes(i, state), hosts: hosts.has(i.instanceId) }));
+  const works = up.filter(i => i.hosts && (own === 'any' || i.types.includes(own)));
+  // The ice of each subtype still to open
+  const toOpen = iceToOpen(state);
+  const open = new Map(ICE_TYPES.map(t => [t, toOpen[t] - works.filter(i => i.types.includes(t)).length]));
+  const others = ICE_TYPES.filter(t => t !== own && !covered.has(t));
+  const total = others.reduce((n, t) => n + open.get(t)!, 0);
+  const all = spare(helps);
+  const wide = total > 0 ? Math.min(total, spare(opensAll)) : 0;
+  const shares = new Map<string, number>();
+  for (const t of ICE_TYPES) {
+    const on = works.filter(i => i.types.includes(t)).length;
+    const more = t === own ? all - wide : others.includes(t) && total > 0 ? (wide * open.get(t)!) / total : 0;
+    if (on + more > 0) shares.set(t, Math.min(1, (on + more) / (on + open.get(t)!)));
+  }
+  return shares;
+}
 
 /**
  * The rezzed ice a one-ice breaker works on: its host once installed. Else, of the rezzed ice that hosts none yet (it is
@@ -178,20 +271,34 @@ export function oneIceShares(state: GameState, cards: CardInstance[]): Map<strin
 
 /**
  * Icebreaker coverage: each ice subtype the rig can break is worth a lot (breakerTypesNow: every subtype a card breaks now).
- * `covered` the subtypes broken wherever they stand; `shares` the part of each subtype the one-ice breakers cover (oneIceShares),
+ * `covered` the subtypes broken wherever they stand; `shares` the part of each subtype the one-ice breakers cover (oneIceShares)
+ * or a breaker that needs another program on the ice does (hostedShares), or the breakers that run on counters do (runsOnCounters:
+ * the ice their counters still open, copies added up, over the ice there is to open; `covered` once that is all of it), the largest,
  * never in `covered`, so the Runner keeps looking for a breaker of the subtype.
  */
 export function rigCoverage(state: GameState, cards: CardInstance[], grip: CardInstance[] = []): { covered: Set<string>; anyBreakers: number; shares: Map<string, number> } {
   const covered = new Set<string>();
   let anyBreakers = 0;
   const shares = oneIceShares(state, cards);
+  const limited = new Map<string, number>();
   for (const card of cards) {
-    if (oneIceBreaker(card)) continue;
+    if (oneIceBreaker(card) || worksOnIceHosting(card)) continue;
     const types = breakerTypesNow(state, card);
     if (!types || !covers(card, grip)) continue;
     if (types === 'any') anyBreakers++;
+    else if (runsOnCounters(card)) limited.set(types[0], (limited.get(types[0]) ?? 0) + openingsLeft(state, card));
     else for (const t of types) covered.add(t);
   }
+  if (limited.size) {
+    const toOpen = iceToOpen(state);
+    for (const [t, n] of limited) {
+      if (n >= toOpen[t]) covered.add(t);
+      else if (n > 0) shares.set(t, Math.max(n / toOpen[t], shares.get(t) ?? 0));
+    }
+  }
+  // One such breaker is enough: a second copy opens the same ice
+  const hosted = cards.find(worksOnIceHosting);
+  if (hosted) for (const [t, n] of hostedShares(state, hosted, covered)) shares.set(t, Math.max(n, shares.get(t) ?? 0));
   return { covered, anyBreakers, shares };
 }
 
@@ -261,8 +368,8 @@ function addRigCard(state: GameState, card: CardInstance, value: number, viewer:
   // (a profile) is worth what it will still pay, its hosted credits inside the owner's payout
   const profiled = !!profileOf(card.cardCode);
   value += isIcebreaker(card) ? 0 : RATES.rigCardScale * runnerCardValue(card.cardCode, state, card, profiled ? counters(card, 'credit') : undefined);
-  // Counters by what they do on this card, or the flat rates
-  const counted = (type: 'virus' | 'power') => (viewer === 'corp' && firstCounterPriced(card.cardCode, type) ? 0 : countersWorth(state, card, type));
+  // Counters by what they do on this card, or the flat rates; not those a breaker runs on, which its cover pays for (rigCoverage)
+  const counted = (type: 'virus' | 'power') => (runsOnCounters(card) === type || (viewer === 'corp' && firstCounterPriced(card.cardCode, type)) ? 0 : countersWorth(state, card, type));
   value += (profiled ? 0 : countersWorth(state, card, 'credit')) + counted('virus') + counted('power');
   // Bling, Madani (playsHosted): cards to play later, worth what they would be in the grip; Madani's install
   // takes no click, so its programs keep the click they will save. Matryoshka's copies of itself (hostsCopies): each a

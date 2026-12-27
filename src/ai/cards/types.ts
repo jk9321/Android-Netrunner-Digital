@@ -246,6 +246,7 @@ export interface Bypass { when?: BoardWhen; fits?: IceFits; cost: UseCost }
 export interface BreakerFacts {
   trashedWhenRunEnds?: true; // Mayfly
   breaksPerEncounter?: number; // Slap Vandal: 1
+  worksOnIceHosting?: string; // Umbrella: only ice that hosts a program with this keyword (trojan)
   boostPerCounter?: { kind: 'virus' | 'power'; strength: number }; // Hantu: a hosted virus counter, +2; Propeller: a power counter, +2
   boostByOwnAbility?: { credits: number; strength: number }; // Hyperbaric: 2 credits place a power counter, +1 strength that stays
   boostPerGripCard?: { strength: number }; // Audrey v2: a grip card trashed, +3
