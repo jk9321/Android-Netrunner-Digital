@@ -23,7 +23,10 @@
     // Until they exist the site shows no sign-in.
     "ACCOUNT_EMAIL_FROM": "Stack Heap <login@stackheap.run>",
     // Public: the bot check's site key (Cloudflare dashboard, Turnstile)
-    "TURNSTILE_SITE_KEY": "0x4AAAAAAHDL9ww4iAaPAAIO"
+    "TURNSTILE_SITE_KEY": "0x4AAAAAAHDL9ww4iAaPAAIO",
+    // Public ids for signing in with Google and Discord; their secrets are GOOGLE_CLIENT_SECRET and DISCORD_CLIENT_SECRET
+    "GOOGLE_CLIENT_ID": "871271413671-fr6stoi1t3frqrl9aq9lmtsi57u9joae.apps.googleusercontent.com",
+    "DISCORD_CLIENT_ID": "1586566156842569940"
   },
   // A burst limit per reporter; the daily limits are in worker/bugReport.ts
   "ratelimits": [
