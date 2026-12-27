@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
-import { CARD_PROFILES, bareAssetRisk, payoutWait, payoutWorth, turnsLeft } from '../src/ai/cardProfiles';
+import { CARD_PROFILES, bareAssetRisk, payoutWait, payoutWorth } from '../src/ai/cardProfiles';
 import { corpCardValue } from '../src/ai/evaluate';
 import { K } from '../src/ai/params';
 import { P } from '../src/ai/pricing';
-import { cardRate } from '../src/ai/valueModel';
+import { cardRate, turnsLeft } from '../src/ai/valueModel';
 import type { GameState } from '../src/core';
 import { installCorpForTest, installIceForTest, newGame } from './helpers';
 

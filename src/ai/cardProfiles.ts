@@ -1,6 +1,5 @@
 import { CardInstance, GameState, getCardDefinition } from '../core';
 import { cardRate, logValue, payoutClick, turnsLeft } from './valueModel';
-export { turnsLeft } from './valueModel';
 import { CARD_PROFILES } from './cards';
 import { PAYOUT_RISK } from './payoutRisk';
 import { P, runnerFrame } from './pricing';

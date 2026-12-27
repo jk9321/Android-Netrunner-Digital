@@ -12,7 +12,6 @@ import { CARDS, advancePayloadOf, corpFormula, movesItselfOf, runnerFormula, tur
 import { centralAccess, runRate } from './accessRisk';
 import { actingSide } from './synergy';
 import { cardRate, creditsLessCost, logValue, memo, pointGain, sideCards, progress, stolenAgendaCost, turnsLeft } from './valueModel';
-export { lock, payoutRisk, perTurn } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, breakerTypesNow, oneIceBreaker, tagsWorth } from './evaluate';
 import { BLOCK, asRezzed, payOrTank, spendCost } from './subroutineCosts';

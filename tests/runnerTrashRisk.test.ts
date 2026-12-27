@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { CardInstance, GameState, cardDef } from '../src/core';
 import '../src/ai'; // the AI entry: corpPortOwners.ts fills the Corp ports as it loads
-import { bareAssetRisk, payoutWorth, profileOf, turnsLeft } from '../src/ai/cardProfiles';
+import { bareAssetRisk, payoutWorth, profileOf } from '../src/ai/cardProfiles';
 import { corpEffect } from '../src/ai/effectValues';
 import { corpCardValue } from '../src/ai/evaluate';
 import { PAYOUT_RISK } from '../src/ai/payoutRisk';
-import { cardRate } from '../src/ai/valueModel';
+import { cardRate, turnsLeft } from '../src/ai/valueModel';
 import { installCorpForTest, installIceForTest, newGame } from './helpers';
 import { inDecision } from './helpers/pricing';
 

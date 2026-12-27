@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { getCardDefinition } from '../src/core';
-import { RATES, cardRate } from '../src/ai/valueModel';
+import { RATES, cardRate, turnsLeft } from '../src/ai/valueModel';
 import { PACE, accessWorth, corpEffect, runSuccess, runnerEffect } from '../src/ai/effectValues';
 import { damageWorth } from '../src/ai/damageClock';
 import { EFFECT_CODES } from '../src/ai/cards';
 import { corpKeepValue, isEconAsset, runnerCardValue, upgradeValue } from '../src/ai/cardValues';
 import { installIceForTest, newGame } from './helpers';
-import { assetRisk, turnsLeft } from '../src/ai/cardProfiles';
+import { assetRisk } from '../src/ai/cardProfiles';
 import { PAYOUT_RISK } from '../src/ai/payoutRisk';
 import { P } from '../src/ai/pricing';
 import { K } from '../src/ai/params';

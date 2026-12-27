@@ -2,8 +2,8 @@ import { CardInstance, GameState, cardDef } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
 import { isBioroid } from '../../core/engine/ice';
 import { installedCorpCards } from '../../core/scripts/cardHelpers';
-import { cardRate } from '../valueModel';
-import { accessWorth, centralSuccess, PACE, perTurn, sabotageWorth } from '../effectValues';
+import { cardRate, perTurn, turnsLeft } from '../valueModel';
+import { accessWorth, centralSuccess, PACE, sabotageWorth } from '../effectValues';
 import { installedRunnerCards } from '../../core/engine/damage';
 import { counters } from '../../core/engine/cardEffects';
 import { damageAfterClock, damageEachTurn, damageWorth, handSlotGain, isOpenScoreHit } from '../damageClock';
@@ -11,7 +11,6 @@ import { keptCountersWorth } from '../placedCounters';
 import { type RunOptions } from '../runs';
 import { rootCardAccess, trashNet } from '../accessPrices';
 import { tagCost } from '../subroutineCosts';
-import { turnsLeft } from '../cardProfiles';
 import { turnStartDamage } from './answers';
 import { CardAI, TagUse } from './types';
 

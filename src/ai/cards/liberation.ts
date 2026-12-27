@@ -1,8 +1,8 @@
 import { cardDef, GameState, getCardScript, PromptChoice } from '../../core';
 import { counters, threatLevel } from '../../core/engine/cardEffects';
 import { paidOutRate, paidOneATurn } from '../counterValues';
-import { cardRate, RATES } from '../valueModel';
-import { accessWorth, centralSuccess, counterWorthOf, deckCount, deckShare, lock, muWorth, optionalTerm, PACE, perTurn, runSuccess } from '../effectValues';
+import { cardRate, RATES, lock, perTurn } from '../valueModel';
+import { accessWorth, centralSuccess, counterWorthOf, deckCount, deckShare, muWorth, optionalTerm, PACE, runSuccess } from '../effectValues';
 import { threatReach, damageWorth } from '../damageClock';
 import { keptCountersWorth } from '../placedCounters';
 import type { RunOptions } from '../runs';

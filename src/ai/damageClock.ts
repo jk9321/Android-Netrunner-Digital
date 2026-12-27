@@ -3,25 +3,23 @@ import { certainHandCards, hiddenFromRunner, openInstalled } from '../core/engin
 import { TurnFlag, threatLevel, turnFlag } from '../core/engine/cardEffects';
 import { ranSuccessfullyLastTurn } from '../core/scripts/cardHelpers';
 import { advancesFrom, corpNextTurn, knownIncome, nextClicks } from './nextTurnMoney';
-import { turnsLeft } from './cardProfiles';
 import { CARDS } from './cards';
 import { actingSide } from './synergy';
 import { cardSynergy } from './synergyTags';
-import { cardRate, flatlineWorth, logValue, memo, sideCards, stateEntries, clearStateEntries } from './valueModel';
+import { cardRate, flatlineWorth, logValue, memo, sideCards, stateEntries, clearStateEntries, turnsLeft, payoutRisk, perTurn } from './valueModel';
 import { handValue } from './evaluate';
 import { advanceReach } from './serverOdds';
 import { agendaServers, nextHandCounts, requirementAt, scoreOdds } from './scoreChance';
 import { onePool } from './hiddenPool';
 import { P, pricing } from './pricing';
 import { K } from './params';
-import { payoutRisk, perTurn } from './effectValues';
 
 /**
  * The Runner's damage clock: what damage costs the Runner and how close the Corp's damage is to flatlining it.
  * The Corp's damage threats (installed cards, the cards its hand can hold, what tags open up), the hits it can surely
  * pay for next turn, the chance they flatline the grip that stands against them (flatlineOdds, with flatlineWorth the
  * owner of the Runner's standing flatline exposure), a card's damage each turn or once, and core damage's price
- * (coreStep, coreSlotWorth). Peeled out of effectValues.ts, which keeps perTurn and the other effect pricers it reads.
+ * (coreStep, coreSlotWorth).
  */
 
 /**

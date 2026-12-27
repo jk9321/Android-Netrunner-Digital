@@ -9,8 +9,8 @@ import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { breachAccesses } from '../src/ai/accessPrices';
 import { counterSteps, counterWorth, countersWorth } from '../src/ai/counterValues';
-import { lock, perTurn } from '../src/ai/effectValues';
 import { newGame, startRunnerTurn } from './helpers';
+import { lock, perTurn } from '../src/ai/valueModel';
 
 // The Twinning and WAKE Implant keep placing power counters and spend them on breaches (The Twinning: 1 the first time
 // each turn credits are spent from an installed card, up to 2 on an HQ or R&D breach; WAKE Implant: 1 on each successful

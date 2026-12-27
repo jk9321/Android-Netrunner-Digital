@@ -1,8 +1,8 @@
 import { cardDef, type CardInstance, type GameState } from '../../core';
 import { certainHandCards } from '../../core/engine/helpers';
-import { cardRate } from '../valueModel';
+import { cardRate, perTurn } from '../valueModel';
 import { actingSide } from '../synergy';
-import { accessWorth, perTurn, turnsToUpkeep } from '../effectValues';
+import { accessWorth, turnsToUpkeep } from '../effectValues';
 import { coreStep, damageCardsAfterClock, damageWorth } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { CardAI } from './types';

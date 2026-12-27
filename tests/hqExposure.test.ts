@@ -4,9 +4,8 @@ import { agendaWorth, evaluate, hqAgendasExposure } from '../src/ai/evaluate';
 import { hqRunStake, serverStake } from '../src/ai/iceValues';
 import { centralAccess } from '../src/ai/accessRisk';
 import { PACE, runSuccess } from '../src/ai/effectValues';
-import { corpPointScale, pointGain, pointValue, progress, stolenAgendaCost } from '../src/ai/valueModel';
+import { corpPointScale, pointGain, pointValue, progress, stolenAgendaCost, turnsLeft } from '../src/ai/valueModel';
 import { asSide, valueSet, withPricing } from '../src/ai/pricing';
-import { turnsLeft } from '../src/ai/cardProfiles';
 import { CARDS } from '../src/ai/cards';
 import { installIceForTest, newGame } from './helpers';
 

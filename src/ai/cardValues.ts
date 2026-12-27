@@ -1,7 +1,7 @@
 import { CardInstance, GameState } from '../core';
-import { payoutWait, payoutWorth, profileOf, turnsLeft, unrezzedWorth } from './cardProfiles';
+import { payoutWait, payoutWorth, profileOf, unrezzedWorth } from './cardProfiles';
 import { corpEffect, effectAt, effectsOn, runnerEffect } from './effectValues';
-import { RATES, cardRate, guardLoop, logValue, payoutSlide } from './valueModel';
+import { RATES, cardRate, guardLoop, logValue, payoutSlide, turnsLeft } from './valueModel';
 import { CARD_VALUES, type RootSlot } from './cards';
 import { P } from './pricing';
 import { K } from './params';

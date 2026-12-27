@@ -7,12 +7,13 @@
 import { ALL_CARDS, createInitialGameState } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { ALL_DECKS as DECKS } from './nsg-sample-decks';
-import { CARD_PROFILES, payoutWorth, turnsLeft } from '../src/ai/cardProfiles';
+import { CARD_PROFILES, payoutWorth } from '../src/ai/cardProfiles';
 import { CARD_VALUES } from '../src/ai/cards';
 import { COUNTER_WORTH } from '../src/ai/counterValues';
 import { moneyOpGain } from './lib/valueAudit';
 import { COUNTERS_PRICED_ELSEWHERE, valueSources } from './lib/valueAudit';
 import { createCardInstance } from '../src/core/engine/gameState';
+import { turnsLeft } from '../src/ai/valueModel';
 
 const state = createInitialGameState(deckGameSetup(1, DECKS.find(d => d.side === 'corp')!, DECKS.find(d => d.side === 'runner')!));
 const fmt = (n: number) => (Math.round(n * 100) / 100).toString();

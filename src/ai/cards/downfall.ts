@@ -1,8 +1,8 @@
 import { cardDef, type GameState } from '../../core';
 import { installedRunnerCards } from '../../core/engine/damage';
 import { serverOf } from '../../core/scripts/cardHelpers';
-import { clickRate, cardRate } from '../valueModel';
-import { accessWorth, PACE, perTurn, rootRunShare, turnsToUpkeep } from '../effectValues';
+import { clickRate, cardRate, perTurn } from '../valueModel';
+import { accessWorth, PACE, rootRunShare, turnsToUpkeep } from '../effectValues';
 import { handSlotGain, damageAfterClock, damageCardsAfterClock, damageEachTurn, damageWorth, ranSuccessfully } from '../damageClock';
 import { bestOfRdWorth } from '../accessPrices';
 import { tagCost } from '../subroutineCosts';

@@ -3,10 +3,8 @@
 // Runner's grip empty, the Corp on 1 credit) it read 194.95, 1.9x flatlineWorth 104.
 import { describe, expect, it } from 'vitest';
 import { corpCardValue } from '../src/ai/evaluate';
-import { perTurn } from '../src/ai/effectValues';
 import { damageEachTurn, damageWorth } from '../src/ai/damageClock';
-import { flatlineWorth } from '../src/ai/valueModel';
-import { turnsLeft } from '../src/ai/cardProfiles';
+import { flatlineWorth, perTurn, turnsLeft } from '../src/ai/valueModel';
 import { findCardAnywhere } from '../src/core';
 import { installCorpForTest, newGame } from './helpers';
 

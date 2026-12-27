@@ -2,7 +2,6 @@ import { CardInstance, GameAction, GameState, Prompt, SideCode, activePrompt, ca
 import { CARDS, breachAccessOf, dividendsOf, movesItselfOf } from './cards';
 import { counterWorth } from './counterValues';
 import { PACE } from './effectValues';
-import { turnsLeft } from './cardProfiles';
 import { RunOptions, RunnerMemory } from './runs';
 import { accessAnswer, extraAccessWorth } from './breachWorth';
 import { breachedServer } from './accessPrices';
@@ -12,7 +11,7 @@ import { isPsiStep, isTraceStep } from '../core/scripts/effects';
 import { findInstalledCorpCard, hiddenFromRunner } from '../core/engine/helpers';
 import { frameChecks, modelling, P, plan, pricing, runnerFrame } from './pricing';
 import { K } from './params';
-import { memo } from './valueModel';
+import { memo, turnsLeft } from './valueModel';
 import { playedWorth } from './handValues';
 import { ABILITY_ORDER_STEP } from '../core/engine/triggers';
 import { tally } from './diagnostics';

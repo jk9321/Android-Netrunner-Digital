@@ -15,7 +15,7 @@ import { NRDB_TEST_DECKS } from './nrdb-test-decks';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { tuning } from '../src/ai/synergy';
-import { turnsLeft } from '../src/ai/cardProfiles';
+import { turnsLeft } from '../src/ai/valueModel';
 
 for (const key of (process.env.PLAN_OFF ?? '').split(',').filter(Boolean)) {
   const [name, side] = key.split('.');

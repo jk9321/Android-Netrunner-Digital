@@ -1,8 +1,8 @@
 import { cardDef, getCardScript } from '../../core';
 import { stealthCredits, turnFlag } from '../../core/engine/cardEffects';
-import { cardRate } from '../valueModel';
+import { cardRate, lock, perTurn } from '../valueModel';
 import { abilityUsedKey } from '../../core/engine/actions/ability';
-import { accessWorth, centralSuccess, counterWorthOf, deckCount, deckShare, lock, PACE, perTurn, priceIce, pricingIce, runShare, runSuccess } from '../effectValues';
+import { accessWorth, centralSuccess, counterWorthOf, deckCount, deckShare, PACE, priceIce, pricingIce, runShare, runSuccess } from '../effectValues';
 import { damageEachTurn, damageWorth, slotsWonBack } from '../damageClock';
 import { keptCountersWorth } from '../placedCounters';
 import type { RunOptions } from '../runs';

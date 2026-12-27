@@ -3,11 +3,11 @@ import { CardInstance, createCardInstance, GameState } from '../src/core';
 import '../src/ai'; // corpPorts filled (the Vic board's boardNeed reads keep)
 import { CARDS } from '../src/ai/cards';
 import { cardTag, tagRemoved, tagsWorth, tagTaken } from '../src/ai/evaluate';
-import { muWorth, optionalTerm, perTurn, runnerEffect } from '../src/ai/effectValues';
+import { muWorth, optionalTerm, runnerEffect } from '../src/ai/effectValues';
 import { tagCost } from '../src/ai/subroutineCosts';
 import { asSide, withPricing, P } from '../src/ai/pricing';
 import { clearHandCaches } from '../src/ai/handValues';
-import { cardRate } from '../src/ai/valueModel';
+import { cardRate, perTurn } from '../src/ai/valueModel';
 import { newGame, startRunnerTurn } from './helpers';
 import { K } from '../src/ai/params';
 

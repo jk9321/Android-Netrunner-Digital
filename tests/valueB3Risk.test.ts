@@ -4,10 +4,11 @@ import { getCardDefinition } from '../src/core';
 import { CARDS } from '../src/ai/cards';
 import { assetRisk, bareAssetRisk } from '../src/ai/cardProfiles';
 import { PAYOUT_RISK } from '../src/ai/payoutRisk';
-import { corpEffect, perTurn } from '../src/ai/effectValues';
+import { corpEffect } from '../src/ai/effectValues';
 import { newGame } from './helpers';
 import { P } from '../src/ai/pricing';
 import { K } from '../src/ai/params';
+import { perTurn } from '../src/ai/valueModel';
 
 /**
  * V-B B3 (brief rev 2, ruling 5 and the mechanism ruling in stage-vb/labels.md): a Corp asset's formula reads the measured

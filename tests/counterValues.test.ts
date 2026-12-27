@@ -1,6 +1,6 @@
-import { PACE, accessWorth, perTurn, placedCounterWorth } from '../src/ai/effectValues';
+import { PACE, accessWorth, placedCounterWorth } from '../src/ai/effectValues';
 import { damageWorth, handSlotGain, scoreHitAfterClock } from '../src/ai/damageClock';
-import { DrawWhen, cardRate } from '../src/ai/valueModel';
+import { DrawWhen, cardRate, perTurn } from '../src/ai/valueModel';
 
 const corpCard = (when: DrawWhen) => cardRate(newGame(), 'corp', when);
 import { describe, expect, it } from 'vitest';

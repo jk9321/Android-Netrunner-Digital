@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
-import { CARD_PROFILES, payoutWait, payoutWorth, turnsLeft, unrezzedWorth } from '../src/ai/cardProfiles';
+import { CARD_PROFILES, payoutWait, payoutWorth, unrezzedWorth } from '../src/ai/cardProfiles';
 import { PAYOUT_RISK } from '../src/ai/payoutRisk';
 import { newGame } from './helpers';
 import { P } from '../src/ai/pricing';
 import { K } from '../src/ai/params';
+import { turnsLeft } from '../src/ai/valueModel';
 
 const sum = (...terms: number[]) => terms.reduce((a, b) => a + b, 0);
 
