@@ -381,7 +381,7 @@ const malandragemFlow = prompts({
 });
 
 export const malandragem: CardScript = {
-  turnLimitSpent: (state, card) => turnFlag(state, onceKey(card)) > 0,
+  oncePerTurnSlots: 1,
   triggers: {
     installed: (ctx, e) => isSelf(ctx, e.card) && place(ctx.card, 'power', 2),
     encounter_ice: (ctx, e) => {

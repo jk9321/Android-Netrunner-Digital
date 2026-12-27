@@ -827,7 +827,6 @@ export function trashAccessedCard(state: GameState, card: CardInstance): void {
     run.persistentIds.push(card.instanceId);
     run.persistentServers[card.instanceId] = server.id;
   }
-  bumpTurnFlag(state, TurnFlag.accessTrashes);
   bumpTurnFlag(state, TurnFlag.runnerTrashedCorpCards);
   fireTrigger(state, { type: 'trashed_on_access', card });
   fireTrigger(state, { type: 'runner_trashed_corp_card', card, wasInstalled: !!server, wasRezzed, ...(server && { serverId: server.id }) }, reacting);

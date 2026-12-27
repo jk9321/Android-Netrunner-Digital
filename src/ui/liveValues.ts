@@ -4,7 +4,7 @@ import { GameState } from '../core/types/state';
 import { cardDef, getCardDefinition } from '../core/cards';
 import { getCardScript } from '../core/scripts';
 import { breakerStrength, iceStrength } from '../core/engine/ice';
-import { availableCredits, counters, creditSources, installedIce, rezCost } from '../core/engine/cardEffects';
+import { availableCredits, counters, creditSources, installedIce, onceKey, rezCost } from '../core/engine/cardEffects';
 import { playableHostZones, runnerInstallCost } from '../core/engine/actions/install';
 import { playCost } from '../core/engine/actions/play';
 import { findCardAnywhere } from '../core/engine/helpers';
@@ -377,7 +377,7 @@ const TURN_LIMIT_CARD_TYPES = new Set(['asset', 'upgrade', 'agenda', 'hardware',
 
 /**
  * Returns `'armed'` or `'spent'` for an active faceup board permanent that has a once-per-turn
- * or "first time each turn" ability (`firstEachTurn` or `oncePerTurn`), or `null` otherwise.
+ * or "first time each turn" ability (`firstEachTurn`, `oncePerTurnSlots`, `turnLimitSpent` or `oncePerTurn`), or `null` otherwise.
  * Matches Netrunner's per-turn reset rules (`state.turnFlags` clears on every turn transition).
  */
 export function cardTurnLimitStatus(state: GameState, card: CardInstance): TurnLimitStatus | null {
@@ -425,6 +425,11 @@ export function cardTurnLimitStatus(state: GameState, card: CardInstance): TurnL
     const globalCount = state.turnFlags[`first:${card.cardCode}`] ?? 0;
     const bucketCount = corpServerId ? (state.turnFlags[`first:${card.cardCode}@${corpServerId}`] ?? 0) : 0;
     if (globalCount === 0 && bucketCount === 0) armedCaps += 1;
+  }
+
+  for (let slot = 0; slot < (script.oncePerTurnSlots ?? 0); slot++) {
+    totalCaps += 1;
+    if (!state.turnFlags[onceKey(card, slot)]) armedCaps += 1;
   }
 
   if (script.turnLimitSpent) {
