@@ -24,6 +24,7 @@ Learned settings (learned round 1 part 1): a hand-set number ruled learnable in 
 | The work cap on one look-ahead decision, per side (a structural work bound, like `SETTLE_DEPTH`, not a priced value) | `PLANNER.workCap.corp` (src/ai/turnPlanner.ts), the reply budget's `over` (`replyBudget` …) | **0: single.** Unit `WORK_UNIT`: 10 x evaluate entries + walk questions + end-board worth computes … | untangle plan rev 2, U1w (F147) | ai-untangle-u1w |
 | The size bound on one walk, the Runner's and the Corp's count of its root defences (R-264, a structural work bound like the work cap, not a priced value) | `WALK_BUDGET` (`src/ai/walk/traversal.ts:99`), memo entries of one Traversal (`Reading.budget` …) | | |  |
 | The Corp's value of letting a run in (the let-in) | `letInValue` (`src/ai/corp/rez.ts:161`), learned round 1 part 2 commit 1 (brief …) | 0 (the rez model's `gotIn` went with the old Corp) | part 2 brief (F171, U8 finding 4) | part 2 commit 1 |
+| A Psi Game bid, either side (10.14; R-118) | `psiBid` (`src/ai/psiBid.ts`): each affordable pair of bids played out (`psiEnd`, the breach held back) and priced by `bidWorth`: the Runner `scoreOutcome`; the Corp `runWorth` (`corp/rez.ts`, the let-in with the turn over) at a breach, the Runner's own price turned round before one, `evaluate` off a run; the mix is `bestMix`, the exact minimax row | 4 card entries price a Psi Game to come at a half (Adrian Seis, Letheia Nisei) or name it a coin (Konjin, Hyoubu Precog Manifold): left | R-118 | ai-psi-bids |
 | Can the Corp rez this card on this board, money aside (F240, issue #94) | Its credits side, as the Runner's prices and the Corp's steal odds ask it: `corpRezzes` … | **0 (single since F240).** Before F240 every count read an unrezzed ice as rezzable on credits … [names `countRezBudget`] | F240 | ai-corp-f240 |
 
 ## Step 4 owners (src/ai/corp/)
@@ -34,7 +35,7 @@ Learned settings (learned round 1 part 1): a hand-set number ruled learnable in 
 | `corp/rezMoney.ts` | `rezMoney` (`stakedServers`, `holdingRezIds`), `corpCreditsOnRunnerTurn` | `iceFit.ts`, `corpPortOwners.ts` |
 | `corp/pools.ts` | `corpPools`, `stake` (+ `runLoss`, `reachablePoints`, `centralStake`, `rdAgendaOdds`, `agendasUnseen`, `stealPrice`) | `corp/rez.ts`, `corp/rezMoney.ts`, `rezTiming.ts`, `iceFit.ts`, `corpPortOwners.ts` |
 | `nextTurnMoney.ts` | a side's money on its next turn: the Runner's `runnerEarnings` (with `TurnFrom`, `nextTurn` …) | `corp/hold.ts`, `corp/rezMoney.ts`, `evaluate.ts`, `effectValues.ts`, `handValues.ts`, `iceValues.ts`, `runs.ts`, `simpleCorp.ts`, `cards/systemGateway.ts` |
-| `corp/rez.ts` | the rez during a run and the run stoppers: `STOPPER_POLICY`, `stopReadings`, `letInValue`, `agendaStakes` | `simpleCorp.ts`, `corpPortOwners.ts` |
+| `corp/rez.ts` | the rez during a run and the run stoppers: `STOPPER_POLICY`, `stopReadings`, `letInValue`, `runWorth`, `agendaStakes` | `simpleCorp.ts`, `corpPortOwners.ts` |
 
 ## Corp ports (src/ai/corpPorts.ts, Stage B review R8)
 The one seam through which the valuation layer and prompts.ts reach a Corp owner.
@@ -470,7 +471,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 25 |
 | other copy lines, by kind (not counted) | gone 9, reader 7, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 2 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 33675 |
+| lines of src/ai | 33840 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 0, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->

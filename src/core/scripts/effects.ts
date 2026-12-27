@@ -447,7 +447,8 @@ export const arrangeNext = (ctx: EffectContext, data: Record<string, unknown> | 
 const PSI_CORP = 'psi-corp:';
 const PSI_RUNNER = 'psi-runner:';
 
-const bidOptions = (state: GameState, side: SideCode) =>
+/** The bids `side` can pay (10.14.3), as its prompt's options. */
+export const psiBidOptions = (state: GameState, side: SideCode) =>
   [0, 1, 2].filter(n => n === 0 || availableCredits(state, side) >= n).map(n => ({ id: String(n), label: `Bid ${n} [credit]` }));
 
 /**
@@ -459,7 +460,7 @@ const bidOptions = (state: GameState, side: SideCode) =>
  */
 export function playPsiGame(ctx: EffectContext, step: string, data: EffectSource['data'] = {}): void {
   emitSignal(ctx.state, { type: 'psi', stage: 'start', sourceCode: ctx.card.cardCode, sourceId: ctx.card.instanceId });
-  askChoice(ctx, 'corp', `${cardDef(ctx.card).title}: Psi Game. Secretly bid 0, 1 or 2 [credit].`, bidOptions(ctx.state, 'corp'), PSI_CORP + step, data);
+  askChoice(ctx, 'corp', `${cardDef(ctx.card).title}: Psi Game. Secretly bid 0, 1 or 2 [credit].`, psiBidOptions(ctx.state, 'corp'), PSI_CORP + step, data);
 }
 
 /** Is this prompt one of a Psi Game's bids? */
@@ -480,7 +481,7 @@ export function answerPsiGame(
   const { state } = ctx;
   if (source.step.startsWith(PSI_CORP)) {
     const step = source.step.slice(PSI_CORP.length);
-    askChoice(ctx, 'runner', `${cardDef(ctx.card).title}: Psi Game. The Corp has bid in secret. Secretly bid 0, 1 or 2 [credit].`, bidOptions(state, 'runner'), PSI_RUNNER + step, {
+    askChoice(ctx, 'runner', `${cardDef(ctx.card).title}: Psi Game. The Corp has bid in secret. Secretly bid 0, 1 or 2 [credit].`, psiBidOptions(state, 'runner'), PSI_RUNNER + step, {
       ...(source.data ?? {}),
       corpBid: Number(answer.optionId),
     });
