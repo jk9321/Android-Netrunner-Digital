@@ -9,6 +9,7 @@ import { answerBoostDiscard, BOOST_DISCARD_STEP } from '../../../engine/actions/
 import { trashInstalledRunnerCard, uninstallRunnerCard } from '../../../engine/damage';
 import { activeIceScript } from '../../../engine/lostAbilities';
 import {
+  onceKey,
   abilityPurpose,
   availableCredits,
   corpTrashFromHQ,
@@ -29,7 +30,7 @@ import { CardScript, EffectContext } from '../../types';
 import { effectTrashableFirst, gainCredits, installableRunnerCards, installRunnerHostChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts, RunnerHostData } from '../../steps';
 import { returnInstalledToHQ } from '../corp/helpers';
-import { bypassIfStill, hasKeyword, ids, isInstalled, isSelf, onceKey, place, runnerTurn, spendLoad, spikeKey, title, type, yesNo } from './helpers';
+import { bypassIfStill, hasKeyword, ids, isInstalled, isSelf, place, runnerTurn, spendLoad, spikeKey, title, type, yesNo } from './helpers';
 import { EncounterFlag, encounterFlag, setEncounterFlag } from '../../../engine/flags';
 import { inBreakWindow, unbrokenIndices, brokeAllWith } from '../../cardHelpers';
 

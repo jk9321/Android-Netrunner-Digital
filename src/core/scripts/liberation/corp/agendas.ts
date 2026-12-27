@@ -8,7 +8,7 @@ import { checkAgendaVictory, fromSetAside, removeCard, setAside, turnKey } from 
 import { rezForFree } from '../../../engine/actions/corp';
 import { dealCoreDamage, dealNetDamage, giveTags } from '../../../engine/damage';
 import { beginEncounter, isIcebreaker } from '../../../engine/ice';
-import { addCounters, agendaPoints, availableCredits, corpTrashFromHQ, counters, derez, drawForEffect, gainFromCard, installedIce, noteRevealed, removeCounters, removeTags, runFlag, RunFlag, spendCredits, turnFlag, useOncePerTurn, leaveRunnerScoreArea } from '../../../engine/cardEffects';
+import { onceKey, addCounters, agendaPoints, availableCredits, corpTrashFromHQ, counters, derez, drawForEffect, gainFromCard, installedIce, noteRevealed, removeCounters, removeTags, runFlag, RunFlag, spendCredits, turnFlag, useOncePerTurn, leaveRunnerScoreArea } from '../../../engine/cardEffects';
 import { cards, choice, InstallData, prompts, psi } from '../../steps';
 import { CardScript, EffectContext } from '../../types';
 import { advanceableInstalled, takeFromRD } from '../../effects';
@@ -21,7 +21,6 @@ import {
   installAndRezOptions,
   isSelf,
   lycianIs,
-  onceKey,
   placeAdvancement,
   placeAdvancementQuestion,
   title,

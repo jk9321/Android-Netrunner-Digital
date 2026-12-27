@@ -14,8 +14,6 @@ import { isSelf, type, hasKeyword, title, ids, archivesCards, serverOf, installe
 
 export { isSelf, type, hasKeyword, title, ids, archivesCards, serverOf, installedCorpCards, yesNo, runOnServerOf, installable, takeFromCorpZone };
 
-export const onceKey = (card: CardInstance, n = 0) => `once:${card.instanceId}:${n}`;
-
 /** Adds a card from Archives to HQ, revealing it if it was faceup. */
 export function archivesToHQ(state: GameState, id: string, source: string): void {
   const card = archivesCards(state).find(c => c.instanceId === id);
