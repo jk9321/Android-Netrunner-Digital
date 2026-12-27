@@ -189,7 +189,8 @@ export interface CounterReach {
  * best of them. Advances cost a click and a credit each, a click for a credit where they run short (advancesFrom, 5.2.6a, f), the
  * same for what a held card (handPlacers) or an unrezzed card's rez costs. Named approximations: one held card or one trade a
  * turn; counters from other installed cards (The Holo Man, Hype Machine), extra clicks and credits from identities and
- * installed cards (Built to Last, Wage Workers) are not read.
+ * installed cards (Built to Last, Wage Workers), and what a facedown card would do once rezzed (Synchrocyclotron's click off a
+ * double) are not read.
  */
 export function counterReach(state: GameState, turns: readonly CorpTurn[], card?: CardInstance): CounterReach {
   const starts = card ? turnStarts(state, card) : [];
