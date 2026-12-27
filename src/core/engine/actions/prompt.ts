@@ -16,7 +16,7 @@ import { resumeEncounter, resumeOnEncounter } from '../ice';
 import { ABILITY_ORDER_STEP, answerAbilityOrder, fireTrigger, resumeTriggers } from '../triggers';
 import { finishResourceTrash, RESOURCE_TRASH_STEP } from './basic';
 import { answerMemoryLimit, MEMORY_LIMIT_STEP } from '../checkpoint';
-import { emitSignal, resolveFrom, withSource, shuffleRunnerStack } from '../signals';
+import { emitSignal, resolveFrom, shuffleRunnerStack } from '../signals';
 
 export function resolvePrompt(state: GameState, action: ResolvePromptAction): void {
   answerPrompt(state, action);
@@ -155,7 +155,7 @@ function answerPrompt(state: GameState, action: ResolvePromptAction): void {
         const source = alt && findCardAnywhere(state, alt.id);
         const ability = source && getCardScript(source.cardCode)?.accessAbility;
         if (!source || !ability) illegal('That ability is not available');
-        withSource(source, () => ability.use({ state, card: source, side: 'runner' }, found.card));
+        resolveFrom(state, source, () => ability.use({ state, card: source, side: 'runner' }, found.card));
         return;
       }
       if (choice.trash) {

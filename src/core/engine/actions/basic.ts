@@ -9,6 +9,7 @@ import { activeCards } from '../triggers';
 import { bumpTurnFlag, corpTrashFromHQ, drawCardsAndNotify, purgeVirusCounters, removeTags, TurnFlag } from '../cardEffects';
 import { pushPrompt } from '../prompts';
 import { trashInstalledRunnerCard } from '../damage';
+import { signalCardFired } from '../signals';
 
 export function gainCredit(state: GameState, action: GainCreditAction): void {
   const side = action.player;
@@ -38,12 +39,20 @@ export function drawCard(state: GameState, action: DrawCardAction): void {
     state.runner.clicks -= 1;
     // Replacement effects such as Verbal Plasticity change how many cards the basic action draws.
     const first = bumpTurnFlag(state, TurnFlag.basicDraws) === 1;
-    const count = activeCards(state, 'runner').reduce(
-      (n, c) => Math.max(n, (first && getCardScript(c.cardCode)?.modifiers?.firstBasicDraw) || 1),
-      1
-    );
+    let count = 1;
+    const boosters: CardInstance[] = [];
+    if (first) {
+      for (const c of activeCards(state, 'runner')) {
+        const bonus = getCardScript(c.cardCode)?.modifiers?.firstBasicDraw;
+        if (bonus && bonus > 1) {
+          count = Math.max(count, bonus);
+          boosters.push(c);
+        }
+      }
+    }
     const before = state.runner.grip.length;
     drawCardsAndNotify(state, 'runner', count);
+    for (const c of boosters) signalCardFired(state, c);
     const drawn = state.runner.grip.slice(before);
     addLog(state, 'runner', `Runner spent [click] to draw ${drawn.length} card(s).`);
   }

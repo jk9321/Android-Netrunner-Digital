@@ -48,6 +48,7 @@ const afterimageFlow = prompts({
 });
 
 const afterimage: CardScript = {
+  turnLimitSpent: (state, card) => Boolean(state.turnFlags[afterimageKey(card)]),
   breaker: { breaks: 'sentry', breakMax: 2, breakCost: () => 1, boostCost: 1, boostAmount: () => 2, boostStealthOnly: true },
   triggers: {
     encounter_ice: (ctx, e) => {
@@ -94,6 +95,7 @@ const cordycepsFlow = prompts({
 });
 
 const cordyceps: CardScript = {
+  turnLimitSpent: (state, card) => Boolean(state.turnFlags[cordycepsKey(card)]),
   liveValue: (_state, card) => `${counters(card, 'virus')} virus counters`,
   triggers: {
     installed: onInstall(({ card }) => addCounters(card, 'virus', 2)),

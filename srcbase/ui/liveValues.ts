@@ -427,6 +427,11 @@ export function cardTurnLimitStatus(state: GameState, card: CardInstance): TurnL
     if (globalCount === 0 && bucketCount === 0) armedCaps += 1;
   }
 
+  if (script.turnLimitSpent) {
+    totalCaps += 1;
+    if (!script.turnLimitSpent(state, card)) armedCaps += 1;
+  }
+
   if (script.abilities) {
     for (let i = 0; i < script.abilities.length; i++) {
       const ability = script.abilities[i];
