@@ -1,5 +1,5 @@
 import { CardInstance, GameAction, GameState, Prompt, SideCode, activePrompt, cardDef, copyBoard, findCardAnywhere, getCardDefinition, getLegalActions, isLegalAction } from '../core';
-import { CARDS, breachAccessOf, dividendsOf } from './cards';
+import { CARDS, breachAccessOf, dividendsOf, movesItselfOf } from './cards';
 import { counterWorth } from './counterValues';
 import { PACE } from './effectValues';
 import { turnsLeft } from './cardProfiles';
@@ -20,7 +20,7 @@ import { runnerPorts } from './runnerPorts';
 import { chainStats, installChainAudit, installPlayStats, noteSwallowed, runTermStats, runnerOtherKinds } from './stepCounts';
 import { answerNames, deckLevel, freeRezSaving, guardPass, hand, settled, simulate } from './promptOutcome';
 import { ChainAt, refuseOverrun, runAfters, runAnswer, scoreAnswer, stopperPaidScore, withChainWork } from './promptChain';
-import { COHORT, PEER_REVIEW, SYNAPSE, archivesShufflePick, balancedCoverageType, holoManMove, ipEnforcementAgenda, meliesSide, mulligan, peerReviewHide, sabotagePick, shufflesArchivesIntoRD, traceAnswer, turnStartDraw, untaianPick } from './promptCards';
+import { COHORT, PEER_REVIEW, SYNAPSE, archivesShufflePick, balancedCoverageType, holoManMove, ipEnforcementAgenda, meliesSide, mulligan, peerReviewHide, sabotagePick, shufflesArchivesIntoRD, traceAnswer, turnEndMove, turnStartDraw, untaianPick } from './promptCards';
 import { psiBid } from './psiBid';
 export { chainStats, installChainAudit, installPlayStats, runTermStats, runnerOtherKinds };
 
@@ -337,6 +337,11 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   // (one they finish counts its points), and stays put when no server has one (the board score has no sense of it)
   if (side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.cardCode === '34120' && prompt.source.step === 'move') {
     return { ...base, choice: { kind: 'effect_choice', optionId: holoManMove(state, prompt) } };
+  }
+
+  // The other upgrades that may move themselves as the Corp's turn ends: the board score prices them the same in every root
+  if (side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.step === 'move' && movesItselfOf(prompt.source.cardCode)) {
+    return { ...base, choice: { kind: 'effect_choice', optionId: turnEndMove(state, prompt) } };
   }
 
   // Méliès U: the secret side is the central the Runner is likeliest to run first (its share of runs), varied by turn so it can't be read
