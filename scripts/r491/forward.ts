@@ -9,7 +9,7 @@ import { activePrompt, executeAction, getLegalActions, isLegalAction, type GameS
 import { createRng, shuffleInPlace } from '../../src/core/rng';
 import { createAgent } from '../../src/ai';
 import { GameRunner } from '../../src/ai/playout';
-import { adapt, fair, fresh, guess, redo, start, T, type Step } from './search';
+import { adapt, fresh, guess, redo, start, T, type Step } from './search';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const agents = () => ({ corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
@@ -39,14 +39,24 @@ function force(s0: GameState, f: { prep: Step[]; credits: number; id: string }, 
       const a = (getLegalActions(b, 'runner') as any[]).find(x => x.type === 'RESOLVE_PROMPT' && x.choice.optionId === f.id);
       if (a) { g.apply(a); continue; }
     }
-    if (!p && b.activeRun?.encounter && left.length && isLegalAction(b, left[0].a)) {
-      const x = left.shift()!;
-      g.apply(x.a);
+    const x = !p && b.activeRun?.encounter ? left[0] : undefined;
+    const mine = (o: GameState) => (getLegalActions(o, 'runner') as any[]).filter(y => y.type === 'RESOLVE_PROMPT');
+    // An install lent by the search is the identity's ability in the game: once a turn, during a run
+    const use = x && (x.a.type === 'INSTALL_CARD' ? (getLegalActions(b, 'runner') as any[]).find(y => y.type === 'USE_ABILITY' && y.cardInstanceId === b.runner.identity.instanceId) : isLegalAction(b, x.a) ? x.a : undefined);
+    if (x && use) {
+      left.shift();
+      g.apply(use);
+      if (x.a.type === 'INSTALL_CARD') {
+        const card = mine(g.state).find(o => o.choice.cardInstanceIds?.[0] === x.a.cardInstanceId && JSON.stringify(o.choice.trashFirst ?? []) === JSON.stringify(x.a.trashFirst ?? [])) ?? mine(g.state).find(o => o.choice.cardInstanceIds?.[0] === x.a.cardInstanceId);
+        if (card) g.apply(card);
+        const host = mine(g.state).find(o => x.a.hostInstanceId && o.choice.optionId === x.a.hostInstanceId);
+        if (host) g.apply(host);
+      }
       for (let q = 0; q < 12; q++) {
         const pr = activePrompt(g.state) as any;
         if (!pr || pr.side !== 'runner') break;
-        const want = (getLegalActions(g.state, 'runner') as any[]).find(o => o.type === 'RESOLVE_PROMPT' && o.choice.cardInstanceIds?.length === 1 && x.label.includes(T(g.state, o.choice.cardInstanceIds[0])) && (!o.choice.trashFirst?.length || x.label.includes('(trash')));
-        const host = (getLegalActions(g.state, 'runner') as any[]).find(o => o.type === 'RESOLVE_PROMPT' && typeof o.choice.optionId === 'string' && x.label.includes(`@${o.choice.optionId.slice(-4)}`));
+        const want = mine(g.state).find(o => o.choice.cardInstanceIds?.length === 1 && x.label.includes(T(g.state, o.choice.cardInstanceIds[0])) && (!o.choice.trashFirst?.length || x.label.includes('(trash')));
+        const host = mine(g.state).find(o => typeof o.choice.optionId === 'string' && x.label.includes(`@${o.choice.optionId.slice(-4)}`));
         if (want ?? host) g.apply(want ?? host); else if (!g.step()) break;
       }
       continue;
@@ -60,11 +70,11 @@ const args = Object.fromEntries((process.env.ARGS ?? '').split(' ').filter(Boole
 const [k, of] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const N = Number(args.n ?? 20);
 const jobs = JSON.parse(readFileSync(new URL('./jobs.json', import.meta.url), 'utf8')) as any[];
-const tasks = jobs.flatMap(j => Array.from({ length: N }, (_, n) => ({ j, n }))).filter(({ j }) => !args.kind || j.kind === args.kind);
+const tasks = jobs.flatMap(j => Array.from({ length: j.kind === 'base' ? Math.ceil(N / 2) : N }, (_, n) => ({ j, n }))).filter(({ j }) => !args.kind || j.kind === args.kind);
 tasks.filter((_, x) => x % of === k).forEach(({ j, n }) => {
   let s: any = start(j);
   for (const m of j.moves) s = executeAction(s, m);
-  const f = j.kind === 'V' ? null : fair(s, [j.server], j.allow, 600);
+  const f = j.kind === 'V' || !j.prep ? null : { prep: j.prep as Step[], credits: j.credits as number, id: j.server as string };
   if (j.kind !== 'V' && !f) { console.log(JSON.stringify({ id: j.id, kind: j.kind, n, bad: 'line not found again' })); return; }
   const base: GameState = structuredClone(args.real ? s : guess(s, 100 + n));
   const rng = createRng((Math.imul(j.seed, 31) + 7919 * n + j.i) >>> 0);
