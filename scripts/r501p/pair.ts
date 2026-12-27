@@ -46,6 +46,10 @@ function play(T: any, seed: number, corp: any, runner: any) {
   const moves: string[] = [], turns: number[] = [];
   let runs = 0, stolen = 0, puts = 0, down = 0, broke = 0, fetchU = 0, fetches = 0;
   const stats = T.inRun.inRunStats;
+  const KEPT = ['26090', '26085'];
+  const keptDown = (st: any) => [...st.runner.rig.programs, ...st.runner.rig.hardware].filter(c => KEPT.includes(c.cardCode)).length;
+  // A line a Runner turn: hand, credits, kept cards on the table at its end, its kept cards installed and used, its draws
+  const tr: any[] = []; let cur = { put: 0, usedRun: 0, usedTurn: 0, draws: 0 };
   Object.assign(stats, { on: true, installs: 0, held: 0, heldMissed: 0 });
   const title = (st: any, id: string) => { const c = T.core.findCardAnywhere(st, id); return c ? T.core.cardDef(c).title : ''; };
   for (let k = 0; k < 20000 && !g.state.winner; k++) {
@@ -55,6 +59,11 @@ function play(T: any, seed: number, corp: any, runner: any) {
     const last = g.last as any;
     moves.push(JSON.stringify(last)); turns.push(b.turnNumber);
     if (a.activeRun && !b.activeRun) runs++;
+    const code = last.cardInstanceId ? T.core.findCardAnywhere(b, last.cardInstanceId)?.cardCode : undefined;
+    if (last.player === 'runner' && last.type === 'INSTALL_CARD' && KEPT.includes(code)) cur.put++;
+    if (last.player === 'runner' && last.type === 'USE_ABILITY' && KEPT.includes(code)) { if (b.activeRun) cur.usedRun++; else cur.usedTurn++; }
+    if (last.player === 'runner' && last.type === 'DRAW_CARD') cur.draws++;
+    if (b.activePlayer === 'runner' && (a.activePlayer !== 'runner' || a.winner)) { tr.push({ t: b.turnNumber, hand: a.runner.grip.length, cr: a.runner.credits, kept: keptDown(a), ...cur }); cur = { put: 0, usedRun: 0, usedTurn: 0, draws: 0 }; }
     if (last.type === 'USE_ABILITY' && last.player === 'runner' && b.activeRun && ['34020', '26090', '26085'].includes(last.cardInstanceId === b.runner.identity.instanceId ? b.runner.identity.cardCode : T.core.findCardAnywhere(b, last.cardInstanceId)?.cardCode)) puts++;
     // A search answered: a program taken out of the stack
     if (last.type === 'RESOLVE_PROMPT' && last.player === 'runner' && last.choice.kind === 'effect_cards') for (const id of last.choice.cardInstanceIds) if (b.runner.stack.some(c => c.instanceId === id) && T.core.cardDef(T.core.findCardAnywhere(b, id)).type_code === 'program') { fetches++; if (title(b, id) === 'Umbrella') fetchU++; }
@@ -63,10 +72,13 @@ function play(T: any, seed: number, corp: any, runner: any) {
     stolen += Math.max(0, a.runner.scoreArea.length - b.runner.scoreArea.length);
   }
   const s = g.state as GameState;
-  return { moves, turns, out: { win: s.winner === 'runner' ? 1 : 0, dead: /flatline/i.test(s.winReason ?? '') ? 1 : 0, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, ms: Math.round(performance.now() - t0), runs, stolen, puts, down, broke, fetches, fetchU, tries: stats.installs, held: stats.held, missed: stats.heldMissed } };
+  const by = /flatline/i.test(s.winReason ?? '') ? s.log.slice(-40).map((l: any) => l.message as string).filter(m => /damage|flatline|scored|plays|played|uses|used|accessed|access|steal|stole/i.test(m)).slice(-9).map(m => m.slice(0, 110)) : undefined;
+  return { moves, turns, out: { tr, ...(by ? { by, onTurnOf: s.activePlayer } : {}), win: s.winner === 'runner' ? 1 : 0, dead: /flatline/i.test(s.winReason ?? '') ? 1 : 0, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, ms: Math.round(performance.now() - t0), runs, stolen, puts, down, broke, fetches, fetchU, tries: stats.installs, held: stats.held, missed: stats.heldMissed } };
 }
 
-for (const i of order.filter((_, k) => k % shards === shard).slice(0, max)) {
+const want = new Set(arg('seeds', '').split(',').filter(Boolean).map(Number)), some = Number(arg('some', '0'));
+const picked = want.size || some ? [...order.filter(i => want.has(from + i)), ...order.filter(i => !want.has(from + i)).slice(0, some)] : order;
+for (const i of picked.filter((_, k) => k % shards === shard).slice(0, max)) {
   const { corp, runner } = deals[i];
   // The arms take turns going first, so a warm-up falls on both
   const first = i % 2 ? play(trees.new, from + i, corp, runner) : undefined;
