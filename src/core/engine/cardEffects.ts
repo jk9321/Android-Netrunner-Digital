@@ -139,7 +139,7 @@ export function bumpTurnFlag(state: GameState, key: string, by = 1): number {
 }
 
 /** The turnFlags key of a card's "once per turn" ability; `n` tells apart several on one card (the AI reads this format: corp/hold.ts). */
-export const onceKey = (card: CardInstance, n = 0): string => `once:${card.instanceId}:${n}`;
+export const onceKey = (card: Pick<CardInstance, 'instanceId'>, n = 0): string => `once:${card.instanceId}:${n}`;
 
 /** For "once per turn" abilities: true (and marks it used) the first time this turn. */
 export function useOncePerTurn(state: GameState, key: string): boolean {

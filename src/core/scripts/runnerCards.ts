@@ -138,7 +138,7 @@ const carnivoreFlow = prompts({
 
 const carnivore: CardScript = {
   modifiers: { memory: 1 },
-  turnLimitSpent: (state, card) => turnFlag(state, onceKey(card)) > 0,
+  oncePerTurnSlots: 1,
   accessAbility: {
     label: 'trash 2 cards from your grip to trash this card',
     canUse: ({ state, card }) => state.runner.grip.length >= 2 && turnFlag(state, onceKey(card)) === 0,

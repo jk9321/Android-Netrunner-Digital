@@ -62,7 +62,7 @@ describe('UI boundary: only the table runs the engine', () => {
       'abilityPurpose', 'actingSide', 'activeIceScript', 'activePrompt', 'advancementRequirement', 'availableCredits', 'boostCostOf', 'breakUseCost', 'breakableTogether', 'breakerScript', 'breakerStrength', 'cardDef', 'counters',
       'creditSources', 'defSubtypes', 'describeFormatStatuses', 'effectTrashableFirst', 'encounteredIce', 'findCardAnywhere', 'formatStatuses',
       'getCardDefinition', 'getCardScript', 'getFormat', 'grantedBefore', 'iceScript', 'iceStrength', 'iceSubroutines', 'iceSubtypes', 'influenceCost',
-      'installedIce', 'installedIcebreakers', 'isBanned', 'isHidden', 'isPsiStep', 'isTraceStep', 'isInCardPool', 'isRestricted', 'knownInHandMarked', 'knownInRd', 'linkValue', 'locateCorpCard', 'namesRepeat', 'newSignals', 'openInstalled',
+      'installedIce', 'installedIcebreakers', 'isBanned', 'isHidden', 'isPsiStep', 'isTraceStep', 'isInCardPool', 'isRestricted', 'knownInHandMarked', 'knownInRd', 'linkValue', 'locateCorpCard', 'namesRepeat', 'newSignals', 'onceKey', 'openInstalled',
       'playCost', 'playableHostZones', 'requiredAgendaPoints', 'rezCost', 'rezCostOf', 'runDestination', 'runFlagOf', 'runnerInstallCost', 'stateFromView', 'stealthCredits', 'subtypes', 'trashableFirst',
       'validateDeck', 'virusCountersInPlay',
     ];
