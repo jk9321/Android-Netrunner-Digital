@@ -12,7 +12,7 @@ import { installIceForTest, installProgramForTest, newGame, startRunnerTurn } fr
 // A breaker that works on its host ice only (Slap Vandal, "Interface -> 1 credit: Break 1 subroutine on host ice",
 // runFacts.breaker.breaksPerEncounter) covers that ice's subtypes, not every subtype everywhere. A real breaker keeps its
 // worth for the rest.
-const C = { slap: '34026', propeller: '33027', revolver: '33018', palisade: '30072', whitespace: '30074', tatuBola: '34044', sentry: '36059' };
+const C = { slap: '34026', cleaver: '30006', propeller: '33027', revolver: '33018', palisade: '30072', whitespace: '30074', tatuBola: '34044', sentry: '36059' };
 
 /** Ice on HQ, R&D, Archives in the order given (`up`: rezzed), the Runner's turn with 12 credits. */
 function board(ice: string[], up = true): GameState {
@@ -96,8 +96,8 @@ describe('a one-ice breaker covers its host ice only', () => {
     const bare = board([C.palisade, C.whitespace, C.tatuBola]);
     const s = board([C.palisade, C.whitespace, C.tatuBola]);
     slapOn(s, 'hq');
-    expect(inDeck(s, C.propeller)).toBeLessThan(inDeck(bare, C.propeller));
-    expect(inDeck(s, C.propeller)).toBeGreaterThan(0);
+    expect(inDeck(s, C.cleaver)).toBeLessThan(inDeck(bare, C.cleaver));
+    expect(inDeck(s, C.cleaver)).toBeGreaterThan(0);
     expect(inDeck(s, C.revolver)).toBeCloseTo(inDeck(bare, C.revolver), 6);
   });
 
