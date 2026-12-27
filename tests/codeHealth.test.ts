@@ -544,6 +544,7 @@ describe('AI code health (audit guards)', () => {
     'promptOutcome.ts': 'prompts.ts',
     'promptChain.ts': 'prompts.ts',
     'promptCards.ts': 'prompts.ts',
+    'psiBid.ts': 'prompts.ts',
   };
   const cycleEdges = (): string[] => {
     const graph = importGraph();
@@ -835,14 +836,15 @@ describe('AI code health (audit guards)', () => {
   // prompts.ts's run term reads the hold owner's run stand (its walk key with it, not a third port) and the let-in loss,
   // runLoss, and may not import corp/
   // letIn (Downfall): the trace bid in prompts.ts reads the let-in owner, corp/rez.ts letInValue
+  // runWorth: the let-in with the Runner's turn over, or the board of a run just ended, for a Psi Game's bids (psiBid.ts)
   // iceServers: where the order offers an ice's install, for the price of an ice in R&D (handValues.ts placedIce)
   // centralOrder: HQ and R&D in the ice fallback's order (iceFit.ts thinnestCentrals), for prompts.ts's tie
   // between an ice install prompt's servers
   // rezCostAnswer: an ice's rez cost paid with a forfeit (rezPayment.ts), the counts' price, for prompts.ts's answer
   // rezPaid: what a rez takes from the pool and pays back (rezPayment.ts rezSetCost), for the rez budget (iceValues.ts)
-  it('keeps the Corp ports to exactly these nine (corpPorts.ts)', async () => {
+  it('keeps the Corp ports to exactly these ten (corpPorts.ts)', async () => {
     const { corpPorts } = await import('../src/ai/corpPorts');
-    expect(Object.keys(corpPorts).sort()).toEqual(['centralOrder', 'holdingRezIds', 'iceServers', 'keep', 'letIn', 'rezCostAnswer', 'rezPaid', 'runLoss', 'runStands']);
+    expect(Object.keys(corpPorts).sort()).toEqual(['centralOrder', 'holdingRezIds', 'iceServers', 'keep', 'letIn', 'rezCostAnswer', 'rezPaid', 'runLoss', 'runStands', 'runWorth']);
     expect(aiFiles().filter(f => /\bregisterCorpPorts\(/.test(aiText(f)) && !f.endsWith('corpPorts.ts'))).toEqual(['corpPortOwners.ts']);
   });
 

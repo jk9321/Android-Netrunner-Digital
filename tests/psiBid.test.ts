@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
-import { activePrompt, copyBoard, GameState, Prompt, SideCode } from '../src/core';
+import { activePrompt, copyBoard, createInitialGameState, executeAction, GameAction, GameState, Prompt, SideCode } from '../src/core';
+import { isPsiStep } from '../src/core/scripts/effects';
+import { deckGameSetup } from '../src/data/decks';
 import { answerPrompt } from '../src/ai/prompts';
 import { modelling } from '../src/ai/pricing';
 import { bestMix, psiMix } from '../src/ai/psiBid';
@@ -31,7 +34,18 @@ function adrian(corp: number, runner: number, root = CARD.offworld, seed = 1): G
   purses(s, corp, runner);
   return cont(run(s, 'remote-1'));
 }
-/** The same on Archives with nothing in it: nothing at stake. */
+/** The first Psi Game bid of `side` in a recorded game (tests/fixtures/human-games). */
+function recordedBid(report: number, side: SideCode): { state: GameState; prompt: Bid } {
+  const game = JSON.parse(readFileSync(`tests/fixtures/human-games/report-${report}.json`, 'utf8'));
+  let s: GameState = { ...createInitialGameState(deckGameSetup(game.config.seed, game.config.corpDeck, game.config.runnerDeck)), stops: game.startStops };
+  for (const move of game.moves as GameAction[]) {
+    const p = activePrompt(s);
+    if (p?.kind === 'effect_choice' && p.side === side && isPsiStep(p.source.step)) return { state: s, prompt: p };
+    s = executeAction(s, move);
+  }
+  throw new Error(`report ${report}: no Psi Game bid of the ${side}`);
+}
+/** A run on Archives, Adrian Seis in its root, with nothing in it: nothing at stake. */
 function idle(corp: number, runner: number): GameState {
   const s = newGame();
   s.corp.rd.push(...s.corp.hq.splice(0));
@@ -47,6 +61,13 @@ describe('Psi Game bids (rules 10.14)', () => {
       expect(mixOf(s, 'corp')).toEqual([0, 1, 0]);
       expect(bidOf(s, 'corp')).toBe('1');
     }
+  });
+
+  it("Jeff's game #144, T5: Corp 1 credit, Runner 0, Proprionegation advanced twice beside Adrian Seis: the Corp bid 0 and lost it", () => {
+    const { state, prompt } = recordedBid(144, 'corp');
+    expect([state.corp.credits, state.runner.credits, prompt.options.length]).toEqual([1, 0, 2]);
+    expect(mixOf(state, 'corp')).toEqual([0, 1]);
+    expect(bidOf(state, 'corp')).toBe('1');
   });
 
   it('a Runner facing a Corp with no credits bids 0, and so does each side with one bid', () => {
