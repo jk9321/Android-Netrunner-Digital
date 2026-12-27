@@ -7,11 +7,12 @@ import { findInstalledCorpCard, turnKey } from '../../../engine/helpers';
 import { installedRunnerCards, trashInstalledRunnerCard } from '../../../engine/damage';
 import { endTheRun } from '../../../engine/runEnd';
 import { grantRunSubroutines } from '../../../engine/ice';
-import { addCounters, gainFromCard, useOncePerTurn } from '../../../engine/cardEffects';
+import { addCounters, gainFromCard } from '../../../engine/cardEffects';
+import { firstThisTurn } from '../../../engine/triggers';
 import { CardScript, EffectContext } from '../../types';
 import { corpInstallOptions, installCorpChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, InstallData, prompts } from '../../steps';
-import { hasKeyword, ids, installable, installAmongQuestion, onceKey, serverOf, title, trashTopOfRD, type } from './helpers';
+import { hasKeyword, ids, installable, installAmongQuestion, serverOf, title, trashTopOfRD, type } from './helpers';
 
 // A Teia: IP Recovery: Limit 2 remote servers. The first time each turn you install a card in the
 // root of or protecting a remote server, you may install 1 card from HQ in the root of or
@@ -30,14 +31,17 @@ const aTeiaFlow = prompts({
   }),
 });
 
+/** "You install a card in the root of or protecting a remote server", on either player's turn (Ansel's subroutine). */
+const corpRemoteInstall = (state: GameState, e: { card: CardInstance }) => cardDef(e.card).side_code === 'corp' && Boolean(serverOf(state, e.card)?.isRemote);
+
 export const aTeia: CardScript = {
   maxRemotes: 2,
+  firstEachTurn: { installed: corpRemoteInstall },
   triggers: {
     installed: (ctx, e) => {
       const { state } = ctx;
-      if (cardDef(e.card).side_code !== 'corp' || state.activePlayer !== 'corp') return;
       const server = serverOf(state, e.card);
-      if (!server?.isRemote || !useOncePerTurn(state, onceKey(ctx.card))) return;
+      if (!server || !corpRemoteInstall(state, e) || !firstThisTurn(state, ctx.card)) return;
       const cards = state.corp.hq.filter(c => type(c) !== 'operation' && aTeiaOptions(state, c, server.id).length > 0);
       // Asked even with nothing to install when the Corp's stops are on ALL (4.3.2, see askEvenIfNone)
       aTeiaFlow.evenIfNone(
@@ -66,7 +70,7 @@ const aTeiaOptions = (state: GameState, card: CardInstance, from: string) =>
 // Corp card, place 1 power counter on this identity. [click], hosted power counter: Look at the
 // top 3 cards of R&D. You may install 1 of those cards.
 const epiphanyCounter = (ctx: EffectContext) => {
-  if (useOncePerTurn(ctx.state, onceKey(ctx.card))) {
+  if (firstThisTurn(ctx.state, ctx.card)) {
     addCounters(ctx.card, 'power', 1);
     addLog(ctx.state, 'corp', 'Epiphany Analytica gained 1 power counter.');
   }
@@ -80,6 +84,7 @@ const epiphanyFlow = prompts({
 });
 
 export const epiphany: CardScript = {
+  firstEachTurn: { agenda_stolen: () => true, runner_trashed_corp_card: () => true },
   triggers: { agenda_stolen: epiphanyCounter, runner_trashed_corp_card: epiphanyCounter },
   abilities: [
     {
@@ -171,11 +176,12 @@ const nuvemLook = (ctx: EffectContext) => {
 };
 
 export const nuvem: CardScript = {
+  firstEachTurn: { rd_trashed: state => state.activePlayer === 'corp' },
   triggers: {
     operation_finished: ctx => nuvemLook(ctx),
     expendable_action_finished: ctx => nuvemLook(ctx),
     rd_trashed: ({ state, card }) => {
-      if (state.activePlayer !== 'corp' || !useOncePerTurn(state, onceKey(card))) return;
+      if (state.activePlayer !== 'corp' || !firstThisTurn(state, card)) return;
       gainFromCard(state, 'corp', 2, card);
       addLog(state, 'corp', 'Corp gained 2 [credit] (Nuvem SA: Law of the Land).');
     },

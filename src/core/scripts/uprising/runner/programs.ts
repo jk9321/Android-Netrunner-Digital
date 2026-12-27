@@ -4,7 +4,7 @@ import { addLog } from '../../../engine/log';
 import { turnKey } from '../../../engine/helpers';
 import { shuffleRunnerStack } from '../../../engine/signals';
 import { iceSubtypes } from '../../../engine/ice';
-import { abilityPurpose, addCounters, counters, removeCounters, spendCredits, stealthCredits, swapIce, useOncePerTurn } from '../../../engine/cardEffects';
+import { abilityPurpose, addCounters, counters, removeCounters, spendCredits, stealthCredits, swapIce, onceKey, useOncePerTurn } from '../../../engine/cardEffects';
 import { firstThisTurn } from '../../../engine/triggers';
 import { CardScript, EffectContext } from '../../types';
 import { gainCredits, installableRunnerCards, installRunnerHostChoice } from '../../effects';
@@ -37,10 +37,9 @@ const odore: CardScript = {
 // 2[credit] to bypass it. Spend credits only from stealth cards to use this ability. Interface →
 // 1[credit]: Break up to 2 sentry subroutines. 1[credit]: +2 strength. Spend credits only from
 // stealth cards to use this ability.
-const afterimageKey = (card: CardInstance) => `afterimage:${card.instanceId}`;
 const afterimageFlow = prompts({
   bypass: choice<{ iceId: string }>(({ state, card }, a, d) => {
-    if (a.optionId !== 'yes' || stealthCredits(state, card) < 2 || !useOncePerTurn(state, afterimageKey(card))) return;
+    if (a.optionId !== 'yes' || stealthCredits(state, card) < 2 || !useOncePerTurn(state, onceKey(card))) return;
     spendCredits(state, 'runner', 2, abilityPurpose(card, true));
     addLog(state, 'runner', 'Runner paid 2 [credit] from stealth cards to bypass with Afterimage.');
     bypassIfStill(state, d.iceId);
@@ -48,11 +47,11 @@ const afterimageFlow = prompts({
 });
 
 const afterimage: CardScript = {
-  turnLimitSpent: (state, card) => Boolean(state.turnFlags[afterimageKey(card)]),
+  turnLimitSpent: (state, card) => Boolean(state.turnFlags[onceKey(card)]),
   breaker: { breaks: 'sentry', breakMax: 2, breakCost: () => 1, boostCost: 1, boostAmount: () => 2, boostStealthOnly: true },
   triggers: {
     encounter_ice: (ctx, e) => {
-      if (!iceSubtypes(e.ice, ctx.state).includes('sentry') || ctx.state.turnFlags[afterimageKey(ctx.card)] || stealthCredits(ctx.state, ctx.card) < 2) return;
+      if (!iceSubtypes(e.ice, ctx.state).includes('sentry') || ctx.state.turnFlags[onceKey(ctx.card)] || stealthCredits(ctx.state, ctx.card) < 2) return;
       afterimageFlow.choice(ctx, 'bypass', choiceQuestion('runner', `Afterimage: pay 2 [credit] from stealth cards to bypass ${title(e.ice)}?`, yesNo('Pay 2 [credit] and bypass')), { iceId: e.ice.instanceId });
     },
   },
@@ -77,7 +76,6 @@ const makler: CardScript = {
 // Cordyceps (Virus): When you install this program, place 2 virus counters on it. Once per turn →
 // When you make a successful run on a central server, you may remove 1 hosted virus counter to swap
 // 1 piece of ice protecting that server with another installed piece of ice.
-const cordycepsKey = (card: CardInstance) => `cordyceps:${card.instanceId}`;
 const allIce = (state: GameState) => Object.values(state.corp.servers).flatMap(s => s.ice);
 const cordycepsFlow = prompts({
   pick: cards<{ server: string }>((ctx, a, d) => {
@@ -87,7 +85,7 @@ const cordycepsFlow = prompts({
     cordycepsFlow.cards(ctx, 'other', cardsQuestion('runner', 'Cordyceps: swap it with which other installed piece of ice?', ids(others), 1, 1), { iceId: ice.instanceId });
   }),
   other: cards<{ iceId: string }>(({ state, card }, a, d) => {
-    if (!a.ids[0] || counters(card, 'virus') < 1 || !useOncePerTurn(state, cordycepsKey(card))) return;
+    if (!a.ids[0] || counters(card, 'virus') < 1 || !useOncePerTurn(state, onceKey(card))) return;
     removeCounters(card, 'virus', 1);
     addLog(state, 'runner', 'Runner removed 1 virus counter from Cordyceps.');
     swapIce(state, d.iceId, a.ids[0]);
@@ -95,14 +93,14 @@ const cordycepsFlow = prompts({
 });
 
 const cordyceps: CardScript = {
-  turnLimitSpent: (state, card) => Boolean(state.turnFlags[cordycepsKey(card)]),
+  turnLimitSpent: (state, card) => Boolean(state.turnFlags[onceKey(card)]),
   liveValue: (_state, card) => `${counters(card, 'virus')} virus counters`,
   triggers: {
     installed: onInstall(({ card }) => addCounters(card, 'virus', 2)),
     successful_run: (ctx, e) => {
       const server = ctx.state.corp.servers[e.server];
       if (!centralServers.includes(e.server) || !server || server.ice.length === 0 || allIce(ctx.state).length < 2) return;
-      if (counters(ctx.card, 'virus') < 1 || ctx.state.turnFlags[cordycepsKey(ctx.card)]) return;
+      if (counters(ctx.card, 'virus') < 1 || ctx.state.turnFlags[onceKey(ctx.card)]) return;
       cordycepsFlow.cards(ctx, 'pick', cardsQuestion('runner', `Cordyceps: you may remove 1 virus counter to swap a piece of ice protecting ${server.name} with another installed piece of ice.`, ids(server.ice), 0, 1), { server: e.server });
     },
   },

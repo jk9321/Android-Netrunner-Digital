@@ -4,11 +4,11 @@ import { addLog } from '../../../engine/log';
 import { revealInHand } from '../../../engine/helpers';
 import { dealMeatDamage } from '../../../engine/damage';
 import { endTheRun } from '../../../engine/runEnd';
-import { addCounters, noteRevealed, turnFlag, TurnFlag, useOncePerTurn } from '../../../engine/cardEffects';
+import { onceKey, addCounters, noteRevealed, turnFlag, TurnFlag, useOncePerTurn } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { advanceableInstalled } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
-import { ids, isSelf, onceKey, runOnServerOf, serverOf, title } from './helpers';
+import { ids, isSelf, runOnServerOf, serverOf, title } from './helpers';
 import { firstThisTurn } from '../../../engine/triggers';
 
 // Perfect Recall: When you rez this upgrade and whenever an agenda is scored or stolen from
