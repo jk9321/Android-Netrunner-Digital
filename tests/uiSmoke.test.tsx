@@ -1192,6 +1192,7 @@ describe('UI component smoke renders', () => {
         onToggleFavorite={() => {}}
         onCopyDeck={() => {}}
         onEditDeck={() => {}}
+        onDeleteDeck={() => {}}
         onViewDeck={() => {}}
         onNewDeck={() => {}}
         onScrollList={() => {}}
