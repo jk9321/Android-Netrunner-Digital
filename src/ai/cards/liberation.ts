@@ -201,7 +201,7 @@ export const LIBERATION: Record<string, CardAI> = {
     run: (state?: GameState): RunOptions => ({ bonusCredits: state?.runner.rig.resources.find(c => c.cardCode === '34019')?.tokens.credit ?? 0 }),
   },
   // Arissana Rocha Nahu: Street Artist
-  '34020': { synergy: { gives: { install: 1.5, breakers: 0.5 } } },
+  '34020': { synergy: { gives: { install: 1.5, breakers: 0.5 } }, runFacts: { installsInRun: true } },
   // Joy Ride
   '34021': {
     takesFromRd: true,

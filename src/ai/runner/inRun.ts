@@ -7,6 +7,7 @@ import { runLine } from './runLine';
 import { approachAhead, beginCard } from './walkView';
 import { damageMark } from './walkWorth';
 import { translate, type LineAt } from './walkTranslate';
+import { type HeldInstall, heldInstallAnswer, runInstall } from './runInstall';
 
 /** The access board's purse (runner/walkWorth.ts accessPurse), read by the access decision through runnerPorts. */
 export { accessPurse } from './walkWorth';
@@ -18,7 +19,8 @@ export { accessPurse } from './walkWorth';
  *
  *   walkRunAction  reader 2: at a decision of the run with no prompt, the walk asked from where the run stands, and its
  *                  line's first step through the translator (runner/walkTranslate.ts); undefined (runAction answers) when
- *                  the question is refused or the step has no legal action (a fact gap, counted)
+ *                  the question is refused or the step has no legal action (a fact gap, counted). Before the walk,
+ *                  at an encounter, a program to install there (runner/runInstall.ts)
  *   runRest        reader 3's run term: what the rest of the run is worth from the board a prompt's answer leaves.
  *                  The walk's worth where it asks; at a position it does not ask (a prompt open, a resolution under way),
  *                  each answer of that prompt simulated, the engine resolving the rest, and the walk asked from the
@@ -74,6 +76,8 @@ export function inRunOptions(state: GameState, memory: RunnerMemory | undefined)
  */
 export interface LineHolder {
   last?: { key: string; at: LineAt };
+  /** The install started in the run (runner/runInstall.ts), its prompts answered as it was priced. */
+  install?: HeldInstall;
 }
 const runKey = (state: GameState) => `${state.turnNumber}|${state.runsThisTurn.length}|${state.activeRun?.server}`;
 
@@ -86,6 +90,11 @@ export function walkRunAction(state: GameState, legal: GameAction[], memory: Run
   if (approachAhead(state, true)) {
     note('serverContinue');
     return translate(state, legal, { line: [], rig: [], plans: {} })?.action;
+  }
+  const put = runInstall(state, legal, memory, board => runRest(board, memory));
+  if (put) {
+    if (holder) holder.install = { key: runKey(state), answers: put.answers };
+    return put.action;
   }
   note('asked');
   const a = runLine(state, run.server, inRunOptions(state, memory));
@@ -123,8 +132,11 @@ export function walkPromptStep(state: GameState, memory: RunnerMemory | undefine
   const run = state.activeRun;
   const prompt = activePrompt(state);
   if (!run || !prompt || prompt.side !== 'runner' || run.breached || run.isSuccessful || run.phase === 'access') return undefined;
-  const legal = getLegalActions(state, 'runner');
   const key = runKey(state);
+  const install = holder?.install;
+  const priced = install?.key === key && install.answers.length ? heldInstallAnswer(state, prompt, install) : undefined;
+  if (priced) return priced;
+  const legal = getLegalActions(state, 'runner');
   let last = holder?.last?.key === key ? holder.last : undefined;
   // At a run-begin prompt (beginCard) the line held as the run was picked answers (INITIATE_RUN's runs); a run a card began has none held, so the walk is asked there from the run's start (the `begin`
   // entry, live) and its line held for the run's later prompts
