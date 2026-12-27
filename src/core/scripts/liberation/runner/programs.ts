@@ -228,6 +228,7 @@ const slapVandal: CardScript = {
     breaks: 'any',
     breakMax: 1,
     breakCost: () => 1,
+    breakUsesPerEncounter: 1,
     boostCost: Infinity,
     boostAmount: () => 0,
     canInterface: (state, breaker, ice) => {
