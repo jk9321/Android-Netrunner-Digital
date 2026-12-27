@@ -57,7 +57,14 @@ export function legalActionsWhere(state: GameState, side: SideCode, pred: (actio
 
 const legalActionsCache = new WeakMap<GameState, Partial<Record<SideCode, GameAction[]>>>();
 
+/** Test copy only (scripts/r491/pilot.ts): Runner cards that may not be installed (`installs`) or used (`uses`) now. */
+export const barred = { installs: new Set<string>(), uses: new Set<string>() };
+export const isBarred = (a: GameAction): boolean => (a.type === 'INSTALL_CARD' && barred.installs.has(a.cardInstanceId)) || (a.type === 'USE_ABILITY' && barred.uses.has(a.cardInstanceId));
 function candidateActions(state: GameState, side: SideCode): GameAction[] {
+  const all = everyCandidate(state, side);
+  return barred.installs.size || barred.uses.size ? all.filter(a => !isBarred(a)) : all;
+}
+function everyCandidate(state: GameState, side: SideCode): GameAction[] {
   const prompt = activePrompt(state);
   if (prompt) return prompt.side === side ? promptAnswers(state) : [];
 
