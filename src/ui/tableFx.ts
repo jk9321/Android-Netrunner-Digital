@@ -2205,6 +2205,27 @@ export function detectTableFx(
         ...(sg.cardCode !== undefined && { cardCode: sg.cardCode }),
       });
     }
+    // Also flash a board permanent when it opens a new prompt to the local viewer (e.g. LilyPAD / Umbrella draw prompt).
+    // Computed purely from the viewer's own pendingPrompts so it never mutates engine signals or leaks hidden prompts.
+    const nextPrompt = next.pendingPrompts[0];
+    const prevPrompt = prev.pendingPrompts[0];
+    if (
+      nextPrompt &&
+      nextPrompt.id !== prevPrompt?.id &&
+      'source' in nextPrompt &&
+      nextPrompt.source?.instanceId &&
+      !seenPassiveTrigger.has(nextPrompt.source.instanceId)
+    ) {
+      const srcId = nextPrompt.source.instanceId;
+      const onBoard = nextCorpCards.get(srcId)?.card ?? nextRunnerCards.get(srcId)?.card;
+      if (onBoard) {
+        const def = cardDef(onBoard);
+        if (def.type_code !== 'identity') {
+          seenPassiveTrigger.add(srcId);
+          passiveTriggers.push({ cardId: srcId, side: def.side_code, cardCode: onBoard.cardCode });
+        }
+      }
+    }
   }
 
   return {
