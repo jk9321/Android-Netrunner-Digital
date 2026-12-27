@@ -18,7 +18,7 @@ import {
   iceStrength,
 } from '../core';
 import { runDestination } from '../core/engine/priority';
-import { TurnFlag, trashCost, turnFlag } from '../core/engine/cardEffects';
+import { TurnFlag, agendaPoints, trashCost, turnFlag } from '../core/engine/cardEffects';
 import { Agent, ScoredAction } from './agent';
 import { agentDecision, frameKeys } from './pricing';
 import { progress, stateEntries, stealWins } from './valueModel';
@@ -51,6 +51,7 @@ import { SYNERGY, agendaCountersOf, bareBonusOf, countersOneUsePlaces, countsIce
 import { knownIncome } from './nextTurnMoney';
 import { WINNING_SCORE } from '../core/engine/helpers';
 import { iceFitsRig, iceNeedNow, lockRezCost, remoteLocked } from './iceFit';
+import { forfeitForced, forfeitSaves, rezSetCost } from './rezPayment';
 import { type DeckPlan, deckPlan, scoresOffFullRemotes, startingCorpCards } from './corp/deckPlan';
 import { enginePlay } from './corp/enginePlan';
 import { stopperHome } from './corp/stopperHome';
@@ -1552,13 +1553,21 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       server.root.some(c => isAgenda(c) || c.advancementCounters > 0) ||
       (to === 'hq' && state.corp.hq.some(isAgenda)) ||
       (to === 'rd' && stealWins(state, reachablePoints(state))));
+  // The points of the agendas in the root the run breaches
+  const rootPoints = (to ? (state.corp.servers[to]?.root ?? []) : []).filter(isAgenda).reduce((n, c) => n + agendaPoints(c), 0);
   // Money promised to the agenda's ice elsewhere
   const reserve = held && held.id !== serverId ? remoteMoney(state, held) : 0;
   for (const card of cards) {
-    const price = safeRezCost(state, card);
-    if (price > credits) continue;
     const rez: GameAction = { type: 'REZ_CARD', player: 'corp', cardInstanceId: card.instanceId };
     if (!isLegalAction(state, rez)) continue;
+    // What the rez takes from the pool, by the way the Corp pays it (rezPayment.ts: Biawak's forfeit, hosted credits)
+    const paid = rezSetCost(state, [card]);
+    const pool = paid.pool;
+    if (pool > credits) continue;
+    // A forfeit made only because the Corp is short: for the run's last stop alone, where it saves more than it gives up
+    if (forfeitForced(state, card, paid) && !(isIce(card) && rezForRun(state, card) === 'rez' && forfeitSaves(state, paid, reachablePoints(state), rootPoints))) continue;
+    // The full cost, for whether a tax is worth it: a forfeited agenda is not free
+    const price = safeRezCost(state, card);
     if (isIce(card)) {
       // The last stop of a run that takes agendas is made, and a rez that would spend the run's stop is not (rezTiming.ts
       // rezForRun)
@@ -1586,12 +1595,12 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       // counters)
       if (stakes && (stops || need > 0 || !blocks || (raw === 0 && (clickBreaks(state, card) || counterBreaks(state, asRezzed(state, card)))))) return rez;
       if (stakes) continue;
-      if (credits - price < reserve) continue;
+      if (credits - pool < reserve) continue;
       if (serverId === 'archives' && !state.corp.archives.faceDown.some(isAgenda) && !state.corp.archives.faceUp.some(isAgenda) && !stops) continue;
       if (stops || need >= SIMPLE.taxShare * price) return rez;
       // Rez central ice while the money stays near the floor: the Runner pays on every run after this one
       const near = SIMPLE.rezBelowFloor === null ? -SIMPLE.richAbove : SIMPLE.rezBelowFloor;
-      if (subs.length && credits - price >= creditFloor(state) - near) return rez;
+      if (subs.length && credits - pool >= creditFloor(state) - near) return rez;
       // Ice with no run-ending subroutine (damage, tags): rez when cheap
       if (!blocks && price <= 3 && subs.length) return rez;
       continue;
@@ -1603,11 +1612,11 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       // one elsewhere only for a stake here
       const copies = sameNameUniques(state, card);
       if (copies.length && (!stakes || copies.some(c => server.root.includes(c)))) continue;
-      if (credits - price >= reserve && (stakes || isCentral(serverId)) && rezForRun(state, card) !== 'pass') return rez;
+      if (credits - pool >= reserve && (stakes || isCentral(serverId)) && rezForRun(state, card) !== 'pass') return rez;
     }
     // Spin Doctor-style "when you rez, draw" assets (Jeff's rule): the Runner came anyway, so the draw costs it a run. An
     // active copy is no bar: its own draw is spent, and the new one pays again
-    if (isAsset(card) && onRezOnly(card) && credits - price >= reserve) return rez;
+    if (isAsset(card) && onRezOnly(card) && credits - pool >= reserve) return rez;
   }
   // Run stoppers at the approach to the server (LEO, Event Horizon, Perfect Recall...): beta's priced stopper readings
   if (run.phase === 'approach_server') {
