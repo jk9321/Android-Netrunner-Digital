@@ -7,7 +7,8 @@ import { runLine } from './runLine';
 import { approachAhead, beginCard } from './walkView';
 import { damageMark } from './walkWorth';
 import { translate, type LineAt } from './walkTranslate';
-import { type HeldInstall, heldInstallAnswer, runInstall } from './runInstall';
+import { type HeldInstall, heldInstallAnswer, plannedFetch, runInstall } from './runInstall';
+import { keptCards } from '../keptInstall';
 
 /** The access board's purse (runner/walkWorth.ts accessPurse), read by the access decision through runnerPorts. */
 export { accessPurse } from './walkWorth';
@@ -81,6 +82,13 @@ export interface LineHolder {
 }
 const runKey = (state: GameState) => `${state.turnNumber}|${state.runsThisTurn.length}|${state.activeRun?.server}`;
 
+/** The board without the installed card `id`. */
+function withoutCard(state: GameState, id: string): GameState {
+  const { rig } = state.runner;
+  const stays = (c: { instanceId: string }) => c.instanceId !== id;
+  return { ...state, runner: { ...state.runner, rig: { ...rig, programs: rig.programs.filter(stays), hardware: rig.hardware.filter(stays) } } };
+}
+
 /** Reader 2: the walk's next action in the run under way (no prompt open), or undefined where the walk refuses or has no step (runAction answers). */
 export function walkRunAction(state: GameState, legal: GameAction[], memory: RunnerMemory | undefined, holder?: LineHolder): GameAction | undefined {
   const run = state.activeRun;
@@ -91,7 +99,12 @@ export function walkRunAction(state: GameState, legal: GameAction[], memory: Run
     note('serverContinue');
     return translate(state, legal, { line: [], rig: [], plans: {} })?.action;
   }
-  const put = runInstall(state, legal, memory, board => runRest(board, memory));
+  // The line's step here is a kept card's fetch: played as planned, or with the card left out of what going on is worth
+  const met = run.encounter?.iceId;
+  const line = met && keptCards(state).length ? runLine(state, run.server, inRunOptions(state, memory)) : undefined;
+  const step = line && !line.refused ? line.line.find(x => x.kind === 'fetch' && x.ice === met) : undefined;
+  const fetch = line && step?.kind === 'fetch' ? { card: line.rig[step.card], program: step.program, trash: step.trash === undefined ? undefined : line.rig[step.trash] } : undefined;
+  const put = (fetch && plannedFetch(state, legal, met!, fetch)) || runInstall(state, legal, memory, board => runRest(board, memory), fetch ? withoutCard(state, fetch.card) : state);
   if (put) {
     note('installs');
     if (holder) holder.install = { key: runKey(state), answers: put.answers };

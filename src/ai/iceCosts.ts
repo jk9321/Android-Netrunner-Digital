@@ -235,7 +235,7 @@ export function counterBreaks(state: GameState, ice: CardInstance): boolean {
   return creditless.length > 0 && creditless.every(({ spends }) => (spends.counters?.n ?? 0) > 0);
 }
 /** An installed Runner card used up as a cost (trashed or removed): its rig worth (runnerEffect) with the counters it holds (countersWorth, as addRigCard sums); BLOCK without a runner formula. */
-function usedUpPrice(state: GameState, card: CardInstance): number {
+export function usedUpPrice(state: GameState, card: CardInstance): number {
   const fx = runnerEffect(state, card.cardCode, card);
   return fx === undefined ? BLOCK : fx + countersWorth(state, card, 'credit') + countersWorth(state, card, 'virus') + countersWorth(state, card, 'power');
 }

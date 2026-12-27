@@ -537,6 +537,7 @@ describe('AI code health (audit guards)', () => {
     'accessPrices.ts': 'runs.ts',
     'serverOdds.ts': 'runs.ts',
     'iceCosts.ts': 'runs.ts',
+    'keptInstall.ts': 'runs.ts',
     'breakPlans.ts': 'runs.ts',
     'subroutineCosts.ts': 'runs.ts',
     'damageClock.ts': 'effectValues.ts',
@@ -650,6 +651,7 @@ describe('AI code health (audit guards)', () => {
       iceCost: {
         'iceValues.ts#countRezBudget': CORP,
         'iceValues.ts#iceWorthOf': `${CORP}; its Runner view (iceValues.ts:65) listed`,
+        'keptInstall.ts#keptIce': "what a kept search card's one use saves on an ice, against the ice's price with the rig as it is",
         'iceValues.ts#placedIceWorth': `${CORP}: an ice in R&D, priced installed (V4's deckPlayedWorth through placedIce, Corp view only)`,
         'iceValues.ts#breakCostAt': `${CORP}: the break cost at a count of hosted counters, read by the ice counter owner (counteredCost, V25) and the ice counter rule (corp/iceFinish.ts)`,
         'iceValues.ts#iceBreaks': `${CORP}: protectsIn's summed break costs`,
