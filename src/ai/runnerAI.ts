@@ -1,3 +1,4 @@
+import { ruledOut } from '../core/engine/legalActions';
 import { CardInstance, GameAction, GameState, activePrompt, cardDef, getCardScript, getLegalActions, isLegalAction } from '../core';
 import { runnerInstallBlocker } from '../core/engine/actions/install';
 import { openInstalled } from '../core/engine/helpers';
@@ -91,7 +92,7 @@ export class HeuristicRunnerAI implements Agent {
   private freeActions = new FreeActionGuard(['END_TURN', 'INITIATE_RUN']);
   private memory: RunnerMemory = new Map();
   private planner: boolean;
-  private planMemory: PlanMemory = { line: [] };
+  planMemory: PlanMemory = { line: [] };
   /** The walk's line last asked in a run (runner/inRun.ts LineHolder): reader 3's step at a prompt. */
   private readonly walkLine: LineHolder = {};
   /** Evaluate of a run row's B1 by (board, n) and the gain it carries, one ranking's (rankMainActions starts it afresh). */
@@ -197,7 +198,7 @@ export class HeuristicRunnerAI implements Agent {
       // the runs' worth and the free-action cut; scoreMain is handed the view alone. The raw state left here reads
       // only the Runner's own cards
       const before = evaluate(view, 'runner');
-      const actions = [...legal, ...makeRoomInstalls(state)];
+      const actions = [...legal, ...makeRoomInstalls(state).filter(a => !ruledOut.is?.(state, a))];
       // A move's score is scoreMain's alone (REMOVE_TAG's flat is the debt plan.runnerDebts.tag there)
       const scored = (action: GameAction) => ({ action, score: this.scoreMain(view, action, before) });
       // Reader 1: the runs asked once each, after the other actions. A draw is the board's difference like any move

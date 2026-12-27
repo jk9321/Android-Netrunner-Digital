@@ -57,7 +57,15 @@ export function legalActionsWhere(state: GameState, side: SideCode, pred: (actio
 
 const legalActionsCache = new WeakMap<GameState, Partial<Record<SideCode, GameAction[]>>>();
 
+/** Test copy only (scripts/r502/plan.ts): the Runner's moves its plan rules out now. Never the last answer to a prompt. */
+export const ruledOut: { is?: (state: GameState, a: GameAction) => boolean } = {};
 function candidateActions(state: GameState, side: SideCode): GameAction[] {
+  const all = everyCandidate(state, side);
+  if (!ruledOut.is || side !== 'runner') return all;
+  const left = all.filter(a => !ruledOut.is!(state, a));
+  return left.length ? left : all;
+}
+function everyCandidate(state: GameState, side: SideCode): GameAction[] {
   const prompt = activePrompt(state);
   if (prompt) return prompt.side === side ? promptAnswers(state) : [];
 
