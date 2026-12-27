@@ -392,8 +392,8 @@ function zoneCandidates(state: GameState): string[] {
   return cards.map(c => c.instanceId).filter(id => !breach.chosen.includes(id) && (!limit || limit.includes(id)) && mayAccess(state, id));
 }
 
-/** Not shut out of accessing this card for the rest of the run (Adrian Seis). */
-function mayAccess(state: GameState, id: string): boolean {
+/** Not shut out of accessing this card for the rest of the run (Adrian Seis). Read by the AI's breach prices too. */
+export function mayAccess(state: GameState, id: string): boolean {
   const run = state.activeRun;
   if (!run) return true;
   if (run.accessOnlyIds && !run.accessOnlyIds.includes(id)) return false;
