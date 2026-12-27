@@ -12,10 +12,14 @@
  *    and ice protecting this server."
  */
 import { describe, expect, it } from 'vitest';
-import { GameState, activePrompt, executeAction, findCardAnywhere } from '../src/core';
+import { readFileSync } from 'node:fs';
+import { GameAction, GameState, activePrompt, createInitialGameState, executeAction, findCardAnywhere } from '../src/core';
+import { SimpleCorpAI } from '../src/ai/simpleCorp';
+import { rezCandidates } from '../src/ai/playout';
+import { deckGameSetup } from '../src/data/decks';
 import { answerPrompt } from '../src/ai/prompts';
 import { freeRezSaving } from '../src/ai/promptOutcome';
-import { forfeits, rezSetCost } from '../src/ai/rezPayment';
+import { forfeitForced, forfeitSaves, forfeits, rezSetCost } from '../src/ai/rezPayment';
 import { serverHold } from '../src/ai/corp/hold';
 import { rezMoney } from '../src/ai/corp/rezMoney';
 import { rezBudget } from '../src/ai/iceValues';
@@ -193,5 +197,86 @@ describe('the rez budget reads the ways to pay (F300, iceValues.ts countRezBudge
     two.s.corp.servers.remote1.root = [];
     const shares = asSide('corp', () => two.ice.map(id => rezBudget(two.s).get(id)));
     expect(shares.filter(x => x === P(K.rezNowShare))).toHaveLength(1);
+  });
+});
+
+/** The run's rez window reads the way a rez is paid, not the printed cost (rules 1.16.2e: another way to pay part of a cost). */
+describe("a run on Biawak with less than its 14 credits: the Corp's rez window", () => {
+  /** The board before move `at` of Jeff's game #146 (No Docs Allowed v Umbrella Supremacy). */
+  const game146 = (at: number): GameState => {
+    const r = JSON.parse(readFileSync(new URL('./fixtures/human-games/report-146.json', import.meta.url), 'utf8'));
+    let s = createInitialGameState(deckGameSetup(r.config.seed, r.config.corpDeck, r.config.runnerDeck));
+    s = { ...s, stops: r.startStops };
+    for (const move of (r.moves as GameAction[]).slice(0, at)) s = executeAction(s, move);
+    return s;
+  };
+  const rez = (s: GameState) => new SimpleCorpAI().chooseRez(s, rezCandidates(s, 'approach_ice'));
+
+  for (const [move, why] of [
+    [120, 'turn 8: 11 credits, Sacrifice Zone Expansion behind it'],
+    [170, 'turn 10: 11 credits, the last stop before The Basalt Spire is stolen'],
+  ] as const) {
+    it(`forfeits a Greenmail and stops the run (${why})`, () => {
+      const s = game146(move);
+      const ice = s.corp.servers[s.activeRun!.server].ice[s.activeRun!.icePosition!];
+      expect(ice.cardCode).toBe(C.biawak);
+      expect(s.corp.credits).toBe(11);
+      expect(rez(s)).toEqual({ type: 'REZ_CARD', player: 'corp', cardInstanceId: ice.instanceId });
+      // Its prompt gives up the agenda the window counted on: 4 from the pool, 4 back
+      let after = executeAction(s, rez(s)!);
+      const answer = corp(after, () => answerPrompt(after, 'corp')) as { choice: { optionId: string } };
+      expect([answer.choice.optionId]).toEqual(corp(s, () => rezSetCost(s, [ice])).forfeits);
+      after = executeAction(after, answer as unknown as GameAction);
+      expect(card(after, ice.instanceId).isRezzed).toBe(true);
+      expect(after.corp.credits).toBe(11);
+      expect(after.corp.scoreArea.filter(c => c.cardCode === C.greenmail)).toHaveLength(1);
+    });
+  }
+
+  /** A run approaching Biawak on remote1 (an agenda worth 3 in its root) with `scored` and 5 credits. */
+  const approach = (scored: string[], root = C.sendAMessage) => {
+    const { s, ice } = board({ credits: 5, scored });
+    s.corp.servers.remote1.root[0].cardCode = root;
+    const at = toCorp(run(s, 'remote1'));
+    at.corp.credits = 5;
+    return { at, ice: card(at, ice[0]) };
+  };
+
+  it('never gives up a 3-point agenda to save one worth no more, and has nothing to pay with when none is scored', () => {
+    expect(rez(approach([C.sendAMessage]).at)).toBeNull();
+    expect(rez(approach([C.sendAMessage], C.greenmail).at)).toBeNull();
+    expect(rez(approach([]).at)).toBeNull();
+  });
+
+  it('gives it up when the steal would win the Runner the game (1.7.2a)', () => {
+    const { at } = approach([C.sendAMessage]);
+    at.runner.score = 4;
+    expect(rez(at)?.type).toBe('REZ_CARD');
+  });
+
+  it('forfeitForced: only the forfeit a richer Corp would not make', () => {
+    const cheap = approach([C.greenmail]);
+    expect(forfeitForced(cheap.at, cheap.ice, rezSetCost(cheap.at, [cheap.ice]))).toBe(false);
+    const dear = approach([C.sendAMessage]);
+    const paid = rezSetCost(dear.at, [dear.ice]);
+    expect(forfeitForced(dear.at, dear.ice, paid)).toBe(true);
+    expect([3, 4].map(root => forfeitSaves(dear.at, paid, root, root))).toEqual([false, true]);
+    // Points only reachable (HQ, R&D) save nothing short of the game
+    expect(forfeitSaves(dear.at, paid, 6, 0)).toBe(false);
+  });
+
+  it("keeps the point that wins the Corp the game soon while credits pay, and gives it up for the run's last stop", () => {
+    // Two agendas scored (4 points) and one worth 3 installed: forfeiting Greenmail leaves it a point short
+    const { s, ice } = board({ credits: 14, scored: [C.greenmail, C.sendAMessage] });
+    const at = toCorp(run(s, 'remote1'));
+    const pay = (credits: number) => {
+      at.corp.credits = credits;
+      return corp(structuredClone(at), () => rezSetCost(structuredClone(at), [card(at, ice[0])]));
+    };
+    expect(pay(14).forfeits).toHaveLength(0);
+    const short = pay(5);
+    expect(short.forfeits.map(id => card(at, id).cardCode)).toEqual([C.greenmail]);
+    expect(forfeitForced(at, card(at, ice[0]), short)).toBe(true);
+    expect(rez(at)?.type).toBe('REZ_CARD');
   });
 });

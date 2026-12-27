@@ -1,7 +1,7 @@
 import { CardInstance, GameState, activePrompt, cardDef, findCardAnywhere } from '../core';
 import { agendaPoints, counters, creditSources, forfeitable, rezCost } from '../core/engine/cardEffects';
 import { WINNING_SCORE } from '../core/engine/helpers';
-import { corpPointScale, pointGain, progress } from './valueModel';
+import { corpPointScale, pointGain, progress, stealWins } from './valueModel';
 import { forfeitCreditsOf, rezPaymentOf } from './cards';
 import { rezzableAside } from './iceCosts';
 
@@ -122,6 +122,17 @@ export interface RezSetCost {
 export function rezSetCost(state: GameState, cards: CardInstance[], credits = state.corp.credits): RezSetCost {
   return rezSetPricer(state, cards)(cards.map((_, i) => i), credits);
 }
+
+/** `paid` (rezSetCost of `card`) forfeits an agenda only because the Corp is short: with the credits it would keep it (forfeitTaken). */
+export const forfeitForced = (state: GameState, card: CardInstance, paid: RezSetCost): boolean =>
+  paid.forfeits.length > 0 && rezSetCost(state, [card], Infinity).forfeits.length < paid.forfeits.length;
+
+/**
+ * Stopping a run is worth the agendas `paid` forfeits: the `reach` points it could take win the Runner the game (stealWins,
+ * rules 1.7.2a), or the agendas in the root it breaches (`rootPoints`) are worth more points than the forfeit.
+ */
+export const forfeitSaves = (state: GameState, paid: RezSetCost, reach: number, rootPoints: number): boolean =>
+  stealWins(state, reach) || rootPoints > forfeits(state).reduce((n, f) => n + (paid.forfeits.includes(f.id) ? f.points : 0), 0);
 
 /**
  * rezSetCost for many sets of the same cards (a hold count's masks): the card facts are read once, and each call prices
