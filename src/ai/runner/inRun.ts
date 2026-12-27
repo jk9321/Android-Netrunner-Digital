@@ -111,7 +111,9 @@ export function walkRunAction(state: GameState, legal: GameAction[], memory: Run
     return put.action;
   }
   note('asked');
-  const a = runLine(state, run.server, inRunOptions(state, memory));
+  // A fetch that can't be played is no way past: the line is read again without the kept cards
+  const board = fetch ? keptCards(state).reduce((b, c) => withoutCard(b, c.instanceId), state) : state;
+  const a = line && !fetch ? line : runLine(board, run.server, inRunOptions(state, memory));
   // No toll at the server's approach, nothing left to choose: continue (6.9.4e-g, past 6.9.4c's jack-out)
   const go = a.refused === 'past' && run.phase === 'approach_server' ? translate(state, legal, { line: [], rig: [], plans: {} })?.action : undefined;
   if (a.refused) {

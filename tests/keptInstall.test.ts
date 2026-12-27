@@ -9,6 +9,7 @@ import { iceWorth } from '../src/ai/iceValues';
 import { keptUse } from '../src/ai/keptInstall';
 import { GameRunner } from '../src/ai/playout';
 import { asSide } from '../src/ai/pricing';
+import { walkRunAction } from '../src/ai/runner/inRun';
 import { runLine } from '../src/ai/runner/runLine';
 import { CardInstance, GameState, activePrompt, cardDef, createInitialGameState, executeAction, findCardAnywhere, getLegalActions, hasKeyword } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
@@ -93,6 +94,18 @@ describe('a kept search card is the answer to one piece of ice', () => {
     ice.push({ ...structuredClone(ice[0]), instanceId: 'inst-99002' });
     const stopped = asked(two, () => runLine(two, 'remote-10', {}));
     expect(stopped.refused === undefined && stopped.reaches).toBe(false);
+  });
+
+  it('breaks with the rig where the planned fetch is not offered', () => {
+    const { s: s0, runner } = boards(48280625);
+    const g = new GameRunner({ ...s0 }, { corp: createAgent('corp', 'normal'), runner });
+    while (!(g.state.activeRun?.phase === 'encounter_ice' && !activePrompt(g.state)) && g.step());
+    // Mayfly beside the kept card: the line still fetches, since Mayfly is trashed after the run
+    const s = withCard(g.state, 'programs', { cardCode: '30032' });
+    const line = asked(s, () => runLine(s, s.activeRun!.server, {}));
+    expect(line.refused === undefined && line.line.map(x => x.kind)).toEqual(['fetch']);
+    const legal = getLegalActions(s, 'runner').filter(a => a.type !== 'USE_ABILITY');
+    expect(asked(s, () => walkRunAction(s, legal, undefined))?.type).toBe('BOOST_BREAKER');
   });
 
   it('counts the credits: nothing it can pay for opens nothing', () => {
