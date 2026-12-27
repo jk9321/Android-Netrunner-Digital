@@ -45,6 +45,11 @@ export interface RunOptions {
   successBonus?: number;
   /** The on-score damage card (damageClock.ts isOpenScoreHit) the successBonus trashes (Pinhole Threading), and the price of it in the bonus. */
   successOffClock?: OffClock;
+  /**
+   * The root card the successBonus is the trash of (Pinhole Threading): an end whose purse can't pay it (accessPrices.ts
+   * accessTrash) gets neither the bonus nor successOffClock. Left out, the bonus is no trash and every successful end gets it.
+   */
+  successTrash?: CardInstance;
   /** Cards the run's card draws if the run is successful (Jailbreak): a success rider, priced by walkWorth.ts successRiders at cardRate. */
   successDraws?: number;
   /**

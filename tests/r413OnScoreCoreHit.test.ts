@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { damageClock } from '../src/ai/evaluate';
-import { anyAgendaScorable, certainHit, coreLosesGame, flatlineOdds, lifeGrip, scoreOdds } from '../src/ai/damageClock';
+import { anyAgendaScorable, certainHit, coreLosesGame, flatlineOdds, lifeGrip } from '../src/ai/damageClock';
+import { scoreOdds } from '../src/ai/scoreChance';
 import { corpKeepValue } from '../src/ai/cardValues';
 import { flatlineWorth } from '../src/ai/valueModel';
 import { asSide, withPricing } from '../src/ai/pricing';
@@ -65,7 +66,7 @@ describe("R-413: an installed card's damage on the Corp's score is a certain hit
       expect(certainHit(b, b.runner.credits)).toEqual({ hit: 0, left: 0, core: 0 });
       // The hand's odds of a damage card are 0 on this board, so an empty grip dies exactly when the Corp scores from Djupstad's server
       const grid = Object.values(b.corp.servers).find(sv => sv.root.some(c => c.cardCode === '33102' && c.isRezzed))!;
-      const odds = scoreOdds(b, 0, grid.id);
+      const odds = scoreOdds(b, 0, { serverId: grid.id });
       expect(odds).toBeGreaterThan(0);
       expect(odds).toBeLessThan(1);
       expect(flatlineOdds(b, 0, true)).toBeCloseTo(odds, 9);
@@ -135,4 +136,21 @@ describe("R-413: an installed card's damage on the Corp's score is a certain hit
       expect(certainHit(s, 0)).toEqual({ hit: 0, left: 0, core: 0 });
     });
   });
+
+  it.each([['remote-1', true], ['hq', false]])('a rezzed Djupstad in %s: a score from its server is possible: %s (agendas go in remote roots only, 3.2.1)', (server, can) => {
+    read(() => {
+      const b = runnerBoard(233, s => {
+        const from = Object.values(s.corp.servers).find(sv => sv.root.some(c => c.cardCode === '33102' && c.isRezzed))!;
+        if (server === from.id) return;
+        const [grid] = from.root.splice(from.root.findIndex(c => c.cardCode === '33102'), 1);
+        s.corp.servers[server].root = [grid];
+      });
+      expect(b.corp.servers[server].root.some(c => c.cardCode === '33102' && c.isRezzed)).toBe(true);
+      expect(anyAgendaScorable(b)).toBe(true);
+      expect(anyAgendaScorable(b, server)).toBe(can);
+      expect(scoreOdds(b, 0, { serverId: server }) > 0).toBe(can);
+      expect(certainHit(b, b.runner.credits).hit > 0).toBe(can);
+      expect(flatlineOdds(b, 5, true) > 0.5).toBe(can);
+    });
+  }, 60_000);
 });

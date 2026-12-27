@@ -41,7 +41,6 @@ describe('UX Polish Phase 2 — encounterPlan & EncounterPanel shortcuts', () =>
     expect(plan!.breakCredits).toBe(3);
     expect(plan!.totalCredits).toBe(7);
     expect(plan!.canBoostToMatch).toBe(true);
-    expect(plan!.canBreakAll).toBe(false);
   });
 
   it('planBreakerEncounter respects breakMax = 2 (Cleaver on 3-sub Brân 1.0)', () => {

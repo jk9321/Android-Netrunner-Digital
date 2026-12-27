@@ -621,6 +621,36 @@ export function payoutSlide(state: GameState, side: SideCode, amount: number): n
 }
 
 /**
+ * Measured turns left: the turns each side
+ * really had left in self-play by the higher score, 1,280 games over every deck (scripts/turns-left.ts, logged
+ * docs/batch-logs/2026-11-05-turns-left-report.txt): 13.6 at 0 points, 11.6, 9.9, 8.6, 6.9, 4.9, 4.3 at 6.
+ */
+const MEASURED_TURNS_LEFT = [14, 12, 10, 9, 7, 5, 4];
+
+/** Turns each side has left, guessed from the score (Jeff's rule: mostly points). */
+export function turnsLeft(state: GameState): number {
+  const top = Math.max(progress(state, 'corp'), progress(state, 'runner'));
+  return MEASURED_TURNS_LEFT[Math.min(top, MEASURED_TURNS_LEFT.length - 1)];
+}
+
+/** The risk each turn of losing a card that pays each turn (perTurn's `owner`: a number is a Corp card's ctx.risk). */
+export const payoutRisk = (owner: 'corp' | 'runner' | number): number =>
+  // A Runner card at the untagged rate, tagged or not: what a tag puts at risk is the tag clock's (tagsWorth)
+  typeof owner === 'number' ? owner : owner === 'corp' ? P(K.payoutCorpBare) : P(K.payoutRunnerUntagged);
+
+/** Worth of `x` each turn for the turns left, less the risk of losing the card each turn (a number: a Corp card's ctx.risk). */
+export function perTurn(state: GameState, x: number, owner: 'corp' | 'runner' | number, minTurns = 0, maxTurns = Infinity, wait = 1, lock = 1): number {
+  const risk = payoutRisk(owner);
+  const turns = Math.min(maxTurns, Math.max(minTurns, turnsLeft(state)));
+  let value = 0;
+  for (let t = 1; t <= turns; t++) value += x * (wait * (1 - risk)) ** t * lock ** (t - 1);
+  return logValue('effectOverTurns', 'perTurn', state, value, x, owner, minTurns, maxTurns, wait, lock, risk);
+}
+
+/** The lock-down per turn. */
+export const lock = (): number => P(K.lockdown);
+
+/**
  * Valuation V-A's disagreement log (docs/ai-priced-quantities.md, valuation table; scripts/value-owners/log.ts): an owner
  * or copy hands the value it priced, unchanged, to the diagnostics sink's onValue. The arguments wait in `logged` so a
  * call allocates nothing while no sink is installed (play); the last argument passed on is the depth of the guardLoop chain open at the call (`pricing`, below).

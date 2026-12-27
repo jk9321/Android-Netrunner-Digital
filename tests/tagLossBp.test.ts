@@ -225,6 +225,8 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // A rezzed on-score damage card read at the chance the Corp scores (damageClock.ts scoreOdds): 2 of 2,915 boards move:
   // report-120 board 34 49.7 -> 29.2 (Eru 22.7 -> 2.3: its runs with 1 card in hand under a rezzed Djupstad Grid) and
   // report-136 board 30, up 1.0%
+  // One score, one sum (damageClock.ts scoreKinds: the scored agenda's own damage and Neurospike after it): 6 of 2,946 boards
+  // move, at most 9.3% (report-51, -103 and -106)
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();

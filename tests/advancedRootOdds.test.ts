@@ -31,7 +31,7 @@ describe('R-328: an advanced root card is one of the cards that can be advanced 
     const s = poolOf([OFFWORLD, OFFWORLD, BYTE, BYTE, REGOLITH]);
     expect(trapOdds(s)).toBeGreaterThan(0);
     expect(advanced(s)).toBe(1);
-    expect(rootTrapShare(s, s.corp.servers['remote-1'].root[0], advanced(s), 'check')).toBe(0);
+    expect(rootTrapShare(s, s.corp.servers['remote-1'].root[0], advanced(s))).toBe(0);
   });
 
   it('a mixed pool: agendas over agendas plus the advanceable assets (Urtica Cipher, a trap; Drago Ivanov, not one)', () => {
@@ -40,7 +40,7 @@ describe('R-328: an advanced root card is one of the cards that can be advanced 
     expect(advancedShares(s).agenda).toBe(3 / 5);
     expect(advancedShares(s).trap).toBeCloseTo(1 / 5, 12);
     expect(advanced(s)).toBe(3 / 5);
-    expect(rootTrapShare(s, s.corp.servers['remote-1'].root[0], advanced(s), 'check')).toBeCloseTo(1 / 5, 12);
+    expect(rootTrapShare(s, s.corp.servers['remote-1'].root[0], advanced(s))).toBeCloseTo(1 / 5, 12);
   });
 
   // Agenda-chance owner b1b (M5): agenda, trap and the rest from one denominator. An unadvanced card that is not an
@@ -51,7 +51,7 @@ describe('R-328: an advanced root card is one of the cards that can be advanced 
     const root = s.corp.servers['remote-1'].root[0];
     root.advancementCounters = 0;
     const agenda = remoteAgendaOdds(s, s.corp.servers['remote-1'], root);
-    expect(rootTrapShare(s, root, agenda, 'check')).toBeCloseTo((1 - agenda) * (3 / 5), 12);
+    expect(rootTrapShare(s, root, agenda)).toBeCloseTo((1 - agenda) * (3 / 5), 12);
     expect(trapOdds(s)).toBeGreaterThan(0);
   });
 });

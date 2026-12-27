@@ -1,5 +1,6 @@
 import { CardInstance, GameState, getCardDefinition } from '../core';
-import { cardRate, logValue, payoutClick, progress } from './valueModel';
+import { cardRate, logValue, payoutClick, turnsLeft } from './valueModel';
+export { turnsLeft } from './valueModel';
 import { CARD_PROFILES } from './cards';
 import { PAYOUT_RISK } from './payoutRisk';
 import { P, runnerFrame } from './pricing';
@@ -74,19 +75,6 @@ export function bareAssetRisk(state: GameState): number {
   if (!seen) return PAYOUT_RISK.moneyBare;
   const prior = P(K.barePriorTurns);
   return (prior * PAYOUT_RISK.moneyBare + seen.trashed) / (prior + seen.exposed);
-}
-
-/**
- * Measured turns left: the turns each side
- * really had left in self-play by the higher score, 1,280 games over every deck (scripts/turns-left.ts, logged
- * docs/batch-logs/2026-11-05-turns-left-report.txt): 13.6 at 0 points, 11.6, 9.9, 8.6, 6.9, 4.9, 4.3 at 6.
- */
-const MEASURED_TURNS_LEFT = [14, 12, 10, 9, 7, 5, 4];
-
-/** Turns each side has left, guessed from the score (Jeff's rule: mostly points). */
-export function turnsLeft(state: GameState): number {
-  const top = Math.max(progress(state, 'corp'), progress(state, 'runner'));
-  return MEASURED_TURNS_LEFT[Math.min(top, MEASURED_TURNS_LEFT.length - 1)];
 }
 
 /**

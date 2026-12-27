@@ -5,13 +5,14 @@ import { nextTurnClicks, runnerEarnings, runnerMoney } from './nextTurnMoney';
 import { iceSubtypes, installedIcebreakers, isIcebreaker } from '../core/engine/ice';
 import { runnerInstallCost } from '../core/engine/actions/install';
 import type { IceSubtype } from '../core/scripts/types';
-import { assetRisk, inIcedServer, turnsLeft } from './cardProfiles';
+import { assetRisk, inIcedServer } from './cardProfiles';
 
 import { COUNTER_WORTH, defaultWorth } from './counterValues';
 import { CARDS, advancePayloadOf, corpFormula, movesItselfOf, runnerFormula, turnStartPlacesOf, type RootSlot } from './cards';
 import { centralAccess, runRate } from './accessRisk';
 import { actingSide } from './synergy';
-import { cardRate, creditsLessCost, logValue, memo, pointGain, sideCards, progress, stolenAgendaCost } from './valueModel';
+import { cardRate, creditsLessCost, logValue, memo, pointGain, sideCards, progress, stolenAgendaCost, turnsLeft } from './valueModel';
+export { lock, payoutRisk, perTurn } from './valueModel';
 import { clickPrice } from './handValues';
 import { agendaWorth, breakerTypesNow, oneIceBreaker, tagsWorth } from './evaluate';
 import { BLOCK, asRezzed, payOrTank, spendCost } from './subroutineCosts';
@@ -120,20 +121,6 @@ export function muWorth(state: GameState): number {
 
 /** An optional ability's worth to its controller: never below not using it (paid abilities are always optional, rule 9.5.3; a "may" conditional ability, 9.6.9). */
 export const optionalTerm = (x: number): number => Math.max(0, x);
-/** The risk each turn of losing a card that pays each turn (perTurn's `owner`: a number is a Corp card's ctx.risk). */
-export const payoutRisk = (owner: 'corp' | 'runner' | number): number =>
-  // A Runner card at the untagged rate, tagged or not: what a tag puts at risk is the tag clock's (tagsWorth)
-  typeof owner === 'number' ? owner : owner === 'corp' ? P(K.payoutCorpBare) : P(K.payoutRunnerUntagged);
-
-/** Worth of `x` each turn for the turns left, less the risk of losing the card each turn (a number: a Corp card's ctx.risk). */
-export function perTurn(state: GameState, x: number, owner: 'corp' | 'runner' | number, minTurns = 0, maxTurns = Infinity, wait = 1, lock = 1): number {
-  const risk = payoutRisk(owner);
-  const turns = Math.min(maxTurns, Math.max(minTurns, turnsLeft(state)));
-  let value = 0;
-  for (let t = 1; t <= turns; t++) value += x * (wait * (1 - risk)) ** t * lock ** (t - 1);
-  return logValue('effectOverTurns', 'perTurn', state, value, x, owner, minTurns, maxTurns, wait, lock, risk);
-}
-
 /** Hosted credits at which Fencer Fueno, Trickster Taka, Mystic Maemi and Paladin Poemu ask for their upkeep as the Runner's turn ends (their text). */
 const UPKEEP_AT = 3;
 /** Turns such a card pays its credit before the upkeep starts: from there on each turn's credit costs the upkeep (no card: a copy not installed yet, empty). */
@@ -421,9 +408,6 @@ export function anySuccess(state: GameState): number {
   const remote = remotes.length ? Math.max(...remotes.map(s => runSuccess(state, s.id))) : runSuccess(state, 'hq');
   return centralSuccess(state) + PACE.remoteShare * remote;
 }
-
-/** The lock-down per turn. */
-export const lock = (): number => P(K.lockdown);
 
 /**
  * An unseen Corp card's agenda odds, as `viewer` sees it (the viewer is passed, never read from the
