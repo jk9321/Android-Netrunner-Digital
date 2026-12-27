@@ -309,7 +309,7 @@ export class Pilot {
     const rig = rigOf(s), grip = s.runner.grip as any[], big = this.big(s);
     const trojanDown = rig.some(c => TROJANS.includes(name(c)));
     if (trojanDown && !rig.some(c => name(c) === VERN)) { const v = grip.find(c => name(c) === VERN); const a = v && this.install(s, v); if (a) { this.hit('vernissage'); return a; } }
-    if (this.covered(s) && !rig.some(c => name(c) === 'Umbrella') && !grip.some(c => name(c) === 'Umbrella')) {
+    if (this.engineNear(s) && !rig.some(c => name(c) === 'Umbrella') && !grip.some(c => name(c) === 'Umbrella')) {
       const m = grip.find(c => name(c) === 'Muse' && reach(s, c).includes('Umbrella'));
       const a = m && s.runner.credits >= 5 ? this.install(s, m) : null;
       if (a) { this.want = { name: 'Umbrella' }; this.hit('museForUmbrella'); return a; }
@@ -334,17 +334,10 @@ export class Pilot {
       return this.held.chooseAction({ ...s });
     } finally { barred.installs = new Set(); barred.uses = new Set(); }
   }
-  /** Every rezzed ice of the big server has a trojan on it, in hand, or to take back (rule 5). */
-  private covered(s: GameState): boolean {
-    const big = this.big(s);
-    if (!big) return false;
-    const ices = iceIn(s, big).filter(known).map(c => read(s, c)).filter(i => !i.strong && !i.onlyBreaker);
-    if (!ices.length) return false;
-    const m = this.matters(s), vern = rigOf(s).some(c => name(c) === VERN);
-    const pool: string[] = [...(s.runner.grip as any[]), ...(vern ? (s.runner.rig.programs as any[]).filter(c => !m.has(c.hostedOnId)) : [])].map(name).filter(n => TROJANS.includes(n));
-    let trojans = 0;
-    const all = ices.every(i => { if (i.on.length && i.gate) { trojans++; return true; } if (!i.gate && this.answered(s, i)) return true; const k = pool.findIndex(t => fitsIce(i, t)); if (k < 0) return false; pool.splice(k, 1); trojans++; return true; });
-    return all && trojans > 0;
+  /** Rule 5: Propeller or Revolver on the rig, and a trojan in hand or on an ice. */
+  private engineNear(s: GameState): boolean {
+    const rig = rigOf(s).map(name);
+    return ['Propeller', 'Revolver'].some(n => rig.includes(n)) && [...rig, ...s.runner.grip.map(name)].some(n => TROJANS.includes(n));
   }
   private inner(s: GameState): GameAction { return (this.follow ? this.free : this.held).chooseAction(s); }
 
@@ -467,7 +460,7 @@ export class Pilot {
   /** Rule 5: what a search card used outside a line takes. */
   private piece(s: GameState): { name: string; ice?: string } | null {
     const own = new Set([...rigOf(s), ...s.runner.grip].map(name));
-    if (!own.has('Umbrella') && this.covered(s)) return { name: 'Umbrella' };
+    if (!own.has('Umbrella') && this.engineNear(s)) return { name: 'Umbrella' };
     const big = this.big(s);
     const live = (n: string) => rigOf(s).some(c => name(c) === n && power(c) > 0) || s.runner.grip.some(c => name(c) === n);
     const open = big ? [...iceIn(s, big)].reverse().map(c => read(s, c)).filter(i => i.seen && !this.answered(s, i)) : [];

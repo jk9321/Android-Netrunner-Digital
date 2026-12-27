@@ -23,11 +23,12 @@ function play(seed: number, corp: any, plan: boolean): any {
   const ms: Record<number, number> = {};
   const timed = { side: 'runner', chooseAction: (s: GameState) => { const t = performance.now(); const r = agent.chooseAction(s); ms[s.turnNumber] = (ms[s.turnNumber] ?? 0) + performance.now() - t; return r; }, chooseOffTurn: (s: GameState) => agent.chooseOffTurn?.(s) ?? null };
   const g = new GameRunner(s0, { corp: createAgent('corp', 'normal'), runner: timed as any });
-  const o: any = { umbrella: [], steals: { remote: 0, hq: 0, rd: 0, other: 0 }, runs: 0, byTurn: [] };
+  const o: any = { umbrella: [], steals: { remote: 0, hq: 0, rd: 0, other: 0 }, runs: 0, byTurn: [], down: 0 };
   for (let n = 0; n < 6000 && !g.state.winner; n++) {
     const b = g.state;
     if (!g.step()) break;
     const m: any = g.last;
+    if (!o.down && g.state.runner.rig.programs.some(c => T(g.state, c.instanceId) === 'Umbrella')) o.down = g.state.turnNumber;
     if (m.type === 'INITIATE_RUN') o.runs++;
     if (m.type === 'BREAK_SUBROUTINE' && T(b, m.breakerInstanceId) === 'Umbrella' && o.umbrella[o.umbrella.length - 1] !== b.turnNumber) o.umbrella.push(b.turnNumber);
     const got = g.state.runner.score - b.runner.score;
