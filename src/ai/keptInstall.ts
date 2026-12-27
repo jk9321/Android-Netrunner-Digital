@@ -126,9 +126,10 @@ export function keptIce(state: GameState, stop: number): { id: string; price: nu
     for (const server of Object.values(state.corp.servers))
       for (const ice of server.ice) {
         if (!ice.isRezzed) continue;
-        const now = Math.min(stop, iceCost(state, ice));
-        if (now <= (best?.saves ?? 0)) continue;
+        // The use first: most ice has none, and the ice's own price is the dearer question
         const price = Math.min(...cards.map(c => (keptUse(state, ice, c)?.price ?? Infinity) + usedUpPrice(state, c)));
+        if (stop - price <= (best?.saves ?? 0)) continue;
+        const now = Math.min(stop, iceCost(state, ice));
         if (now - price > (best?.saves ?? 0)) best = { id: ice.instanceId, price, saves: now - price };
       }
     return best;
