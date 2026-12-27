@@ -2,11 +2,12 @@ import { GameState } from '../../../types/state';
 import { corpSeesRd, shuffleRD } from '../../../engine/rdKnowledge';
 import { addLog } from '../../../engine/log';
 import { revealInHand } from '../../../engine/helpers';
-import { flipIdentity, gainFromCard, useOncePerTurn } from '../../../engine/cardEffects';
+import { flipIdentity, gainFromCard } from '../../../engine/cardEffects';
+import { firstThisTurn } from '../../../engine/triggers';
 import { CardScript } from '../../types';
 import { takeFromRD } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
-import { archivesCards, ids, isCentral, hasKeyword, onceKey, takeFromCorpZone, title, type } from './helpers';
+import { archivesCards, ids, isCentral, hasKeyword, takeFromCorpZone, title, type } from './helpers';
 import { trashTopOfRD } from '../../liberation/corp/helpers';
 
 // Méliès U: Only the Brightest. When your discard phase ends, secretly set your identity to
@@ -95,9 +96,10 @@ const editorialFlow = prompts({
 });
 
 export const editorial: CardScript = {
+  firstEachTurn: { bad_publicity_taken: () => true },
   triggers: {
     bad_publicity_taken: ctx => {
-      if (!useOncePerTurn(ctx.state, onceKey(ctx.card))) return;
+      if (!firstThisTurn(ctx.state, ctx.card)) return;
       editorialFlow.cards(ctx, 'search', cardsQuestion('corp', 'Editorial Division: you may search R&D for 1 black ops, gray ops or liability card.', ids(editorialTargets(ctx.state)), 0, 1));
     },
   },

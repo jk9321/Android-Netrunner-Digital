@@ -5,9 +5,12 @@
  * of the turn, with the mark as the stated exception). The engine counts each condition all turn (CardScript.firstEachTurn).
  */
 import { describe, expect, it } from 'vitest';
-import { cardDef, GameState } from '../src/core';
+import { cardDef, createCardInstance, GameState } from '../src/core';
+import { IDENTITIES_BLANK_RESOLVING } from '../src/core/engine/flags';
+import { fireTrigger } from '../src/core/engine/triggers';
 import { getCardScript, scriptedCardCodes } from '../src/core/scripts';
-import { answer, cont, giveCard, keepGoing, newGame, play, run, runnerInstall, startRunnerTurn } from './helpers';
+import { TriggerEvent } from '../src/core/scripts/types';
+import { answer, cont, giveCard, installCorpForTest, installIceForTest, keepGoing, newGame, play, run, runnerInstall, setIdentity, startRunnerTurn } from './helpers';
 
 const KNICKKNACK = '35033';
 const TELEWORK = '30027';
@@ -16,6 +19,10 @@ const LILYPAD = '34023';
 const CREATIVE_COMMISSION = '30020';
 const LEECH = '30008';
 const MAYFLY = '30032';
+const OFFWORLD = '30067';
+const NICO = '30037';
+const TITHE = '30073';
+const DIRECT_ACCESS = '26028';
 
 const emptyHQ = (s: GameState) => s.corp.rd.push(...s.corp.hq.splice(0));
 function declineAll(s: GameState): GameState {
@@ -80,28 +87,128 @@ describe('"the first time each turn" counts the turn, not the card (rules 9.3.2b
   });
 
   it('every scripted "first time each turn" card names its condition, unless it reads a turn-wide count already', () => {
-    // Identities are active all game; the others already read a turn-wide count, or the occurrence is the card's own.
+    // These read a turn-wide count of their own, or the occurrence is the card's own. Identities count too: Direct Access
+    // takes their abilities for a run.
     const exempt = new Set([
-      '30001', // René "Loup" Arcemont (identity)
+      '30001', // René "Loup" Arcemont: TurnFlag.accessTrashes
       '30013', // Docklands Pass: TurnFlag.hqBreaches
       '30034', // Verbal Plasticity: TurnFlag.basicDraws
-      '30051', // NBN: Reality Plus (identity)
-      '34039', // A Teia (identity)
       '34041', // Front Company: its first-run blocker reads runsThisTurn; its Archives trigger is counted
-      '34048', // Epiphany Analytica (identity)
-      '35001', // Ryō "Phoenix" Ōno (identity)
-      '35057', // Nebula Talent Management (identity)
-      '35058', // Synapse Global (identity)
-      '35069', // The Zwicky Group (identity)
-      '36046', // Editorial Division (identity)
-      '26105', // Tranquility Home Grid: "the root of this server", per copy; counted by its own turn flag
+      '35057', // Nebula Talent Management: TurnFlag.operationsPlayed
       '36056', // Sacrifice Zone Expansion: "you advance this agenda", an occurrence of this card only
     ]);
     const missing = scriptedCardCodes().filter(code => {
       const def = cardDef({ cardCode: code } as never);
       const text = (def as { text?: string }).text ?? '';
-      return /first time each turn/i.test(text) && !exempt.has(code) && !getCardScript(code)?.firstEachTurn;
+      return /first time (?:each turn|[^.]*during each of (?:their|your) turns)/i.test(text) && !exempt.has(code) && !getCardScript(code)?.firstEachTurn;
     });
     expect(missing).toEqual([]);
+  });
+});
+
+describe('an occurrence while the card had no abilities still counts (rules 9.1.9a, 9.6.5b)', () => {
+  const PALISADE = '30072';
+  const HEDGE_FUND = '30075';
+  const other = (s: GameState) => s.corp.hq[0];
+  const ENDED: [string, string, 'corp' | 'runner', 'corp' | 'runner', (s: GameState) => TriggerEvent][] = [
+    ['Synapse Global', '35058', 'corp', 'runner', () => ({ type: 'tags_removed', count: 1 })],
+    ['The Zwicky Group', '35069', 'corp', 'corp', s => ({ type: 'credits_gained', side: 'corp', amount: 4, source: createCardInstance(s, HEDGE_FUND) })],
+    ['Epiphany Analytica', '34048', 'corp', 'runner', s => ({ type: 'runner_trashed_corp_card', card: other(s), wasInstalled: false, wasRezzed: false })],
+    ['Nuvem SA', '34121', 'corp', 'corp', () => ({ type: 'rd_trashed', count: 1 })],
+    ['Editorial Division', '36046', 'corp', 'runner', () => ({ type: 'bad_publicity_taken', count: 1 })],
+    ['Reality Plus', '30051', 'corp', 'runner', () => ({ type: 'tags_taken', count: 1 })],
+  ];
+  const board = (code: string, side: 'corp' | 'runner', active: 'corp' | 'runner') => {
+    const s = newGame();
+    setIdentity(s, side, code);
+    s.activePlayer = active;
+    return s;
+  };
+  /** What an ability shows: a question, a counter on the identity, credits. */
+  const mark = (s: GameState) => [s.pendingPrompts.length, s.corp.identity.tokens.power ?? 0, s.corp.credits];
+
+  it.each(ENDED)('%s reacts to the first of the turn, not to the second after a first it could not see', (_name, code, side, active, event) => {
+    const seen = board(code, side, active);
+    const before = mark(seen);
+    fireTrigger(seen, event(seen));
+    expect(mark(seen)).not.toEqual(before);
+
+    const blanked = board(code, side, active);
+    blanked.turnFlags[IDENTITIES_BLANK_RESOLVING] = 1;
+    fireTrigger(blanked, event(blanked));
+    delete blanked.turnFlags[IDENTITIES_BLANK_RESOLVING];
+    fireTrigger(blanked, event(blanked));
+    expect(mark(blanked)).toEqual(before);
+  });
+
+  it('Epiphany Analytica counts steals and trashes together', () => {
+    const s = board('34048', 'corp', 'runner');
+    fireTrigger(s, { type: 'agenda_stolen', card: other(s) });
+    fireTrigger(s, { type: 'runner_trashed_corp_card', card: other(s), wasInstalled: false, wasRezzed: false });
+    expect(s.corp.identity.tokens.power).toBe(1);
+  });
+
+  it('Epiphany Analytica gets no counter for a trash after a steal during Direct Access', () => {
+    let s = newGame();
+    setIdentity(s, 'corp', '34048');
+    emptyHQ(s);
+    installCorpForTest(s, OFFWORLD, 'remote-1');
+    installCorpForTest(s, NICO, 'remote-2', true);
+    startRunnerTurn(s);
+    s.runner.credits = 20;
+    s = play(s, 'runner', giveCard(s, 'runner', DIRECT_ACCESS));
+    s = keepGoing(answer(s, { kind: 'effect_choice', optionId: 'remote-1' }));
+    s = cont(s);
+    expect(s.runner.scoreArea).toHaveLength(1);
+    s = declineAll(s);
+    expect(s.activeRun).toBeNull();
+    s = cont(run(s, 'remote-2'));
+    s = keepGoing(answer(s, { kind: 'access_trash', trash: true }));
+    expect(s.corp.servers['remote-2']?.root ?? []).toHaveLength(0);
+    expect(s.corp.identity.tokens.power ?? 0).toBe(0);
+  });
+
+  it('Ryō gets nothing from the second such run when the first came while blanked', () => {
+    let s = newGame();
+    setIdentity(s, 'runner', '35001');
+    startRunnerTurn(s);
+    installIceForTest(s, TITHE, 'hq');
+    s.runner.grip.push(...s.runner.stack.splice(0, 5));
+    s.turnFlags[IDENTITIES_BLANK_RESOLVING] = 1;
+    s = declineAll(cont(cont(cont(run(s, 'hq')))));
+    delete s.turnFlags[IDENTITIES_BLANK_RESOLVING];
+    expect(s.activeRun).toBeNull();
+    s = cont(cont(cont(run(s, 'hq'))));
+    expect(s.log.filter(e => e.message.includes('Phoenix'))).toHaveLength(0);
+  });
+
+  it('Aggressive Trendsetting scored after the turn\'s first trash does not react to the second', () => {
+    const trash = (s: GameState): TriggerEvent => ({ type: 'runner_trashed_corp_card', card: other(s), wasInstalled: true, wasRezzed: true });
+    const agenda = (s: GameState) => {
+      const c = createCardInstance(s, '35037');
+      s.corp.scoreArea.push(c);
+    };
+    const late = newGame();
+    startRunnerTurn(late);
+    fireTrigger(late, trash(late));
+    agenda(late);
+    fireTrigger(late, trash(late));
+    expect(late.pendingPrompts).toHaveLength(0);
+
+    const inTime = newGame();
+    startRunnerTurn(inTime);
+    agenda(inTime);
+    fireTrigger(inTime, trash(inTime));
+    expect(inTime.pendingPrompts[0]?.side).toBe('runner');
+  });
+
+  it("A Teia reacts to the Corp's first remote install on the Runner's turn too (\"each turn\")", () => {
+    const s = newGame();
+    setIdentity(s, 'corp', '34039');
+    startRunnerTurn(s);
+    giveCard(s, 'corp', NICO);
+    const ice = installIceForTest(s, PALISADE, 'remote-1', false);
+    fireTrigger(s, { type: 'installed', card: s.corp.servers['remote-1'].ice.find(c => c.instanceId === ice)! });
+    expect(s.pendingPrompts[0]?.side).toBe('corp');
   });
 });
