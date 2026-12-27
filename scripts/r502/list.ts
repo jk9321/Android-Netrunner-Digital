@@ -64,8 +64,8 @@ function way(s: GameState, ice: CardInstance, programs: CardInstance[]): { credi
 }
 /** The way past with these programs, `placed` a found one: loaded, and on the ice when it is a trojan. */
 export const wayWith = (s: GameState, ice: CardInstance, programs: CardInstance[], placed?: CardInstance) => way(s, ice, programs.map(c => (s.runner.rig.programs.includes(c) ? c : loaded(c, trojan(c) && c === placed ? ice.instanceId : undefined))));
-/** Whether an ice the Runner knows can end the run. */
-export const stops = (ice: CardInstance): boolean => /\[subroutine\][^[]*end the run/i.test(text(ice).replace(/<[^>]+>/g, '').replace(/\[credits?\]|\[click\]|\[trash\]/g, ''));
+/** Whether an ice the Runner knows can end the run, trash programs or do damage by a subroutine: it needs an answer. */
+export const stops = (ice: CardInstance): boolean => /\[subroutine\][^[]*(end the run|trash 1 installed program|(net|meat|core) damage)/i.test(text(ice).replace(/<[^>]+>/g, '').replace(/\[credits?\]|\[click\]|\[trash\]/g, ''));
 
 export interface Answer { ice: string; known: boolean; how: 'open' | 'rig' | 'hosted' | 'hand' | 'kept' | 'identity' | 'ahead' | 'none'; cards: string[]; weak?: boolean; credits: number }
 export interface List {
@@ -139,7 +139,7 @@ export function readList(s: GameState, big: string, spent = false): List {
     let k: { by: CardInstance; p: CardInstance; w: NonNullable<ReturnType<typeof way>> } | undefined;
     for (const by of kept.filter(x => !used.has(x.instanceId))) for (const p of pool(s, by)) { if (!trojan(p) && !isIcebreaker(p)) continue; const w = way(s, ice, live([loaded(p, trojan(p) ? id : undefined), ...(trojan(p) ? asDown : [])], c => c === by)); if (w && (!k || cost(p) + w.credits < cost(k.p) + k.w.credits)) k = { by, p, w }; }
     if (k) { used.add(k.by.instanceId); o.listed.set(k.by.instanceId, null); if (trojan(k.p) && !k.w.spends) o.wantsEngine = true; const f = searches(k.by)!, inGrip = s.runner.grip.includes(k.by); if (inGrip) o.clicks++; push({ ice: id, known: true, how: 'kept', cards: [k.by.instanceId], credits: f.fee + Math.max(0, cost(k.p) - f.less) + k.w.credits + (inGrip ? cost(k.by) : 0) }); continue; }
-    push({ ice: id, known: true, how: 'none', cards: [], credits: 2 });
+    push({ ice: id, known: true, how: 'none', cards: [], credits: 3 });
   }
   // An ice nothing answers: what it lacks is a trojan with the engine, once a trojan is at hand
   if (o.answers.some(a => a.how === 'none') && [...down, ...grip].some(trojan)) o.wantsEngine = true;

@@ -1,0 +1,22 @@
+/** What the Runner prices at a turn start: its runs, the ice of one server, its best moves. FILES=dir bun price.ts seed:turn:server ... or 143:15:remote-1 */
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { activePrompt, cardDef, createInitialGameState, executeAction, findCardAnywhere } from '../../src/core'; import { deckGameSetup } from '../../src/data/decks'; import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool';
+import { createAgent } from '../../src/ai'; import { inDecision } from '../../src/ai/handValues'; import { runWorth, stealEnd } from '../../src/ai/runner/read'; import { icePrice } from '../../src/ai/iceCosts'; import { onePool, rootAgendaOdds } from '../../src/ai/hiddenPool'; import { bigServer, readList, wayWith, trojan } from './list';
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const walk = (d: string): string[] => readdirSync(d).flatMap(f => (statSync(d + '/' + f).isDirectory() ? walk(d + '/' + f) : [d + '/' + f]));
+const D = (id: string) => STANDARD_POOL_DECKS.find(x => x.id === id)!; const N = (c: any) => cardDef(c).title;
+const rows = new Map(walk(process.env.FILES!).flatMap(f => readFileSync(f, 'utf8').split('\n')).filter(l => l.startsWith('{"seed"')).map(l => JSON.parse(l)).map(r => [r.seed, r])); void wayWith; void trojan;
+for (const w of process.argv.slice(2)) { const [seed, t, id] = [Number(w.split(':')[0]), Number(w.split(':')[1]), w.split(':')[2]]; let s: any, moves: any[];
+  if (seed < 1000) { const r = JSON.parse(readFileSync(`tests/fixtures/human-games/report-${seed}.json`, 'utf8')); s = { ...createInitialGameState(deckGameSetup(r.config.seed, r.config.corpDeck, r.config.runnerDeck)), stops: r.startStops }; moves = r.moves; }
+  else { const r: any = rows.get(seed); s = { ...createInitialGameState(deckGameSetup(seed, D(r.corp), D('std-umbrella-supremacy'))), stops: { corp: 'ai', runner: 'ai' } }; moves = r.made.moves; }
+  const ag: any = createAgent('runner', 'normal');
+  for (const m of moves) { ag.runnerContext().remember(s);
+    if (s.activePlayer === 'runner' && s.turnNumber === t && s.runner.clicks > 0 && !s.activeRun && !activePrompt(s)) break; s = executeAction(s, m); }
+  s = { ...s, stops: { corp: 'ai', runner: 'ai' } }; const T = (x: string) => { const c = findCardAnywhere(s, x); return c ? N(c) : x; };
+  const ask = (z: any, lab: string) => inDecision(z, 'runner', () => { const v = z.corp.servers[id]; console.log(`  ${lab}: run worth ${Object.keys(z.corp.servers).map(k => `${k} ${runWorth(z, k, { memory: ag.runnerContext().memory } as any).toFixed(1)}`).join(', ')}\n     ice outside in: ${[...v.ice].reverse().map((c: any) => { let p: any; try { p = icePrice(z, c); } catch (e: any) { p = e.message; } return `${c.isRezzed ? '' : '?'}${N(c)} ${typeof p === 'number' ? p.toFixed(1) : JSON.stringify(p)}`; }).join(', ')};   way in: ${(() => { try { const e: any = stealEnd(z, id); return `${e.reaches ? 'gets in' : 'does not'} ends ${e.end?.kind} noSteal ${!!e.end?.noSteal} harm ${e.end ? e.harm().toFixed(1) : ''} ${e.end ? 'pool ' + e.end.pool + ' grip ' + e.end.grip : ''}`; } catch (x: any) { return x.message; } })()}; worth as sure agenda ${(() => { const q = { ...z, corp: { ...z.corp, servers: { ...z.corp.servers, [id]: { ...z.corp.servers[id], root: z.corp.servers[id].root.map((c: any) => (c.isRezzed ? c : { ...c, runnerKnows: true })) } } } }; return runWorth(q, id, {} as any).toFixed(1); })()}; odds ${v.root.filter((c: any) => !c.isRezzed).map((c: any) => N(c) + ' ' + rootAgendaOdds(z, onePool(z, 'runner'), c).toFixed(2)).join(', ')}`); });
+  console.log(`\n== ${w} score ${s.runner.score}-${s.corp.score} cr ${s.runner.credits} hand ${s.runner.grip.length}`); ask(s, 'as it stands');
+  // The list's hand trojans on their ice, their cost paid
+  const o = readList(s, bigServer(s)!), put = [...o.listed].filter(([c, h]) => h && s.runner.grip.some((x: any) => x.instanceId === c)); let z = s;
+  for (const [c, h] of put) { const a: any = { type: 'INSTALL_CARD', player: 'runner', cardInstanceId: c, hostInstanceId: h }; try { z = executeAction(z, a); } catch { /* memory */ } } while (activePrompt(z)) { const a = ag.chooseAction(z); z = executeAction(z, a); } if (put.length) ask(z, 'pieces placed (' + put.map(([c]) => T(c)).join(', ') + ')');
+  const top = ag.rankMainActions(s).slice(0, 5); console.log('  best first moves ' + top.map((q: any) => `${q.action.type} ${T(q.action.cardInstanceId ?? q.action.targetServerId ?? '')} ${q.score.toFixed(1)}`).join('; '));
+}

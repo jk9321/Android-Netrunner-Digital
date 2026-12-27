@@ -6,7 +6,6 @@ import { activePrompt, cardDef, findCardAnywhere, getLegalActions, isLegalAction
 import { ruledOut } from '../../src/core/engine/legalActions';
 import { createAgent } from '../../src/ai';
 import { onePool, rootAgendaOdds } from '../../src/ai/hiddenPool';
-import { couldKillNextTurn } from '../../src/ai/winNow';
 import { bigServer, complete, cost, counterBreaker, damageList, engine, funds, giver, iceOf, isDeck, isProgram, known, plain, power, reaches, readList, rig, searches, trojan, wayWith, type List } from './list';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -26,7 +25,6 @@ export class Plan {
   private turn = -1;
   private follow = false;
   private inRunUsed = -1;
-  private placed = -1;
   private want: Want | null = null;
   private deck: boolean | null = null;
   private damage = false;
@@ -179,20 +177,23 @@ export class Plan {
       const a = legal.find(x => x.type === 'USE_ABILITY' && x.cardInstanceId === by.instanceId);
       if (a) { this.want = { code: u.cardCode, what: 'engine' }; this.hit('keptForEngine'); return a; }
     }
-    // The engine from hand once a trojan is at hand
-    if (o.engineInHand && o.wantsEngine && trojans) { const a = this.install(s, grip.find(c => c.instanceId === o.engineInHand)!, o); if (a) { this.hit('engineFromHand'); return a; } }
-    if (this.damage && this.placed !== s.turnNumber) for (const [id, ice] of o.listed) {
-      const c = ice && grip.find(x => x.instanceId === id), a = c && legal.find(x => x.type === 'INSTALL_CARD' && x.cardInstanceId === id && x.hostInstanceId === ice && !x.trashFirst?.length);
-      if (a) { this.placed = s.turnNumber; this.hit('damagePlace'); return a; }
-    }
+    // The engine from hand, where it is the last thing missing (before that it waits for an idle click)
+    if (o.engineInHand && o.wantsEngine && trojans && o.missing.every(m => m.what === 'engine')) { const a = this.install(s, grip.find(c => c.instanceId === o.engineInHand)!, o); if (a) { this.hit('engineFromHand'); return a; } }
     return null;
   }
-  /** A credit until the run's credits are there; then, with a piece missing, a draw. A draw today's Runner makes against a kill stays. */
+  /**
+   * An idle click (today's credit or draw): a listed search card from hand goes on the table. Behind two or more ice also the engine and the listed
+   * trojans; then, with a piece missing, a draw where the run's credits are there. Today's draw stays.
+   */
   private idle(s: GameState, o: List, a: GameAction): GameAction {
     if (a.type !== 'GAIN_CREDIT' && a.type !== 'DRAW_CARD') return a;
-    const paid = funds(s, o) >= o.credits;
-    if (a.type === 'DRAW_CARD' && !paid && !couldKillNextTurn(s, s.runner.grip.length)) { this.hit('creditForDraw'); return { type: 'GAIN_CREDIT', player: 'runner' }; }
-    if (a.type === 'GAIN_CREDIT' && paid && o.missing.length && s.runner.grip.length < maxHandSize(s, 'runner')) { const d: GameAction = { type: 'DRAW_CARD', player: 'runner' }; if (isLegalAction(s, d)) { this.hit('drawForCredit'); return d; } }
+    for (const c of s.runner.grip.filter(x => isKept(x) && o.listed.has(x.instanceId) && cost(x) <= s.runner.credits)) { const put = this.install(s, c, o); if (put) { this.hit('searchOnTable'); return put; } }
+    if (iceOf(s, o.big).length < 2) return a;
+    const u = o.engineInHand && o.wantsEngine && [...s.runner.rig.programs, ...s.runner.grip].some(trojan) && s.runner.grip.find(c => c.instanceId === o.engineInHand), down = u && cost(u) <= s.runner.credits && this.install(s, u, o);
+    if (down) { this.hit('engineIdle'); return down; }
+    // A listed trojan whose ice is named goes on it: the look-ahead sees no use for it before the last piece is there
+    for (const [id, ice] of o.listed) { const c = ice && s.runner.grip.find(x => x.instanceId === id), put = c && cost(c) <= s.runner.credits && this.install(s, c, o, ice); if (put) { this.hit('trojanOnIce'); return put; } }
+    if (a.type === 'GAIN_CREDIT' && funds(s, o) >= o.credits && o.missing.length && s.runner.grip.length < maxHandSize(s, 'runner')) { const d: GameAction = { type: 'DRAW_CARD', player: 'runner' }; if (isLegalAction(s, d)) { this.hit('drawForCredit'); return d; } }
     return a;
   }
 
