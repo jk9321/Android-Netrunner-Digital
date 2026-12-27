@@ -631,6 +631,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
                   onViewDeck={deck => leaveList(() => setViewing(deck))}
                   onCopyDeck={deck => leaveList(() => copyDeck(deck))}
               onEditDeck={deck => leaveList(() => setEditing(deck))}
+              onDeleteDeck={deleteDeck}
               onNewDeck={side => leaveList(() => setEditing(emptyDeck(side)))}
                   onScrollList={(side, scrollTop) => (scrollMemory.current[side] = scrollTop)}
                 />
