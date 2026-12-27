@@ -54,6 +54,7 @@ import { iceFitsRig, iceNeedNow, lockRezCost, remoteLocked } from './iceFit';
 import { type DeckPlan, deckPlan, scoresOffFullRemotes, startingCorpCards } from './corp/deckPlan';
 import { enginePlay } from './corp/enginePlan';
 import { stopperHome } from './corp/stopperHome';
+import { iceFinish } from './corp/iceFinish';
 import { isAgenda, isIce, remotes, typeOf } from './corp/kinds';
 // The Corp ports prompts.ts reads (rez money, run stands): their one registration
 import './corpPortOwners';
@@ -153,8 +154,6 @@ export const SIMPLE = {
   planOpenIce: 2,
   /** With the look-ahead: a rez of an installed asset or upgrade (not a trap) on the Corp's own turn joins the candidates (A4). */
   rezOwn: false,
-  /** With the look-ahead: an advance on ice or a non-agenda root card (its counter's worth by placedCounterWorth) joins the candidates. */
-  advanceExtra: false,
   /**
    * advance: an installed agenda not scoring this turn is advanced only in a remote with ice ('bare') or one that locks
    * ('held', locked()); 'off' = v1, advanced anyway.
@@ -631,11 +630,11 @@ export class SimpleCorpAI implements Agent {
       this.firm = false;
       const view = corpDecisionView(state);
       const action = inDecision(view, 'corp', () => this.decide(state, view));
-      if (isLegalAction(state, action)) return this.engine(state, view, this.played(state, triggerRez(state, action) ?? action));
+      if (isLegalAction(state, action)) return this.finish(state, view, this.engine(state, view, this.played(state, triggerRez(state, action) ?? action)));
       // The view and the board disagree: decide again on the board itself, counted as the old Corp counts it (turnPlanner.ts countHonest)
       countHonest(activePrompt(state) ? 'illegalPrompt' : 'illegalAction');
       const again = inDecision(state, 'corp', () => this.decide(state, state));
-      return this.engine(state, view, this.played(state, isLegalAction(state, again) ? again : fallback(state)));
+      return this.finish(state, view, this.engine(state, view, this.played(state, isLegalAction(state, again) ? again : fallback(state))));
     });
   }
 
@@ -651,6 +650,17 @@ export class SimpleCorpAI implements Agent {
     if (this.firm || !engineOverrides(state, view, this.playout)) return own;
     const mine = inDecision(view, 'corp', () => enginePlay(view, own));
     return mine && isLegalAction(state, mine) ? mine : own;
+  }
+
+  /**
+   * A plain credit as the final pick becomes the advance that takes an ice one counter short to its printed bonus
+   * (corp/iceFinish.ts), on the agent's own decision only (not in a playout) and never over a firm pick (a win or a line
+   * that scores this turn, the run-stopper upgrade's turn).
+   */
+  private finish(state: GameState, view: GameState, own: GameAction): GameAction {
+    if (this.playout || this.firm || own.type !== 'GAIN_CREDIT') return own;
+    const adv = inDecision(view, 'corp', () => iceFinish(view));
+    return adv && isLegalAction(state, adv) ? adv : own;
   }
 
   private played(state: GameState, action: GameAction): GameAction {
@@ -1410,8 +1420,8 @@ function agendaCountersAnswer(s: GameState): GameAction | undefined {
 
 /**
  * The look-ahead's extra candidates, at most one of each kind: the agenda install windowStep holds back (not locked, no
- * pressure), whose steal risk there against the risk in HQ is the replies' to price; behind their switches a rez
- * (rezOwn) and an advance (advanceExtra) that keep the money floor.
+ * pressure), whose steal risk there against the risk in HQ is the replies' to price; behind its switch a rez (rezOwn)
+ * that keeps the money floor.
  */
 function extraCandidates(m: Main): GameAction[] {
   const { ctx, s, floor } = m;
@@ -1429,15 +1439,6 @@ function extraCandidates(m: Main): GameAction[] {
   }
   const install = planOf(s) === 'wide' ? planAgendaRoot(m) : agendaInstall(m);
   if (install) out.push(install);
-  if (SIMPLE.advanceExtra) {
-    const adv = ctx.legal
-      .filter((a): a is Extract<GameAction, { type: 'ADVANCE_CARD' }> => a.type === 'ADVANCE_CARD')
-      .map(a => ({ a, card: findInstalled(s, a.cardInstanceId) }))
-      .filter(x => x.card && !isAgenda(x.card) && payable(1))
-      .map(x => ({ a: x.a, worth: placedCounterWorth(s, x.card!) }))
-      .sort((p, q) => q.worth - p.worth)[0];
-    if (adv) out.push(adv.a);
-  }
   return out;
 }
 

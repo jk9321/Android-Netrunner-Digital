@@ -643,7 +643,8 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
           NetrunnerDB
         </a>
         . Netrunner card text and art © Null Signal Games and/or Fantasy Flight Games. An unofficial, free fan
-        project, not produced or endorsed by Null Signal Games or Fantasy Flight Games.
+        project, not produced or endorsed by Null Signal Games or Fantasy Flight Games. We count visits with Cloudflare
+        Web Analytics, without cookies.
       </p>
       {!showOpening && mode !== 'online' && (
         <div className="md:hidden w-full sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 mt-4">
