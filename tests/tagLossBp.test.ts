@@ -227,6 +227,9 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // report-136 board 30, up 1.0%
   // One score, one sum (damageClock.ts scoreKinds: the scored agenda's own damage and Neurospike after it): 6 of 2,946 boards
   // move, at most 9.3% (report-51, -103 and -106)
+  // Botulus priced once, by its host's ice (iceValues.ts standingCost, trojanRelief): 276 of 3,035 boards move, all in the 13
+  // games whose Runner plays it: 180 with it installed (median 49%; report-20 board 18 13.6 -> 0, a rig of one Botulus on
+  // rezzed ice, whose price carries it), 96 with it in the deck (at most 16%, the average card)
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();
@@ -286,8 +289,9 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
     // 9.309704 before R-D 2c c1b (Knickknack's term reads runSuccess on the Runner's next turn, not at this board's clicks)
     // 9.514525 before cleanup lane 6 brief A (F177: the central tag punisher share takes the facedown installed ice at the
     // pool's ice share left over, so the share falls on this board's hidden ice); 9.260839 before the re-counted run pace;
-    // 9.183954 before runSuccess's pass odds read the Runner's own way past (passOdds on runPrices)
-    expect(r.now).toBeCloseTo(9.113731, 5);
+    // 9.183954 before runSuccess's pass odds read the Runner's own way past (passOdds on runPrices); 9.113731 before the
+    // deck's Botulus is priced by its host's ice (iceValues.ts trojanRelief), which lowers the card Knickknack draws
+    expect(r.now).toBeCloseTo(8.319323, 5);
     expect(r.today).toBeCloseTo(r.now, 9);
     const programs = (keepRws: boolean) => (keepRws ? rig.programs : rig.programs.filter(c => c.cardCode !== '36022'));
     const lost = (keepRws: boolean) => {

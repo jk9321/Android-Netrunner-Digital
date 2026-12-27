@@ -171,7 +171,8 @@ describe("R-D 2b item 6: a winning line's spends buy nothing in the share that w
   // Botulus counters (5) are charged at 1 - 0.25 (3.75). F245 (#99): the line spends 2 of Botulus's 3 counters on Brân's
   // two end-the-runs and lets its install-ice resolve (labels 1.5); a counter is the mean of the subroutines the 3 break,
   // dearest first, (3 + 3 + 1.5) / 3 = 2.5 (was the flat 3 cap), so the spend is 5 (was 6) and the line's worth 2.71 -> 3.46;
-  // the end (breach) and every other part are unchanged
+  // the end (breach) and every other part are unchanged. The spend is now what the host's price gets back
+  // (iceValues.ts heldRelief): 2.5 for the two counters, on HQ at its share of the Runner's runs
   it('3121 T17: the breach line charges its counters at the non-winning share', () => {
     const p = JSON.parse(readFileSync(new URL('./fixtures/u7b/pin1-bran-3121-t17.json', import.meta.url), 'utf8')) as { state: GameState; ice: string };
     let s = executeAction(structuredClone(p.state), { type: 'REZ_CARD', player: 'corp', cardInstanceId: p.ice });
@@ -190,7 +191,7 @@ describe("R-D 2b item 6: a winning line's spends buy nothing in the share that w
     expect(r.parts?.breach).toBeCloseTo(8.33375, 6);
     // The parts are raw (the playout's leaf prices the board's whole spend); endWorth weights them by 1 - win
     const q = r.parts!;
-    expect(q.counters).toBeCloseTo(5, 6);
+    expect(q.counters).toBeCloseTo(2.5, 6);
     expect(q.win).toBeCloseTo(0.25, 6);
     expect(q.sure).toBe(false);
     expect(r.worth).toBeCloseTo(q.breach - (1 - q.win) * (q.money + q.clicks + q.damage + q.tags + q.counters + q.lostCards + q.labels + q.corpMoney) - q.outside, 9);

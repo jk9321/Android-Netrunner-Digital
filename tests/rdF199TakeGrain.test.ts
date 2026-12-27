@@ -26,6 +26,9 @@
  * every other board, line, end and end-board count as before.
  * Damage "when your turn begins" out of the Runner's own turn (answers.ts turnStartDamage; the core deck's Clearinghouse):
  * D1 -8.199 to -8.104; every other board, line, end and end-board count as before.
+ * Botulus priced once, by its host's ice (iceValues.ts standingCost, trojanRelief); on the saved board its host is on a server
+ * the Runner has little to run for): savedHq -3.072 to -3, savedRemote2 -2.722 to -2.625, D1 -16.595 to -15.893; every other
+ * board, line, end and end-board count as before.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -96,7 +99,7 @@ function same(name: string, s: GameState, server = 'remote-9'): number {
 describe('F199 option 3c: the Corp take walks the free cards at a coarser grain', () => {
   it('the saved board (deal 1142 T13): HQ keeps worth and line to the bit, 10,311 end boards against 26,968', () => {
     expect(BETA.savedHq.endBoards).toBe(26968);
-    expect(BETA.savedHq.worth).toBe(-3.072414639042497);
+    expect(BETA.savedHq.worth).toBe(-3);
     const on = ask(saved(), 'hq');
     expect(on.w).toBeLessThanOrEqual(11000);
     expect(on.dropped).toBeGreaterThan(0);

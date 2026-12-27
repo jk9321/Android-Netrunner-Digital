@@ -277,6 +277,8 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // remotes with a bare Humanoid Resources (bug-report-2-turn17 2.07 -> 3.77, humanoid-resources-idle 2.27 -> 4.04)
   // The scored agenda's own damage and Neurospike after a score in the damage clock (damageClock.ts scoreKinds): re-recorded,
   // 1 of 127 moves (asset-cover-r39-t6 remote-1 3.12 -> 1.78)
+  // Botulus priced once, by its host's ice (iceValues.ts standingCost, trojanRelief): re-recorded, 11 of 127 move by at
+  // most 3.7%, on the two boards whose Runner plays it (asset-cover-r39-t6, bug-report-4-turn13)
   it("serverValue with no purse gives today's answer exactly (the Corp side's condition; values recorded at beta e1efe7e, re-recorded at part 7)", () => {
     const golden: Record<string, Record<string, number>> = JSON.parse(readFileSync(new URL('./fixtures/w2/server-value-golden.json', import.meta.url), 'utf8'));
     expect(Object.keys(golden).length).toBeGreaterThan(20);
@@ -371,16 +373,16 @@ describe("R-C1 W2 bar 6: the walk asked again keeps its plan's way past (the re-
     expect(first(b['1'], 'hq')).toEqual({ broken: [1], botulus: 0, clicks: 0, plan: '1' });
   });
 
-  it("Brân 1.0 on the remote (deal 1141): at the encounter's start nothing is broken under round 1 (round 0: Rising Tide breaks all three); after its three boosts all three (no Botulus counter)", () => {
+  it("Brân 1.0 on the remote (deal 1141): at the encounter's start Botulus's counters break the last two; after Rising Tide's three boosts are paid it breaks all three (no Botulus counter)", () => {
     const b = boards('reask-1141-bran.json');
     // R-D 2e: the Corp is LEO Construction, its end unused (trash Brân 1.0: end the run); the walk would read the run as
     // ended at the server and break nothing. Spent here (its turn flag), so the pin keeps reading the re-ask class
     for (const k of ['0', '3']) b[k].turnFlags = { ...b[k].turnFlags, [abilityUsedKey(b[k].corp.identity.instanceId, 0)]: 1 };
     expect(b['3'].runner.credits).toBe(b['0'].runner.credits - 3);
-    // Learned round 1 part 7 (pin-gate triage D #72): under the Runner's shipped round 1 table the line at the encounter's
-    // start breaks nothing (the three boosts not yet paid: Brân lets the run end); after the boosts are paid it breaks all
-    // three (the boosts are sunk: consistent)
-    expect(first(b['0'], 'remote-5')).toEqual({ broken: [], botulus: 0, clicks: 0 });
+    // The two counters are charged what Brân's price gets back without them (iceValues.ts heldRelief: the next turn places
+    // one again), so they break the two End the run; after the boosts are paid it breaks all three with Rising Tide (the
+    // boosts are sunk: consistent)
+    expect(first(b['0'], 'remote-5')).toMatchObject({ broken: [1, 2], botulus: 2, clicks: 0 });
     expect(first(b['3'], 'remote-5')).toEqual({ broken: [0, 1, 2], botulus: 0, clicks: 0, plan: '3' });
   });
 

@@ -649,8 +649,7 @@ describe('AI code health (audit guards)', () => {
       },
       iceCost: {
         'iceValues.ts#iceWorthOf': "the Runner's guess for unrezzed ice in its own view",
-        'iceValues.ts#standingCost': `${CORP}, and the Runner's view of a rezzed ice: its standing price (iceWorthOf, iceBreaks, breakCostAt, countRezBudget)`,
-        'iceValues.ts#costWith': "standingCost's and trojanRelief's: the same price with and without a trojan's counters",
+        'iceValues.ts#stopOrCost': `${CORP}, and the Runner's view of a rezzed ice: standingCost's price (iceWorthOf, iceBreaks, breakCostAt, countRezBudget) and trojanRelief's, with and without a trojan's counters`,
         'iceValues.ts#trojanRelief': "what a trojan takes off a standing price, at most the guess for unrezzed ice; the walk reads it only for counters spent and cards lost (heldRelief), never as an ice's price on the run",
         'iceValues.ts#placedIceWorth': `${CORP}: an ice in R&D, priced installed (V4's deckPlayedWorth through placedIce, Corp view only)`,
         'iceValues.ts#protects': CORP,

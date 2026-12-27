@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { rigCardLost, runnerRigValue } from '../src/ai/evaluate';
-import { inDecision } from '../src/ai/handValues';
+import { inDecision } from './helpers/pricing'; // the side set, as in play: the average draw is the decision root's on both boards
 import { cardDef } from '../src/core';
 import type { CardInstance, GameState } from '../src/core';
 

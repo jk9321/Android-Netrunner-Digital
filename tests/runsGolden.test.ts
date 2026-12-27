@@ -49,6 +49,9 @@
  * lines (189 of them with Audrey v2 as the breaker), median 0.05; re-recorded the same way.
  * Audrey v2's counters by the step (counterValues.ts counterSteps: the first 10, later ones 0, was 1.5 each): every row she
  * breaks on moves (38 rows); re-recorded the same way.
+ * Botulus priced once, by its host's ice (iceValues.ts standingCost, trojanRelief)): the table's Runner deck
+ * holds it, so the average card its damage and draw prices read moves: 51 of 58 rows, 1,330 of 5,336 lines (median 0.22, at
+ * most 0.88; none with Botulus out of that deck); re-recorded the same way (the fault rows kept as they were).
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
