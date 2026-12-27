@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
-import { rigCoverage, runnerRigValue, runsOnCounters } from '../src/ai/evaluate';
-import { inDecision } from '../src/ai/handValues';
+import { openingsLeft, rigCoverage, runnerRigValue, runsOnCounters } from '../src/ai/evaluate';
+import { inDecision, playedWorth } from '../src/ai/handValues';
 import { createCardInstance, createInitialGameState, type GameState } from '../src/core';
 import { STANDARD_HELD_BACK, STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 import { deckGameSetup } from '../src/data/decks';
@@ -91,5 +91,18 @@ describe('a breaker that runs on hosted counters covers what they still open', (
     expect(two.share).toBeCloseTo(2 * one.share, 9);
     expect(twelve.full).toBe(true);
     expect(thirteen.worth - twelve.worth).toBeCloseTo(1, 9);
+  });
+
+  it('a copy that has been in play is worth what a new one is from the heap, the grip and the stack: it comes back with a full load', () => {
+    for (const code of [C.propeller, C.revolver]) for (const zone of ['heap', 'grip', 'stack'] as const) {
+      const price = (installedTurn?: string) => {
+        const s = board([C.palisade, C.palisade]);
+        const card = { ...createCardInstance(s, code), installedTurn, tokens: {} };
+        s.runner[zone].push(card);
+        return inDecision(s, 'runner', () => [playedWorth(s, card), openingsLeft(s, card)]);
+      };
+      expect(price('1-runner'), `${code} ${zone}`).toEqual(price());
+      expect(price()[1]).toBeGreaterThan(1);
+    }
   });
 });
