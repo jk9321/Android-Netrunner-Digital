@@ -1,10 +1,11 @@
 import { GameState } from '../../core';
+import { counters } from '../../core/engine/cardEffects';
 import { turnKey } from '../../core/engine/helpers';
 import { tsakhiaChosenKey, tsakhiaPending } from '../../core/engine/flags';
 import { runnerPorts } from '../runnerPorts';
 import { cardRate, flatlineWorth } from '../valueModel';
 import { accessWorth, counterWorthOf, lock, PACE, perTurn, runSuccess, sabotageWorth } from '../effectValues';
-import { coreSlotWorth, coreStep, damageAfterClock, damageWorth, survivesClock } from '../damageClock';
+import { handSlotGain, coreStep, damageAfterClock, damageWorth, handSlotTurn, survivesClock } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { turnStartDamage } from './answers';
 import { CardAI, TagUse } from './types';
@@ -166,12 +167,18 @@ export const PARHELION: Record<string, CardAI> = {
   '33078': {
     takesFromRd: true,
     // Up to 3 counters a breach of R&D, an access each (its prompt stays with the generic scorer)
-    breachAccess: { servers: ['rd'], counter: 'power', most: 3 },
+    // A counter on each successful HQ run; up to 3 spent on each R&D breach
+    breachAccess: {
+      servers: ['rd'],
+      counter: 'power',
+      most: 3,
+      stock: { placed: state => PACE.runs * PACE.hqShare * runSuccess(state, 'hq'), breaches: state => PACE.runs * PACE.rdShare * runSuccess(state, 'rd') },
+    },
     synergy: { gives: { rd: 1.5 }, wants: { hq: 1 }, when: ['successfulRun'] },
     value: { rig: 1.5 },
     // A counter on each successful HQ run, each an R&D card
     runner: (state, code) => perTurn(state, PACE.runs * PACE.hqShare * runSuccess(state, 'hq') * counterWorthOf(state, code, 'power'), 'runner'),
-    counters: { power: state => accessWorth(state, 'rd') }, // An R&D access
+    counters: { power: state => accessWorth(state, 'rd') }, // One spent: an R&D access (a held one: counterSteps' stock step)
   },
   // Zenit Chip JZ-2MJ
   '33079': {
@@ -209,7 +216,9 @@ export const PARHELION: Record<string, CardAI> = {
     value: { rig: 1 },
     // Its counters are the hand size (+1 each), priced on the board; the meat damage is paid as it installs
     runner: () => 0,
-    counters: { power: state => coreSlotWorth(state) }, // A hand slot
+    // A hand slot each, priced together (the first ones win back core damage) and shared evenly, so all of them add up to
+    // the card's worth; the 2 it installs with while it holds none. One counter more or less reads the mean (approximation)
+    counters: { power: (state, card) => { const n = counters(card, 'power') || 2; return handSlotGain(state, n) / n; } },
   },
   // Basilar Synthgland 2KVJ
   '33086': {
@@ -351,7 +360,7 @@ export const PARHELION: Record<string, CardAI> = {
       const slot = counterWorthOf(state, code, 'power');
       return { keep: Math.max(0.3, slot + perTurn(state, 2 * slot, risk) - cost) };
     },
-    counters: { power: state => coreSlotWorth(state) }, // -1 maximum hand size
+    counters: { power: state => handSlotTurn(state) }, // -1 maximum hand size, a slot a turn while the asset stays
   },
   // Reaper Function
   '33107': {

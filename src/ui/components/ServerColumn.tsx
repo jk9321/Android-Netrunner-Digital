@@ -454,7 +454,7 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
       data-server-target={serverTarget ? 'true' : undefined}
       title={serverTarget?.title}
       style={{ minWidth: server.ice.length > 0 ? 'calc(var(--card-h) + 0.75rem)' : 'calc(var(--card-w) + 0.75rem)' }}
-      className={`${mirrored ? 'mt-auto ' : ''}relative shrink-0 flex flex-col items-center gap-1.5 border rounded-[9px] px-2 pt-1.5 pb-2 transition-all duration-200 ${
+      className={`${mirrored ? 'mt-auto ' : ''}relative shrink-0 flex flex-col items-center gap-1.5 border rounded-[9px] px-2 pt-1.5 pb-2 transition-[background-color,border-color,box-shadow,opacity,transform] duration-200 ${
         isHighlighted
           ? 'prompt-server-target bg-[#070b12]/80'
           : serverTarget

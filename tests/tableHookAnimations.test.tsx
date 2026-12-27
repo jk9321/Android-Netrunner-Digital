@@ -983,7 +983,8 @@ describe('Wired TableHooks animations', () => {
       sWin.winReason = 'Runner scored 7 agenda points!';
 
       const winFx = emitTableFx(prevWin, sWin, 'corp');
-      expect(winFx.gameOverHoldMs).toBeGreaterThan(1000);
+      expect(winFx.gameOverHoldMs).toBeGreaterThanOrEqual(800);
+      expect(winFx.gameOverHoldMs).toBeLessThan(1200);
       let skippedReveal = 0;
       onGameOverReveal(() => {
         skippedReveal += 1;
@@ -1017,8 +1018,8 @@ describe('Wired TableHooks animations', () => {
     }
   });
 
-  it('20. GameOverModal renders Final Play strip and Dramatic Signal Banner -> Aperture entrance cleanly', () => {
-    const html = renderToStaticMarkup(
+  it('20. GameOverModal renders Final Play strip and all 4 bespoke victory animations cleanly', () => {
+    const flatlineHtml = renderToStaticMarkup(
       <GameOverModal
         winner="corp"
         reason="Runner flatlined"
@@ -1041,15 +1042,69 @@ describe('Wired TableHooks animations', () => {
         onMinimizedChange={() => {}}
       />,
     );
-    expect(html).toContain('data-testid="game-over-signal-banner"');
-    expect(html).toContain('FLATLINED');
-    expect(html).toContain('fx-gameover-aperture');
-    expect(html).toContain('fx-gameover-stagger-1');
-    expect(html).toContain('fx-gameover-stagger-2');
-    expect(html).toContain('fx-gameover-stagger-3');
-    expect(html).toContain('data-testid="game-over-final-play"');
-    expect(html).toContain('Fujii Asset Retrieval');
-    expect(html).toContain('Dealt 2 net damage (1 card in Grip)');
+    expect(flatlineHtml).toContain('data-testid="game-over-signal-banner"');
+    expect(flatlineHtml).toContain('data-victory-kind="flatline"');
+    expect(flatlineHtml).toContain('fx-gameover-ecg');
+    expect(flatlineHtml).toContain('NET DAMAGE · SIGNAL TERMINATED');
+    expect(flatlineHtml).toContain('FLATLINED');
+    expect(flatlineHtml).toContain('fx-gameover-aperture');
+    expect(flatlineHtml).toContain('fx-gameover-stagger-1');
+    expect(flatlineHtml).toContain('fx-gameover-stagger-2');
+    expect(flatlineHtml).toContain('fx-gameover-stagger-3');
+    expect(flatlineHtml).toContain('data-testid="game-over-final-play"');
+    expect(flatlineHtml).toContain('Fujii Asset Retrieval');
+    expect(flatlineHtml).toContain('Dealt 2 net damage (1 card in Grip)');
+
+    const runnerWinHtml = renderToStaticMarkup(
+      <GameOverModal
+        winner="runner"
+        reason="Runner scored 7 agenda points!"
+        corpScore={4}
+        runnerScore={7}
+        humanSide="runner"
+        dramaticEntrance
+        onDeckSelect={() => {}}
+        minimized={false}
+        onMinimizedChange={() => {}}
+      />,
+    );
+    expect(runnerWinHtml).toContain('data-victory-kind="runner_agenda"');
+    expect(runnerWinHtml).toContain('DATA EXTRACTION COMPLETE');
+    expect(runnerWinHtml.match(/fx-gameover-pip-lock/g)?.length).toBe(7);
+
+    const corpWinHtml = renderToStaticMarkup(
+      <GameOverModal
+        winner="corp"
+        reason="Corp scored 7 agenda points!"
+        corpScore={7}
+        runnerScore={4}
+        humanSide="corp"
+        dramaticEntrance
+        onDeckSelect={() => {}}
+        minimized={false}
+        onMinimizedChange={() => {}}
+      />,
+    );
+    expect(corpWinHtml).toContain('data-victory-kind="corp_agenda"');
+    expect(corpWinHtml).toContain('DIRECTIVE COMPLETE');
+    expect(corpWinHtml.match(/fx-gameover-corp-bar/g)?.length).toBe(7);
+
+    const deckoutHtml = renderToStaticMarkup(
+      <GameOverModal
+        winner="runner"
+        reason="Corp decked out (R&D is empty)"
+        corpScore={4}
+        runnerScore={5}
+        humanSide="runner"
+        dramaticEntrance
+        onDeckSelect={() => {}}
+        minimized={false}
+        onMinimizedChange={() => {}}
+      />,
+    );
+    expect(deckoutHtml).toContain('data-victory-kind="deckout"');
+    expect(deckoutHtml).toContain('R&amp;D DEPLETED');
+    expect(deckoutHtml.match(/fx-gameover-stack-bar/g)?.length).toBe(4);
   });
 
   it('21. Lockdown operations dock in Left-of-Archives slot (not Archives), trigger from corp-lockdown, and fly to Archives on expiry', () => {

@@ -3,7 +3,7 @@ import { stealthCredits, turnFlag } from '../../core/engine/cardEffects';
 import { cardRate } from '../valueModel';
 import { abilityUsedKey } from '../../core/engine/actions/ability';
 import { accessWorth, centralSuccess, counterWorthOf, deckCount, deckShare, lock, PACE, perTurn, priceIce, pricingIce, runShare, runSuccess } from '../effectValues';
-import { damageEachTurn, damageWorth } from '../damageClock';
+import { damageEachTurn, damageWorth, slotsWonBack } from '../damageClock';
 import { keptCountersWorth } from '../placedCounters';
 import type { RunOptions } from '../runs';
 import { extraAccessWorth } from '../breachWorth';
@@ -18,6 +18,13 @@ import { K } from '../params';
 
 /** Virtual Intelligence, P.I.: "Once per turn → [click], 1[credit]: Draw 1 card and remove 1 tag." */
 const VIC = '36009';
+const HACKERSPACE = '36006';
+/** The hand slots an installed Hackerspace gives now (the engine's own count: 2 with a companion and a connection hosted). */
+const hackerspaceSlots = (state: GameState): number => {
+  const slots = getCardScript(HACKERSPACE)?.modifiers?.handSize;
+  const self = state.runner.rig.resources.find(c => c.cardCode === HACKERSPACE);
+  return self && typeof slots === 'function' ? slots(state, self) : 0;
+};
 /** Read-Write Share's limit of hosted cards. */
 const READ_WRITE_HOSTS = 4;
 
@@ -70,10 +77,11 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   '36006': {
     synergy: { gives: { install: 1 } },
     value: { rig: 1.5 },
-    // Companions and connections a credit cheaper, +2 hand size with one of each
+    // Companions and connections a credit cheaper, +2 hand size with one of each hosted (the slots that win back core damage
+    // only while both are: the engine's own test)
     runner: state => {
       const hosts = deckCount(state, 'runner', c => cardDef(c).type_code === 'resource' && !!cardDef(c).uniqueness && /companion|connection/i.test(cardDef(c).keywords ?? ''));
-      return Math.min(3, hosts) * 0.8 + (hosts >= 2 ? 0.6 * cardRate(state, 'runner', 'now') : 0);
+      return Math.min(3, hosts) * 0.8 + (hosts >= 2 ? 0.6 * cardRate(state, 'runner', 'now') : 0) + slotsWonBack(state, hackerspaceSlots(state));
     },
   },
   // Nurse Hạnh

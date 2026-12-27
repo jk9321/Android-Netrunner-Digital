@@ -42,7 +42,8 @@ const labels = labelSet();
 // HQ and R&D read by the count; re-recorded the same way. Re-counted run pace (scripts/odds-recount.ts):
 // 24 labels move; re-recorded the same way. The played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT):
 // 19 labels move; re-recorded the same way. R-397 (the clock pays drawn hits off from the credits the certain ones
-// leave, payOff): 22 labels move (damage, tag and draw labels); re-recorded the same way
+// leave, payOff): 22 labels move (damage, tag and draw labels); re-recorded the same way. R-476 (HQ and R&D at the pool's
+// odds, hiddenPool.ts zoneAgendaOdds): 15 of 104 labels move; re-recorded the same way
 const FAULT_LABELS: Record<string, string> = {
   'Resolve 1 subroutine on another rezzed code gate.': 'R-10c: Mycoweb no longer lends itself its install and rez subroutines (its L1 cells, one Mycoweb: 1.5 -> 0)',
   'Give the Runner 2 tags.': 'PF3 (R-277): the tags row prices the tags the label gives (2), not one tag',

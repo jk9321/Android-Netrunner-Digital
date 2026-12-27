@@ -55,10 +55,12 @@ describe('a hosted breaker is priced at most one level deep', () => {
     // worths read the servers' new odds, and a Mayfly in the rig is now a way past the ice it breaks, so the two move by
     // different amounts (-0.0499, -0.0150; were 56.91964286275811, 57.87564286275811) and the Mayfly's worth rises
     // 0.1157 -> 0.1656. The deck's average prices a breaker by what it adds to the rig: with a Mayfly installed the Unity
-    // still in the stack adds less, so the Mayfly's own worth takes that in (0.1656 -> -0.0907)
-    expect(runnerRigValue(hangState(0))).toBe(56.86976786275811);
+    // still in the stack adds less, so the Mayfly's own worth takes that in (0.1656 -> -0.0907). R-476 (the pool's odds for
+    // HQ and R&D, hiddenPool.ts zoneAgendaOdds): both by the same +1.273 (were 56.86976786275811, 57.6812700101501); the
+    // Mayfly's worth unchanged
+    expect(runnerRigValue(hangState(0))).toBe(58.143067564507135);
     clearHandCaches();
-    expect(runnerRigValue(hangState(1))).toBe(57.6812700101501);
+    expect(runnerRigValue(hangState(1))).toBe(58.954569711899126);
     clearHandCaches();
     // the one hosted Mayfly's own played worth (a difference of two rig values: under zone odds both moved by the same
     // amount, so it is the same to 1e-12, its last bits a float's)

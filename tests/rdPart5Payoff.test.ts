@@ -80,7 +80,7 @@ describe('R-D Part 5: a money run event\'s payoff on the success end board', () 
   }, 60_000);
 
   // Framed as the Runner (as real play ranks). Spin Doctor's spent (cards/systemGateway.ts) reads each facedown Archives
-  // card (2 here) at archivesAgendaShare (the pool's share times ARCHIVES_CHOSEN_SHARE, 0.05 with Archives open), so
+  // card (2 here) at archivesAgendaShare (the pool's share times K.archivesOpenShare with Archives open), so
   // trashing the rezzed Spin Doctor is not worth the remote-1 run: Eru first, Clean Getaway below it. Since the damage clock
   // reads the Corp's hand chance two runs rank above the install (remote-2 2.39, R&D 2.19; Eru 2.03), so the pin is the
   // payoff's own: Clean Getaway (1.32) below the person's install

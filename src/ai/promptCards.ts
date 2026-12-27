@@ -1,13 +1,13 @@
 /**
  * The per-card answers of the prompt answers (prompts.ts todayAnswer dispatches to them): the mulligan, a trace's
- * credits, a Psi Game bid, Méliès U's secret side, the sabotage pick, PT Untaian's counter, the Corp's turn-start draw
+ * credits, Méliès U's secret side, the sabotage pick, PT Untaian's counter, the Corp's turn-start draw
  * option, the Archives shuffle, and the picks of Balanced Coverage, The Holo Man, Peer Review and IP Enforcement.
  */
-import { CardInstance, GameState, Prompt, SideCode, activePrompt, advancementRequirement, cardDef, findCardAnywhere } from '../core';
+import { CardInstance, GameState, Prompt, ServerState, SideCode, activePrompt, advancementRequirement, cardDef, findCardAnywhere } from '../core';
 import { certainHandCards } from '../core/engine/helpers';
 import { evaluate } from './evaluate';
 import { CARDS } from './cards';
-import { PACE, placedCounterWorth } from './effectValues';
+import { PACE, nextTurnDraw, placedCounterWorth } from './effectValues';
 import { RunnerMemory } from './runs';
 import { corpPorts } from './corpPorts';
 import { availableCredits } from '../core/engine/cardEffects';
@@ -75,29 +75,6 @@ function traceEnd(after: GameState | null, memory: RunnerMemory | undefined): Ga
     after = simulate(after, answerPrompt(after, next.side, next.side === 'runner' ? memory : undefined));
   }
   return after;
-}
-
-/**
- * Psi Game bid (rules 10.14): neither side may see the
- * other's bid, so the AI mixes. The Corp wants the bids to differ and the
- * Runner wants them to match; with both paying their bid, cheap bids come up
- * more often (0: 45%, 1: 35%, 2: 20%), spread by the game, turn and side so
- * a human can't read it, and never more than the side can pay.
- */
-export function psiBid(state: GameState, side: SideCode, options: string[]): string {
-  const weights: [string, number][] = (
-    [['0', 0.45], ['1', 0.35], ['2', 0.2]] as [string, number][]
-  ).filter(([id]) => options.includes(id));
-  if (weights.length === 0) return options[0];
-  const total = weights.reduce((n, [, w]) => n + w, 0);
-  let h = 2166136261;
-  for (const ch of `${state.id}:${state.turnNumber}:${side}:${state.log.length}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  let roll = (((h >>> 0) % 10000) / 10000) * total;
-  for (const [id, w] of weights) {
-    if (roll < w) return id;
-    roll -= w;
-  }
-  return weights[0][0];
 }
 
 /**
@@ -209,6 +186,22 @@ export function holoManMove(state: GameState, prompt: Extract<Prompt, { kind: 'e
     );
   let best = { id: 'no', pull: here ? pull(here) : 0 };
   for (const o of prompt.options) if (o.id !== 'no' && pull(o.id) > best.pull) best = { id: o.id, pull: pull(o.id) };
+  return best.id;
+}
+
+/**
+ * Where an upgrade that may move as the Corp's turn ends goes (Adrian Seis, Vovô Ozetti, Isaac Liberdade): the server the
+ * Runner's next turn is likeliest to take the most from (nextTurnDraw). 'no' (stay) unless another server is ahead of its
+ * own. On HQ it tells a watching player that an agenda is held, as it does on a remote: accepted.
+ */
+export function turnEndMove(state: GameState, prompt: Extract<Prompt, { kind: 'effect_choice' }>): string {
+  const self = prompt.source.instanceId;
+  const draw = (server?: ServerState) => (server ? nextTurnDraw(state, server, self) : 0);
+  let best = { id: 'no', draw: draw(Object.values(state.corp.servers).find(v => v.root.some(c => c.instanceId === self))) };
+  for (const o of prompt.options) {
+    const there = o.id === 'no' ? 0 : draw(state.corp.servers[o.id]);
+    if (there > best.draw) best = { id: o.id, draw: there };
+  }
   return best.id;
 }
 

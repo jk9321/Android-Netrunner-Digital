@@ -1,5 +1,5 @@
 import { PACE, accessWorth, perTurn, placedCounterWorth } from '../src/ai/effectValues';
-import { damageWorth } from '../src/ai/damageClock';
+import { damageWorth, handSlotGain, scoreHitAfterClock } from '../src/ai/damageClock';
 import { DrawWhen, cardRate } from '../src/ai/valueModel';
 
 const corpCard = (when: DrawWhen) => cardRate(newGame(), 'corp', when);
@@ -51,6 +51,20 @@ describe('counters are worth what they do on their card (value model step 3)', (
     expect(counterWorth(s, unhosted, 'virus')).toBe(ice.isRezzed ? 3 : 0.5);
   });
 
+  it('Hippocampic Mechanocytes: its counters add up to the hand slots they give, the first ones winning back core damage', () => {
+    for (const core of [0, 1, 2]) {
+      const s = newGame();
+      s.runner.coreDamage = core;
+      const hippo = make(s, '33085');
+      // In the grip it holds none yet: priced as the 2 it installs with
+      expect(2 * counterWorth(s, hippo, 'power')).toBeCloseTo(handSlotGain(s, 2));
+      for (const n of [2, 3, 4]) {
+        hippo.tokens.power = n;
+        expect(countersWorth(s, hippo, 'power'), `${core} core damage, ${n} counters`).toBeCloseTo(handSlotGain(s, n));
+      }
+    }
+  });
+
   it('Vantage Point: run-only credits, Lampades by the stealth credits it can use, and the Corp counters by what one does', () => {
     expect(worth('36020', 'credit')).toBeCloseTo(0.9); // Methuselah
     expect(worth('36021', 'credit')).toBeCloseTo(0.9); // Touchstone
@@ -96,7 +110,10 @@ describe('the last hand-set counter rates from what each counter turns into (Jef
   });
 
   it('Phật Gioan Baotixita: a net damage, most turns an agenda is scored or stolen', () => {
-    expect(on('35051', 'power')).toBeCloseTo(Math.min(1, 2 * PACE.agendaEvents) * damageWorth(newGame(), 1));
+    // The next score's flatline step is the damage clock's; at the chance the Corp can't score then, the whole hit
+    const s = newGame();
+    expect(on('35051', 'power')).toBeCloseTo(Math.min(1, 2 * PACE.agendaEvents) * scoreHitAfterClock(s, 1));
+    expect(scoreHitAfterClock(s, 1)).toBeLessThanOrEqual(damageWorth(s, 1));
   });
 
   it('AU Co.: two counters draw 2 of 3 cards', () => {

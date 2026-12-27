@@ -171,6 +171,8 @@ Override check (Jeff 2026-11-12): a merge that goes ahead on a borderline or fai
 ### RULE-PAIRED-BATCHES: Batches on Actions
 Batches run on GitHub Actions: `.github/workflows/ai-batch.yml` (ref = branch name or full 40-char SHA). Use paired batches: run the base first, then pass its run id as `base_run`; compare with `scripts/corp-losses-sum.mjs`. Log every batch with `scripts/batch-log.mjs`.
 
+2026-12-26: a code audit found the batch log stopped on 12-21. Runs had moved to `ai-script.yml` and were recorded in `ci-queue/ran.md` outside the repo. The rule now says where each run is recorded, and a merge's `PROJECT_STATUS.md` row names its run id. No backfill (project coordinator).
+
 ## RULE-PIN-HOLES (was in `docs/ai-process.md`; live in `docs/ai/core.md`)
 
 ### RULE-PIN-HOLES: Pin human-usable holes

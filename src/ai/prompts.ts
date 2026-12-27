@@ -1,5 +1,5 @@
 import { CardInstance, GameAction, GameState, Prompt, SideCode, activePrompt, cardDef, copyBoard, findCardAnywhere, getCardDefinition, getLegalActions, isLegalAction } from '../core';
-import { CARDS, breachAccessOf, dividendsOf } from './cards';
+import { CARDS, breachAccessOf, dividendsOf, movesItselfOf } from './cards';
 import { counterWorth } from './counterValues';
 import { PACE } from './effectValues';
 import { turnsLeft } from './cardProfiles';
@@ -20,7 +20,8 @@ import { runnerPorts } from './runnerPorts';
 import { chainStats, installChainAudit, installPlayStats, noteSwallowed, runTermStats, runnerOtherKinds } from './stepCounts';
 import { answerNames, deckLevel, freeRezSaving, guardPass, hand, settled, simulate } from './promptOutcome';
 import { ChainAt, refuseOverrun, runAfters, runAnswer, scoreAnswer, stopperPaidScore, withChainWork } from './promptChain';
-import { COHORT, PEER_REVIEW, SYNAPSE, archivesShufflePick, balancedCoverageType, holoManMove, ipEnforcementAgenda, meliesSide, mulligan, peerReviewHide, psiBid, sabotagePick, shufflesArchivesIntoRD, traceAnswer, turnStartDraw, untaianPick } from './promptCards';
+import { COHORT, PEER_REVIEW, SYNAPSE, archivesShufflePick, balancedCoverageType, holoManMove, ipEnforcementAgenda, meliesSide, mulligan, peerReviewHide, sabotagePick, shufflesArchivesIntoRD, traceAnswer, turnEndMove, turnStartDraw, untaianPick } from './promptCards';
+import { psiBid } from './psiBid';
 export { chainStats, installChainAudit, installPlayStats, runTermStats, runnerOtherKinds };
 
 /**
@@ -268,9 +269,9 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   if (prompt.kind === 'effect_choice' && isTraceStep(prompt.source.step)) {
     return { ...base, choice: { kind: 'effect_choice', optionId: traceAnswer(state, side, prompt, memory) } };
   }
-  // Psi Game (Liberation): a secret bid from a mixed strategy, never from the other side's bid
+  // A Psi Game's secret bid (10.14): drawn from the mix the stakes call for, never from the other side's bid (psiBid.ts)
   if (prompt.kind === 'effect_choice' && isPsiStep(prompt.source.step)) {
-    return { ...base, choice: { kind: 'effect_choice', optionId: psiBid(state, side, prompt.options.map(o => o.id)) } };
+    return { ...base, choice: { kind: 'effect_choice', optionId: psiBid(state, side, prompt, memory) } };
   }
   // Balanced Coverage: name the commonest non-agenda type left in R&D (the Corp knows its deck, not the order);
   // reveal it for the 2 credits (an agenda would never be named, so revealing tells the Runner little)
@@ -336,6 +337,11 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   // (one they finish counts its points), and stays put when no server has one (the board score has no sense of it)
   if (side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.cardCode === '34120' && prompt.source.step === 'move') {
     return { ...base, choice: { kind: 'effect_choice', optionId: holoManMove(state, prompt) } };
+  }
+
+  // The other upgrades that may move themselves as the Corp's turn ends: the board score prices them the same in every root
+  if (side === 'corp' && prompt.kind === 'effect_choice' && prompt.source.step === 'move' && movesItselfOf(prompt.source.cardCode)) {
+    return { ...base, choice: { kind: 'effect_choice', optionId: turnEndMove(state, prompt) } };
   }
 
   // Méliès U: the secret side is the central the Runner is likeliest to run first (its share of runs), varied by turn so it can't be read
@@ -492,7 +498,7 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
     const action = options[i];
     const score = scored(i);
     if (Number.isNaN(score)) continue;
-    if (score > bestScore || (score === bestScore && (deckTie(state, action, best) || keepsDividend(prompt, action) || keepsFacedown(prompt, action, best) || iceServerTie(state, prompt, action, best) || aimedIceTie(state, prompt, action, best, memory)))) {
+    if (score > bestScore || (score === bestScore && (deckTie(state, action, best) || keepsDividend(prompt, action) || keepsStock(prompt, action, best) || keepsFacedown(prompt, action, best) || iceServerTie(state, prompt, action, best) || aimedIceTie(state, prompt, action, best, memory)))) {
       bestScore = score;
       best = action;
     }
@@ -620,6 +626,10 @@ function installFilter(state: GameState, action: GameAction): number {
  */
 const keepsDividend = (prompt: Prompt, action: GameAction): boolean =>
   'source' in prompt && dividendsOf(prompt.source.cardCode) > 0 && action.type === 'RESOLVE_PROMPT' && action.choice.kind === 'effect_choice' && action.choice.optionId === 'no';
+
+/** A counter stock's spend prompt (CardAI breachAccess.stock): on a tie the answer that spends fewer counters wins, as a kept counter can be spent on a later breach. */
+const keepsStock = (prompt: Prompt, action: GameAction, best: GameAction | undefined): boolean =>
+  'source' in prompt && !!breachAccessOf(prompt.source.cardCode)?.stock && !!best && Number(optionOf(action)) < Number(optionOf(best));
 
 /**
  * Cohort Guidance Program's 'no' wins a tie with its 'flip': a card turned faceup is never turned back, and a flip worth

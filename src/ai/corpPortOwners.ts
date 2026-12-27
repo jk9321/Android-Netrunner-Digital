@@ -1,4 +1,4 @@
-import { letInValue } from './corp/rez';
+import { letInValue, runWorth } from './corp/rez';
 import { holdingRezIds, rezMoney } from './corp/rezMoney';
 import { runStands } from './corp/hold';
 import { runLoss } from './corp/pools';
@@ -20,6 +20,8 @@ registerCorpPorts({
   runLoss,
   // The trace bid in prompts.ts (a trace that stops the run's steals and trashes)
   letIn: state => letInValue(state),
+  // A Psi Game's bids on a successful run (psiBid.ts)
+  runWorth: state => runWorth(state),
   // The price of an ice in R&D (handValues.ts placedIce): where the clean-sheet Corp's ice steps would install it (a
   // closure: simpleCorp.ts imports this file, so the function is read when asked, not as this file loads)
   iceServers: (state, card) => rulesIceServers(state, card),

@@ -25,6 +25,8 @@ interface MobileServerSheetProps {
   onSelectCard: (card: CardInstance) => void;
   onOpenZone: (zone: ZoneId) => void;
   onClose: () => void;
+  /** Chrome theme: Obsidian Glass for Corp POV, sharp terminal for Runner POV. */
+  corpTheme?: boolean;
 }
 
 /**
@@ -41,7 +43,9 @@ export const MobileServerSheet: React.FC<MobileServerSheetProps> = ({
   onSelectCard,
   onOpenZone,
   onClose,
+  corpTheme,
 }) => {
+  const isCorpTheme = corpTheme ?? viewer === 'corp';
   const seat = useSeat();
   const server = serverId ? state.corp.servers[serverId] : undefined;
   if (!server) return null;
@@ -115,9 +119,10 @@ export const MobileServerSheet: React.FC<MobileServerSheetProps> = ({
   return (
     <MobileBottomSheet
       open
+      corpTheme={isCorpTheme}
       title={server.name}
       subtitle={subtitle}
-      accentClass="border-cyan-500/80"
+      accentClass={isCorpTheme ? 'border-sky-300/45' : 'border-cyan-500/80'}
       onClose={onClose}
       footer={footer}
       testId="mobile-server-sheet"

@@ -4,7 +4,7 @@ import { FastForward, Flag, Hand, LogOut, Menu, Settings, X } from 'lucide-react
 import { GameState, SideCode } from '../../core';
 import { GameConfig } from '../savedGame';
 import { ViewMode } from '../viewer';
-import { setSoundEnabled, soundEnabled } from '../sound';
+import { setSoundEnabled, setSoundVolume, soundEnabled, soundVolume } from '../sound';
 import { musicEnabled, setMusicEnabled, musicVolume, setMusicVolume } from '../music';
 import { animationsEnabled, setAnimationsEnabled } from '../animations';
 import { flipHotseatBoardsEnabled, setFlipHotseatBoardsEnabled } from '../boardFlip';
@@ -63,6 +63,7 @@ export function GameHeader({
 }: GameHeaderProps) {
   const isCorpTheme = themeSide === 'corp';
   const [sound, setSound] = useState(soundEnabled);
+  const [soundVol, setSoundVol] = useState(soundVolume);
   const [music, setMusic] = useState(musicEnabled);
   const [musicVol, setMusicVol] = useState(musicVolume);
   const [animations, setAnimations] = useState(animationsEnabled);
@@ -86,6 +87,10 @@ export function GameHeader({
   const handleSoundChange = (nextSound: boolean) => {
     setSoundEnabled(nextSound);
     setSound(nextSound);
+  };
+  const handleSoundVolChange = (nextVol: number) => {
+    setSoundVolume(nextVol);
+    setSoundVol(nextVol);
   };
   const handleMusicChange = (nextMusic: boolean) => {
     setMusicEnabled(nextMusic);
@@ -325,6 +330,8 @@ export function GameHeader({
                 variant="desktop"
                 sound={sound}
                 onSoundChange={handleSoundChange}
+                soundVol={soundVol}
+                onSoundVolChange={handleSoundVolChange}
                 music={music}
                 onMusicChange={handleMusicChange}
                 musicVol={musicVol}
@@ -387,6 +394,8 @@ export function GameHeader({
           onStops={onStops}
           sound={sound}
           onSoundChange={handleSoundChange}
+          soundVol={soundVol}
+          onSoundVolChange={handleSoundVolChange}
           music={music}
           onMusicChange={handleMusicChange}
           musicVol={musicVol}

@@ -13,7 +13,7 @@ import { RunnerMemory } from '../runs';
 import { runFire } from '../accessPrices';
 import { runnerTurnToBegin, runTargetNow, subroutinesDearestFirst } from '../subroutineCosts';
 import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, lock, PACE, perTurn, runSuccess, virusWait } from '../effectValues';
-import { damageAfterClock, damageWorth } from '../damageClock';
+import { damageAfterClock, damageWorth, slotsWonBack } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
 import { allottedClicks } from '../nextTurnMoney';
@@ -378,7 +378,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     synergy: { wants: { draw: 1 } },
     value: { rig: 2 },
     // +1 MU and one more card in hand (and one more point of life against damage)
-    runner: state => cardRate(state, 'runner', 'now') * 0.6,
+    runner: state => cardRate(state, 'runner', 'now') * 0.6 + slotsWonBack(state, 1),
   },
   // Mayfly
   // "When this run ends, trash this program." (breakPlans.ts breakPlans prices the trash)
@@ -604,7 +604,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Ballista
   '30062': { synergy: { gives: { ice: 1 } } },
   // Pharos
-  '30063': { synergy: { gives: { ice: 1, tags: 0.5 }, wants: { advance: 0.5 } } },
+  '30063': { counterBonus: 3, synergy: { gives: { ice: 1, tags: 0.5 }, wants: { advance: 0.5 } } },
   // Government Subsidy
   '30064': { printedGain: 15, synergy: { gives: { econ: 2 } } },
   // Retribution

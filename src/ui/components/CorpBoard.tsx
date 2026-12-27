@@ -266,6 +266,7 @@ export function CorpBoard({
         <div
           key={`collapse-${collapse.id}`}
           data-testid={`remote-collapse-${collapse.serverId}`}
+          data-auto-fit-ignore=""
           aria-hidden="true"
           style={{ ['--collapse-w' as string]: `${w}px`, height: `${h}px` }}
           className="fx-remote-collapse-slot shrink-0 pointer-events-none overflow-hidden rounded-[9px] border-2 border-dashed border-sky-400/60 bg-sky-950/20 flex flex-col items-center justify-center gap-0.5 text-[10px] font-mono uppercase tracking-wider text-sky-300/80"

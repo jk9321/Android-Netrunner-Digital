@@ -102,6 +102,7 @@ export const MobileRunSheet: React.FC<MobileRunSheetProps> = ({
       onTogglePeek={() => setPeeking(p => !p)}
       peekLabel={isCorpTheme ? 'Intrusion' : 'Run'}
       keepMountedWhilePeeking
+      corpTheme={isCorpTheme}
       zIndexClass="z-[45]"
       contentClassName="flex-1 min-h-0 flex flex-col overflow-hidden"
       testId="mobile-run-sheet"

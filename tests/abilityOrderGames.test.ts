@@ -69,10 +69,12 @@ describe('X-05: the order question does not change self-play (red team S7)', () 
   // The rez budget on the rez payments owner (iceValues countRezBudget, Mahkota's hosted credits): 8103 no longer asks;
   // 8100-8116 scanned: 8100, 8105, 8108, 8110 and 8111 ask it, 8110 and 8111 the same game without it, 8111 the shorter
   // (255 moves). The old Corp's deletion (SimpleCorpAI plays the Corp): 8111 no longer asks; 8100-8102, 8104 and 8105 scanned: 8100 and 8105 ask it
-  // (each the same game without it), 8105 the shorter (68 moves)
-  it('seed 8105, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 420_000 }, () => {
-    const before = play(8105, 'core-fashion-lab', 'core-dashing-mad', true);
-    const after = play(8105, 'core-fashion-lab', 'core-dashing-mad', false);
+  // (each the same game without it), 8105 the shorter (68 moves). R-476 (HQ and R&D at the pool's odds, hiddenPool.ts
+  // zoneAgendaOdds): 8105 no longer asks; 8100-8108 and 8110 scanned: 8106 and 8108 ask it (each the same game without it),
+  // 8108 the shorter (191 moves)
+  it('seed 8108, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 420_000 }, () => {
+    const before = play(8108, 'core-fashion-lab', 'core-dashing-mad', true);
+    const after = play(8108, 'core-fashion-lab', 'core-dashing-mad', false);
     expect(before.asked).toBe(0);
     expect(after.asked).toBeGreaterThan(0);
     expect(after.moves).toEqual(before.moves);

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { answerPrompt } from '../src/ai/prompts';
-import { psiBid } from '../src/ai/promptCards';
 import { bestBreakPlan } from '../src/ai/breakPlans';
 import { knownSubroutineCost } from '../src/ai/subroutineCosts';
 import { giveCard, installIceForTest, installProgramForTest, newGame, scoreForTest, startRunnerTurn } from './helpers';
@@ -20,16 +19,6 @@ function program(s: GameState, code: string) {
 }
 
 describe('Liberation AI', () => {
-  it('Psi Games: bids from a mix, only what it can pay, and never from the other side', () => {
-    const bids = new Set<string>();
-    for (let seed = 1; seed <= 40; seed++) {
-      const s = newGame(seed);
-      bids.add(psiBid(s, 'corp', ['0', '1', '2']));
-    }
-    expect([...bids].sort()).toEqual(['0', '1', '2']);
-    expect(psiBid(newGame(), 'runner', ['0'])).toBe('0');
-  });
-
   it('Audrey v2: breaks with virus counters, and trashes grip cards for strength', () => {
     const s = newGame();
     startRunnerTurn(s);

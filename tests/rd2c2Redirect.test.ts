@@ -120,21 +120,23 @@ describe('R-D 2c-2: the redirect is the walk\'s node', () => {
   // Before 2c-2 the chain answered "no" from one dealt R&D (Archives 25.27, R&D 21.96, HQ 21.77 on its board scale;
   // r-d/2c2/baker-prompt-2001-t12.txt): R-230's Baker case
   // Zone odds (hiddenPool.ts zoneAgendas): the Corp at 5 points with 3 cards in HQ, 0.77 of HQ's 2 unseen cards are
-  // agendas by the count (0.38 a card, R&D 0.15, pooled 0.16), and the walk's line is HQ; the prompt is answered from it
-  it('M4: Baker\'s prompt on NRDB 2001 T12 is answered from the walk\'s line: HQ', () => {
+  // agendas by the count (0.38 a card, R&D 0.15, pooled 0.16), and the walk's line was HQ. R-476 (the pool's odds for HQ
+  // and R&D, hiddenPool.ts zoneAgendaOdds): HQ and R&D read 0.16 a card, R&D's line is worth more, and the prompt is
+  // answered R&D (the truth: HQ's 3 cards hold no agenda, R&D 5 of 28)
+  it('M4: Baker\'s prompt on NRDB 2001 T12 is answered from the walk\'s line: R&D', () => {
     const s = JSON.parse(readFileSync(new URL('./fixtures/rd2c2/baker-2001-t12.json', import.meta.url), 'utf8')) as GameState;
     const view = runnerDecisionView(s);
     const a = asSide('runner', () => inDecision(view, 'runner', () => runLine(view, 'archives', inRunOptions(view, undefined))));
-    expect(a.line).toEqual([{ kind: 'redirect', server: 'hq' }]);
+    expect(a.line).toEqual([{ kind: 'redirect', server: 'rd' }]);
     // Learned round 1 part 7 (pin-gate triage V #15): still R&D; the line's worth under the Runner's shipped round 1 table is
     // 1.32 (2.63 at round 0). Learned round 2 (triage V): still R&D, 1.33 under the round 2 table
     // Zone odds: HQ's line is worth 3.03. The damage clock's certain hits: 2.97, the Runner knows the advanced Clearinghouse
     // (1 net damage when the Corp's turn begins) and the line's damage is priced on the grip less that hit. The played cards
     // weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): 1.75, still the redirect to HQ. The clock
-    // on the Corp's hand chance: 1.87, still the redirect to HQ
-    expect(a.worth).toBeCloseTo(1.8655, 3);
+    // on the Corp's hand chance: 1.87, still the redirect to HQ. R-476: R&D's line, 1.42
+    expect(a.worth).toBeCloseTo(1.4226, 3);
     const pick = createAgent('runner', 'normal').chooseAction(structuredClone(s));
-    expect(pick).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'hq' } });
+    expect(pick).toMatchObject({ type: 'RESOLVE_PROMPT', choice: { kind: 'effect_choice', optionId: 'rd' } });
   });
 
   // Commit 3 (red team S4): in the run, the server it breaches is breachedServer's (runs.ts: breachInstead, else the

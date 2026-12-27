@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { CardInstance, SideCode, activePrompt, isHidden } from './core';
 import { SeatContext } from './ui/seat';
-import { DEFAULT_CORP_DECK, DEFAULT_RUNNER_DECK } from './data/decks';
+import { DeckList, DEFAULT_CORP_DECK, DEFAULT_RUNNER_DECK } from './data/decks';
 import { GameConfig, SavedGame, clearSavedGame } from './ui/savedGame';
 import { randomSeed, startingGame } from './ui/gameStart';
 import { GameController, useGameController } from './ui/useGameController';
@@ -17,6 +17,13 @@ import { CreditHoldBar } from './ui/components/CreditHoldBar';
 import { ZoneId, zoneContents } from './ui/components/ZoneViewer';
 import { TabletopHoverContext } from './ui/tabletopHover';
 import { preloadCardImages } from './ui/components/CardArtImage';
+import {
+  BoardBootStage,
+  BoardEntranceOverlay,
+  EntranceOriginRects,
+  collectGameStartArtUrls,
+  shouldPlayBoardEntrance,
+} from './ui/components/BoardEntranceOverlay';
 import { runDestinationLabel } from './ui/cardLabels';
 import { getCardBackUrl, getCardFaceImageUrl } from './data/cards';
 import { GameHeader } from './ui/components/GameHeader';
@@ -32,9 +39,9 @@ import { SubroutineToastStack, TabletopFxStage } from './ui/components/TableFxOv
 import { PromptPanel, isPromptDockable } from './ui/components/PromptPanel';
 import { RunOverlay } from './ui/components/RunOverlay';
 import { AccessedPanel } from './ui/components/AccessedPanel';
-import { showAlert, showConfirm } from './ui/components/Dialog';
+import { setDialogThemeSide, showAlert, showConfirm } from './ui/components/Dialog';
 import { MotionConfig } from 'framer-motion';
-import { useAnimationsEnabled } from './ui/animations';
+import { shouldReduceMotion, useAnimationsEnabled } from './ui/animations';
 import { useFlipHotseatBoards } from './ui/boardFlip';
 import { GameStateContext } from './ui/liveValues';
 import { stopMusic, updateMusic } from './ui/music';
@@ -46,7 +53,10 @@ import { MobilePromptSheet } from './ui/mobile/MobilePromptSheet';
 import { isMobileViewport, useIsTouchDevice, useViewportMode } from './ui/mobile/useViewportMode';
 
 /** What the app shows: the start screen (maybe joining from an invite link), a local game, or an online one. */
-type Screen = { kind: 'start'; joinCode: string | null } | { kind: 'local'; config: GameConfig } | { kind: 'online'; session: OnlineSession };
+type Screen =
+  | { kind: 'start'; joinCode: string | null }
+  | { kind: 'local'; config: GameConfig; entranceOrigins?: EntranceOriginRects }
+  | { kind: 'online'; session: OnlineSession; myDeck?: DeckList };
 
 /**
  * Where the app opens: an invite link (/play/K7QM-2X) on Join with the code
@@ -118,16 +128,20 @@ export default function App() {
           joinCode={screen.joinCode}
           opening={firstLoad}
           onLeaveLink={homeAddress}
-          onStart={(corpDeck, runnerDeck, ai, difficulty) => {
+          onStart={(corpDeck, runnerDeck, ai, difficulty, entranceOrigins) => {
             const next = { corp: corpDeck.id, runner: runnerDeck.id };
             setLastDecks(next);
             saveLastDecks(next);
-            setScreen({ kind: 'local', config: { seed: randomSeed(), corpDeck, runnerDeck, ai, difficulty } });
+            setScreen({
+              kind: 'local',
+              config: { seed: randomSeed(), corpDeck, runnerDeck, ai, difficulty },
+              entranceOrigins,
+            });
           }}
-          onOnline={session => {
+          onOnline={(session, myDeck) => {
             saveSession(session);
             homeAddress();
-            setScreen({ kind: 'online', session });
+            setScreen({ kind: 'online', session, myDeck });
           }}
         />
       </MotionConfig>
@@ -139,6 +153,7 @@ export default function App() {
         <OnlineGame
           key={screen.session.code}
           session={screen.session}
+          myDeck={screen.myDeck}
           onLeave={forget => {
             if (forget) clearSession();
             toStart();
@@ -154,6 +169,7 @@ export default function App() {
         key={config.seed}
         config={config}
         saved={start.saved?.config.seed === config.seed ? start.saved : null}
+        entranceOrigins={screen.entranceOrigins}
         onNewGame={() => {
           clearSavedGame();
           // Drop ?seed=... so a reload doesn't restart the old deal
@@ -184,18 +200,30 @@ export default function App() {
 function LocalGame({
   config,
   saved,
+  entranceOrigins,
   onNewGame,
   onRematch,
   onSwapSides,
 }: {
   config: GameConfig;
   saved: SavedGame | null;
+  entranceOrigins?: EntranceOriginRects;
   onNewGame: () => void;
   onRematch: () => void;
   onSwapSides?: () => void;
 }) {
   const ctl = useGameController(config, saved);
-  return <GameScreen ctl={ctl} config={config} onNewGame={onNewGame} onRematch={onRematch} onSwapSides={onSwapSides} />;
+  return (
+    <GameScreen
+      ctl={ctl}
+      config={config}
+      resumedFromSave={saved !== null}
+      entranceOrigins={entranceOrigins}
+      onNewGame={onNewGame}
+      onRematch={onRematch}
+      onSwapSides={onSwapSides}
+    />
+  );
 }
 
 /**
@@ -204,7 +232,15 @@ function LocalGame({
  * player joins). A seat taken by another tab, a room that is gone or a new
  * version of the game replace the table with a notice.
  */
-function OnlineGame({ session, onLeave }: { session: OnlineSession; onLeave: (forgetSeat: boolean) => void }) {
+function OnlineGame({
+  session,
+  myDeck,
+  onLeave,
+}: {
+  session: OnlineSession;
+  myDeck?: DeckList;
+  onLeave: (forgetSeat: boolean) => void;
+}) {
   const [table] = useState(
     () =>
       new OnlineTable(session, {
@@ -247,12 +283,20 @@ function OnlineGame({ session, onLeave }: { session: OnlineSession; onLeave: (fo
       />
     );
   }
-  return <OnlineTableScreen table={table} onLeave={() => onLeave(true)} />;
+  return <OnlineTableScreen table={table} myDeck={myDeck} onLeave={() => onLeave(true)} />;
 }
 
-function OnlineTableScreen({ table, onLeave }: { table: OnlineTable; onLeave: () => void }) {
+function OnlineTableScreen({
+  table,
+  myDeck,
+  onLeave,
+}: {
+  table: OnlineTable;
+  myDeck?: DeckList;
+  onLeave: () => void;
+}) {
   const ctl = useOnlineController(table);
-  return <GameScreen ctl={ctl} config={null} onNewGame={onLeave} />;
+  return <GameScreen ctl={ctl} config={null} myDeck={myDeck} onNewGame={onLeave} />;
 }
 
 /** Tracks whether the viewport matches Tailwind's `lg:` desktop breakpoint (1024px+), where the right sidebar is visible. */
@@ -276,6 +320,9 @@ function useIsDesktop(): boolean {
 function GameScreen({
   ctl: rawCtl,
   config,
+  myDeck,
+  resumedFromSave = false,
+  entranceOrigins,
   onNewGame,
   onRematch,
   onSwapSides,
@@ -283,6 +330,12 @@ function GameScreen({
   ctl: GameController;
   /** The local game's settings; null online. */
   config: GameConfig | null;
+  /** Online game: the local player's own deck (never the opponent's) for start-of-game art warming. */
+  myDeck?: DeckList;
+  /** True when resuming a saved local game on page reload (skips start-of-game entrance). */
+  resumedFromSave?: boolean;
+  /** Viewport rects of the Deck Picker's two chosen deck cards for the seamless picker -> aperture glide. */
+  entranceOrigins?: EntranceOriginRects;
   onNewGame: () => void;
   /** Local games only. */
   onRematch?: () => void;
@@ -324,6 +377,23 @@ function GameScreen({
   const [tabletCardId, setTabletCardId] = useState<string | null>(null);
   const [zone, setZone] = useState<ZoneId | null>(null);
   const zoneView = zone ? zoneContents(zone, gameState, viewer) : null;
+  const [startPreloadUrls] = useState<string[]>(() =>
+    collectGameStartArtUrls(
+      gameState.corp.identity,
+      gameState.runner.identity,
+      config ? [config.corpDeck, config.runnerDeck] : [myDeck],
+    ),
+  );
+  const [showEntrance, setShowEntrance] = useState<boolean>(() =>
+    shouldPlayBoardEntrance(gameState, resumedFromSave, shouldReduceMotion()),
+  );
+  const [bootStage, setBootStage] = useState<BoardBootStage | null>(() => (showEntrance ? 'standby' : null));
+
+  // When the entrance overlay isn't running (resumed game or reduced motion), still warm the match decks once on mount
+  useEffect(() => {
+    if (!showEntrance) preloadCardImages(startPreloadUrls);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // A new viewer at the screen (pass and play hands over): nothing the last one was looking at stays up
   useEffect(() => {
     setInspectedCard(null);
@@ -480,6 +550,9 @@ function GameScreen({
   // and follows the active player in Pass & Play (hotseat).
   const chromeSide: SideCode =
     humanSide ?? (viewMode === 'corp' || viewMode === 'runner' ? viewMode : activePlayer);
+  useEffect(() => {
+    setDialogThemeSide(chromeSide);
+  }, [chromeSide]);
   const corpDockActions = !sidebarDocked && corpHandDocked && activePlayer === 'corp' && corpCanAct;
   const runnerDockActions = !sidebarDocked && runnerHandDocked && activePlayer === 'runner' && runnerCanAct;
   const accessedDocked = isDesktop && ctl.accessed.length > 0 && !ctl.handoffTo;
@@ -614,6 +687,7 @@ function GameScreen({
           />
         ) : (
         <div
+          data-board-boot={showEntrance && tableAnimationsOn && bootStage ? bootStage : undefined}
           className="min-h-screen lg:h-screen lg:overflow-hidden text-slate-100 flex flex-col font-mono selection:bg-cyber-neonYellow selection:text-black"
         >
           <GameHeader
@@ -802,6 +876,7 @@ function GameScreen({
                         onInspect={setInspectedCard}
                         onClose={ctl.clearAccessed}
                         docked
+                        themeSide={chromeSide}
                       />
                     )}
                     <div
@@ -948,6 +1023,23 @@ function GameScreen({
             themeSide={chromeSide}
           />
         </div>
+        )}
+        {showEntrance && tableAnimationsOn && (
+          <BoardEntranceOverlay
+            corpIdentity={corp.identity}
+            runnerIdentity={runner.identity}
+            corpDeckName={config?.corpDeck.name ?? (myDeck?.side === 'corp' ? myDeck.name : undefined)}
+            runnerDeckName={config?.runnerDeck.name ?? (myDeck?.side === 'runner' ? myDeck.name : undefined)}
+            playerSide={chromeSide}
+            corpOnBottom={corpOnBottom}
+            preloadUrls={startPreloadUrls}
+            originRects={entranceOrigins}
+            onBootStageChange={setBootStage}
+            onDone={() => {
+              setBootStage(null);
+              setShowEntrance(false);
+            }}
+          />
         )}
       </SeatContext.Provider>
     </GameStateContext.Provider>

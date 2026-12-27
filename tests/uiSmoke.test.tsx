@@ -533,6 +533,8 @@ describe('UI component smoke renders', () => {
     const state = newGame();
     const unicedHtml = renderToStaticMarkup(<ServerColumn server={state.corp.servers.archives} activePlayer="runner" />);
     expect(unicedHtml).toContain('min-width:calc(var(--card-w) + 0.75rem)');
+    expect(unicedHtml).not.toContain('transition-all duration-200');
+    expect(unicedHtml).toContain('transition-[background-color,border-color,box-shadow,opacity,transform]');
 
     const ice = state.corp.hq.pop()!;
     state.corp.servers.hq.ice.push(ice);
@@ -660,7 +662,24 @@ describe('UI component smoke renders', () => {
     );
     expect(dockedAccessed).toContain('data-testid="accessed-panel"');
     expect(dockedAccessed).toContain('lg:order-2');
+    expect(dockedAccessed).toContain('Accessed this run (1)');
+    expect(dockedAccessed).toContain('font-mono');
     expect(dockedAccessed).not.toContain('fixed right-3 bottom-3');
+
+    const corpAccessed = renderToStaticMarkup(
+      <AccessedPanel
+        cards={[{ code: '30001' }, {}]}
+        onInspect={() => {}}
+        onClose={() => {}}
+        docked
+        themeSide="corp"
+      />,
+    );
+    expect(corpAccessed).toContain('corp-glass-panel');
+    expect(corpAccessed).toContain('border-rose-400/50');
+    expect(corpAccessed).toContain('font-corp');
+    expect(corpAccessed).toContain('Breach Audit · 2 files accessed');
+    expect(corpAccessed).not.toContain('Accessed this run');
   });
 
   it('mirrors ServerColumn and RigView for Corp-on-bottom view and persists the hotseat flip toggle', () => {
@@ -693,6 +712,8 @@ describe('UI component smoke renders', () => {
         variant="desktop"
         sound
         onSoundChange={() => {}}
+        soundVol={0.75}
+        onSoundVolChange={() => {}}
         music
         onMusicChange={() => {}}
         musicVol={0.5}
@@ -705,6 +726,9 @@ describe('UI component smoke renders', () => {
     );
     expect(withFlipHtml).toContain('Flip boards at turn end');
     expect(withFlipHtml).toContain('data-testid="setting-flip-hotseat"');
+    expect(withFlipHtml).toContain('SFX volume');
+    expect(withFlipHtml).toContain('75%');
+    expect(withFlipHtml).toContain('data-testid="setting-sound-volume"');
     expect(withFlipHtml).toContain('data-testid="setting-music-track"');
     expect(withFlipHtml).toContain('data-testid="setting-music-next"');
 
@@ -1192,6 +1216,7 @@ describe('UI component smoke renders', () => {
         onToggleFavorite={() => {}}
         onCopyDeck={() => {}}
         onEditDeck={() => {}}
+        onDeleteDeck={() => {}}
         onViewDeck={() => {}}
         onNewDeck={() => {}}
         onScrollList={() => {}}

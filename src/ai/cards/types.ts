@@ -450,9 +450,15 @@ export interface CardAI {
    * the ice at its counters (counters are open information, rules 10.2.3a).
    */
   subroutinesAtCounters?: { atLeast: number; labels: string[] };
+  /**
+   * Advanceable ice that prints a bonus once it hosts this many advancement counters (Pharos: "+5 strength while it has 3
+   * or more hosted advancement counters"), read through iceValues.ts counterThreshold. Ice that grows a counter at a time
+   * (Tree Line, Logjam) has none.
+   */
+  counterBonus?: number;
   /** Corp card whose damage can't all land on the Corp's own turn (damageClock.ts damageThreat):
    * the most it can deal there, by the state now. Unset: what its text says (on access, during a run, if tagged: 0). */
-  corpTurnDamage?: number | ((state: GameState) => number);
+  corpTurnDamage?: number | ((state: GameState, card?: CardInstance) => number);
   /** That own-turn damage is core damage (Djupstad Grid, Hypoxia): each lowers the Runner's maximum hand size for the
    * rest of the game (rule 10.4.2c), so a certain hit can lose the game at the discard step (1.7.2b) whatever the grip
    * (damageClock.ts certainUsesOf, coreLosesGame). */
@@ -475,8 +481,11 @@ export interface CardAI {
   /** Runner rig card that may spend one of its counters, when the Runner breaches one of `servers`, to access 1 more card
    * (Devadatta Drone on R&D; The Twinning on HQ or R&D): accessPrices.ts breachAccesses counts the access on a run there while a counter is left, and charges the
    * counter at its worth (counterValues.ts counterWorth). `most`: up to that many counters a breach, an access each
-   * (WAKE Implant: "remove up to 3 hosted power counters to access that many additional cards"); left out, 1. */
-  breachAccess?: { servers: string[]; counter: CounterType; most?: number };
+   * (WAKE Implant: "remove up to 3 hosted power counters to access that many additional cards"); left out, 1.
+   * `stock`: a card that keeps placing such counters (The Twinning, WAKE Implant): the counters placed a turn and the breaches
+   * a turn that can spend them. Its counters are then priced as a stock (counterValues.ts stockAccesses), each held one at
+   * what one more adds, not at a full access. */
+  breachAccess?: { servers: string[]; counter: CounterType; most?: number; stock?: { placed: (state: GameState) => number; breaches: (state: GameState) => number } };
   /** Runner rig card whose click ability at `ability` (its script's abilities index) breaches `server` outside a run, for a
    * hosted counter (Cataloguer: "[click], hosted power counter: Breach R&D", rule 6.9.5 breach with no run): the ranking
    * prices the use by the breach owner on the paid board, never walking the server's ice (runnerAI.ts scoreMain,

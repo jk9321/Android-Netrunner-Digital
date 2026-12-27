@@ -1,9 +1,11 @@
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { FileDown, Volume2, VolumeX } from 'lucide-react';
+import { FileDown, Layers, Play, Volume2, VolumeX } from 'lucide-react';
 import { FormatId, SideCode } from '../../core';
 import { DECKS, DeckList, pickRandomDeck, randomDeckPool } from '../../data/decks';
-import { loadCustomDecks, newCustomDeckId, saveCustomDecks } from '../../data/customDecks';
+import { loadCustomDecks, newCustomDeckId, removeCustomDeck, storeCustomDecks, subscribeCustomDecks, withDecks } from '../../data/customDecks';
 import { favoritesFirst, loadFavoriteDecks, loadHiddenDecks, loadRecentDecks, rememberPlayedDecks, saveFavoriteDecks, saveHiddenDecks, toggleId } from '../../data/deckPrefs';
+import { startAccount } from '../../account/client';
+import { copyName, deckHash } from '../../account/merge';
 import type { Difficulty } from '../../ai';
 import type { OnlineSession } from '../../net/client';
 import { playerId } from '../../net/client';
@@ -14,11 +16,13 @@ import { setSoundEnabled, soundEnabled } from '../sound';
 import { musicEnabled, setMusicEnabled } from '../music';
 import { shouldReduceMotion } from '../animations';
 import { showConfirm } from './Dialog';
+import { AccountButton } from './AccountButton';
 import { BugReportButton } from './BugReportButton';
 import { FinishedGameOffer } from '../../beta/FinishedGameOffer';
 import { WhatsNewButton } from './WhatsNewButton';
 import { DeckListColumn } from './DeckListColumn';
 import { DeckSlot } from './DeckSlot';
+import { captureDeckPickerOrigins } from './BoardEntranceOverlay';
 import { OnlineLobbyPanel } from './OnlineLobbyPanel';
 import { OpeningChoices } from './OpeningChoices';
 import {
@@ -64,9 +68,15 @@ interface DeckPickerProps {
   initialRunnerDeckId: string;
   /** The site's first screen: only the ways to play, and the decks once one is picked. */
   opening?: boolean;
-  onStart: (corpDeck: DeckList, runnerDeck: DeckList, ai: SideCode | null, difficulty: Difficulty) => void;
-  /** Hosted or joined an online game: the session to play it with. */
-  onOnline?: (session: OnlineSession) => void;
+  onStart: (
+    corpDeck: DeckList,
+    runnerDeck: DeckList,
+    ai: SideCode | null,
+    difficulty: Difficulty,
+    originRects?: import('./BoardEntranceOverlay').EntranceOriginRects,
+  ) => void;
+  /** Hosted or joined an online game: the session to play it with (plus the player's own deck for start-of-game art warming). */
+  onOnline?: (session: OnlineSession, myDeck?: DeckList) => void;
   /** Opened from an invite link (/play/K7QM-2X): Join, with this code filled in and looked up. */
   joinCode?: string | null;
   /** The person left the invite link's Join screen: the address goes back to /. */
@@ -82,7 +92,7 @@ interface DeckPickerProps {
   initialHost?: { side: SideCode; format: FormatId };
 }
 
-const headerButton = '!min-h-[40px] !px-1.5 sm:!px-2.5 !border !border-slate-700 !bg-none !bg-[#080d14] !text-xs sm:!text-sm !font-normal !text-slate-200 hover:!border-slate-500 whitespace-nowrap';
+const headerButton = '!min-h-[38px] !px-2 sm:!px-2.5 !rounded-[5px] !border !border-slate-700/80 !bg-none !bg-[#0c121b]/90 hover:!bg-[#131c29] !text-xs !font-normal !text-slate-200 hover:!border-slate-500 !shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-colors whitespace-nowrap';
 
 /** Start screen: choose a Corp deck and a Runner deck, or build your own. */
 export const DeckPicker: React.FC<DeckPickerProps> = ({
@@ -122,8 +132,12 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
     !hidden.includes(id)
       ? id
       : (favoritesFirst(summaries.filter(s => s.deck.side === side && !hidden.includes(s.deck.id)), favorites, s => s.deck.id)[0]?.deck.id ?? id);
-  const [corpId, setCorpId] = useState(() => startingDeck('corp', initialCorpDeckId));
-  const [runnerId, setRunnerId] = useState(() => startingDeck('runner', initialRunnerDeckId));
+  const [corpPick, setCorpId] = useState(() => startingDeck('corp', initialCorpDeckId));
+  const [runnerPick, setRunnerId] = useState(() => startingDeck('runner', initialRunnerDeckId));
+  // A picked deck can go away (deleted on another device or in another tab): back to the side's starter
+  const stillThere = (side: SideCode, id: string) => (summaries.some(s => s.deck.id === id) ? id : DECKS.find(d => d.side === side)!.id);
+  const corpId = stillThere('corp', corpPick);
+  const runnerId = stillThere('runner', runnerPick);
   const [opponent, setOpponent] = useState<Exclude<Opponent, 'people'>>(() => {
     const o = savedOpponent();
     return o === 'people' ? 'ai-corp' : o;
@@ -229,9 +243,25 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [joinCode]);
 
-  const storeDecks = (decks: DeckList[]) => {
-    setCustomDecks(decks);
-    setStorageFailed(!saveCustomDecks(decks));
+  // Decks the browser refused to store: they last for the session, and each later save tries them again
+  const unstored = useRef<DeckList[]>([]);
+  const refreshDecks = () => setCustomDecks(withDecks(loadCustomDecks(), unstored.current));
+  // Another tab, or syncing with an account, changed the saved decks
+  useEffect(
+    () =>
+      subscribeCustomDecks(() => {
+        refreshDecks();
+        setFavorites(loadFavoriteDecks());
+      }),
+    [],
+  );
+  useEffect(startAccount, []);
+  const storeDecks = (changed: DeckList[]) => {
+    unstored.current = withDecks(unstored.current, changed);
+    const stored = storeCustomDecks(unstored.current);
+    if (stored) unstored.current = [];
+    setStorageFailed(!stored);
+    refreshDecks();
   };
   const selectFor = (side: SideCode) => (side === 'corp' ? setCorpId : setRunnerId);
   const storeFavorites = (ids: string[]) => {
@@ -258,9 +288,12 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
     if (next) selectFor(deck.side)(next.deck.id);
   };
 
-  const saveDeck = (deck: DeckList) => {
-    const exists = customDecks.some(d => d.id === deck.id);
-    storeDecks(exists ? customDecks.map(d => (d.id === deck.id ? deck : d)) : [...customDecks, deck]);
+  const saveDeck = (edited: DeckList) => {
+    // Another tab or device changed this deck while it was open in the deckbuilder: keep both
+    const now = customDecks.find(d => d.id === edited.id);
+    const changed = now && editing?.id === edited.id && deckHash(now) !== deckHash(editing) && deckHash(now) !== deckHash(edited);
+    const deck = changed ? { ...edited, id: newCustomDeckId(), name: copyName(edited.name) } : edited;
+    storeDecks([deck]);
     selectFor(deck.side)(deck.id);
     setEditing(null);
     // A deck built or imported from the opening screen: on to the decks, with it chosen
@@ -268,7 +301,10 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
   };
   const deleteDeck = async (deck: DeckList) => {
     if (!(await showConfirm(`Delete "${deck.name}"? This cannot be undone.`, { title: 'Delete deck', confirmLabel: 'Delete', danger: true }))) return;
-    storeDecks(customDecks.filter(d => d.id !== deck.id));
+    unstored.current = unstored.current.filter(d => d.id !== deck.id);
+    setCustomDecks(decks => decks.filter(d => d.id !== deck.id));
+    setStorageFailed(!removeCustomDeck(deck.id));
+    if (unstored.current.length > 0) storeDecks([]);
     if (favorites.includes(deck.id)) storeFavorites(favorites.filter(id => id !== deck.id));
     const fallback = DECKS.find(d => d.side === deck.side)!.id;
     if ((deck.side === 'corp' ? corpId : runnerId) === deck.id) selectFor(deck.side)(fallback);
@@ -383,12 +419,19 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
     go();
   };
   const startLocal = () => {
+    const origins = captureDeckPickerOrigins();
     rememberPlayedDecks([corpId, runnerId]);
-    onStart(deckById(corpId)!, deckById(runnerId)!, mode === 'computer' ? (opponent === 'ai-corp' ? 'corp' : 'runner') : null, AI_DIFFICULTY);
+    onStart(
+      deckById(corpId)!,
+      deckById(runnerId)!,
+      mode === 'computer' ? (opponent === 'ai-corp' ? 'corp' : 'runner') : null,
+      AI_DIFFICULTY,
+      origins,
+    );
   };
 
   return (
-    <div className="min-h-[100dvh] relative text-slate-100 font-mono flex flex-col items-center px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+    <div className="min-h-[100dvh] relative picker-split-ambient text-slate-100 font-mono flex flex-col items-center px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       {/* What's new renders nothing on beta builds (main only, Jeff 2026-11-17) */}
       <header className="w-full max-w-7xl mb-3 grid grid-cols-[1fr_auto] lg:grid-cols-[1fr_auto_1fr] items-start gap-x-2 gap-y-3">
         <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
@@ -398,7 +441,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
             onClick={() => setImporting(true)}
             data-testid="picker-import-deck"
             title="Import a deck from a NetrunnerDB export, file or link"
-            className={`${headerButton} inline-flex items-center gap-1.5 rounded-[3px]`}
+            className={`${headerButton} inline-flex items-center gap-1.5`}
           >
             <FileDown className="w-3.5 h-3.5" /> Import deck
           </button>
@@ -408,9 +451,12 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
               onClick={() => setBulkImporting(true)}
               data-testid="bulk-import"
               title="Beta only: fetch many NetrunnerDB decks at once"
-              className={`${headerButton} rounded-[3px]`}
+              className={`${headerButton} inline-flex items-center gap-1.5`}
             >
-              Bulk<span className="max-sm:hidden lg:max-xl:hidden"> import</span>
+              <Layers className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>
+                Bulk<span className="max-sm:hidden lg:max-xl:hidden"> import</span>
+              </span>
             </button>
           )}
         </div>
@@ -422,7 +468,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
           </h1>
           <p className="text-[13px] text-slate-400 mt-1">an unofficial netrunner client</p>
         </div>
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2 max-sm:max-w-[10.5rem]">
           <button
             type="button"
             onClick={togglePreGameMute}
@@ -430,13 +476,14 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
             aria-label={audioMuted ? 'Unmute sound and music' : 'Mute sound and music'}
             title={audioMuted ? 'Audio muted — click to unmute sound and music' : 'Mute sound and music before starting'}
             data-testid="picker-mute-toggle"
-            className={`w-10 h-10 flex items-center justify-center rounded-[3px] border ${
-              audioMuted ? 'border-amber-500/80 text-amber-300' : 'border-slate-700 bg-[#080d14] text-slate-300 hover:text-white hover:border-slate-500'
+            className={`w-10 h-10 flex items-center justify-center rounded-[5px] border bg-[#0c121b]/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-colors ${
+              audioMuted ? 'border-amber-500/80 text-amber-300' : 'border-slate-700/80 text-slate-300 hover:text-white hover:border-slate-500'
             }`}
           >
             {audioMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
           </button>
           <WhatsNewButton />
+          <AccountButton className={headerButton} />
         </div>
       </header>
       {__BETA_TOOLS__ && <FinishedGameOffer />}
@@ -463,7 +510,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
             onClose={() => setBulkImporting(false)}
             onSave={decks => {
               setBulkImporting(false);
-              storeDecks([...customDecks, ...decks]);
+              storeDecks(decks);
             }}
           />
         </Suspense>
@@ -507,7 +554,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
               const res = await createGame({ side: hostSide, deck, format: hostFormat, playerId: playerId() }, lobbyFetch);
               setBusy(null);
               if (res.ok) rememberPlayedDecks([deck.id]);
-              if (res.ok) onOnline({ ...res.session, inviting: true, deckName: deck.name, format: hostFormat });
+              if (res.ok) onOnline({ ...res.session, inviting: true, deckName: deck.name, format: hostFormat }, deck);
               else setOnlineError(res);
             }}
             onJoinGame={async () => {
@@ -519,7 +566,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
               const res = await joinGame(lobby.code, { deck, playerId: playerId() }, lobbyFetch);
               setBusy(null);
               if (res.ok) rememberPlayedDecks([deck.id]);
-              if (res.ok) onOnline(res.session);
+              if (res.ok) onOnline(res.session, deck);
               else setOnlineError(res);
             }}
           >
@@ -536,6 +583,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
                       title={title}
                       summary={summary}
                       active={shownSide === side}
+                      highlighted={mode !== 'computer' || side === mySide}
                       onShow={() => {
                         setPhoneSide(side);
                         scrollDeckIntoView(side, summary.deck.id);
@@ -583,6 +631,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
                   onViewDeck={deck => leaveList(() => setViewing(deck))}
                   onCopyDeck={deck => leaveList(() => copyDeck(deck))}
               onEditDeck={deck => leaveList(() => setEditing(deck))}
+              onDeleteDeck={deleteDeck}
               onNewDeck={side => leaveList(() => setEditing(emptyDeck(side)))}
                   onScrollList={(side, scrollTop) => (scrollMemory.current[side] = scrollTop)}
                 />
@@ -602,7 +651,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
       </div>
       )}
       <p className="mt-3 max-w-3xl text-center text-[11px] text-slate-500">
-        Game symbols by Null Signal Games,{' '}
+        Game and faction symbols by Null Signal Games,{' '}
         <a
           href="https://creativecommons.org/licenses/by-nd/4.0/"
           target="_blank"
@@ -616,12 +665,14 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
           NetrunnerDB
         </a>
         . Netrunner card text and art © Null Signal Games and/or Fantasy Flight Games. An unofficial, free fan
-        project, not produced or endorsed by Null Signal Games or Fantasy Flight Games.
+        project, not produced or endorsed by Null Signal Games or Fantasy Flight Games. We count visits with Cloudflare
+        Web Analytics, without cookies.
       </p>
       {!showOpening && mode !== 'online' && (
         <div className="md:hidden w-full sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10 mt-4">
           <button type="button" onClick={startLocal} disabled={selectedProblems.length > 0} data-testid="start-game-phone" className={goClass}>
-            Start game
+            <Play className="w-4 h-4 fill-current shrink-0" aria-hidden="true" />
+            <span>Start game</span>
           </button>
         </div>
       )}

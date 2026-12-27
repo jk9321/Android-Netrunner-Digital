@@ -2,14 +2,14 @@
  * The measured bare-remote share is a belief, not a check price (red team
  * /mnt/project-files/adversarial/2026-12-14-bare-remote/findings.md, R1): an unadvanced facedown card in a remote with no
  * ice counts BARE_REMOTE_AGENDA_SHARE of the pool's agenda odds where the Runner reads where the Corp's agendas are
- * (zoneAgendas, so the HQ read), and in the run price unless the Corp could score from it on its next turn
+ * (rootAgendaBelief, so the Runner's dealt view), and in the run price unless the Corp could score from it on its next turn
  * (bareLiveThreat), where the pool's share stays so no agenda left bare is a free score (the oracle pin in
  * tests/oracle.test.ts stays green).
  */
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { CardInstance, GameState, getCardDefinition } from '../src/core';
-import { BARE_REMOTE_AGENDA_SHARE, ICED_REMOTE_AGENDA_FACTOR, ICED_REMOTE_MIN_ICE, onePool, rootAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
+import { BARE_REMOTE_AGENDA_SHARE, ICED_REMOTE_AGENDA_FACTOR, ICED_REMOTE_MIN_ICE, onePool, rootAgendaBelief, rootAgendaOdds } from '../src/ai/hiddenPool';
 import { advancedShares, bareLiveThreat, remoteAgendaOdds } from '../src/ai/serverOdds';
 import { installIceForTest, newGame, startRunnerTurn } from './helpers';
 import { knownIncome } from '../src/ai/nextTurnMoney';
@@ -34,13 +34,9 @@ function assetsOut(seed: number, iced: boolean): GameState {
 const firstRoot = (s: GameState) => s.corp.servers['remote-1'].root[0];
 
 describe('the bare-remote share is the belief (R1)', () => {
-  it('three bare assets out raise the HQ agenda read: their share of the agendas is the measured one', () => {
-    for (const seed of [1, 2, 3]) {
-      const bare = zoneAgendas(assetsOut(seed, false));
-      const iced = zoneAgendas(assetsOut(seed, true));
-      expect(bare.roots).toBeCloseTo(iced.roots * BARE_REMOTE_AGENDA_SHARE, 9);
-      expect(bare.hq, `seed ${seed}`).toBeGreaterThan(iced.hq);
-    }
+  it('three bare assets out: their belief is the measured share of an iced one\'s', () => {
+    const inRoots = (s: GameState) => [1, 2, 3].reduce((n, k) => n + rootAgendaBelief(s, onePool(s, 'runner'), s.corp.servers[`remote-${k}`].root[0]), 0);
+    for (const seed of [1, 2, 3]) expect(inRoots(assetsOut(seed, false)), `seed ${seed}`).toBeCloseTo(inRoots(assetsOut(seed, true)) * BARE_REMOTE_AGENDA_SHARE, 9);
   });
 
   it('a bare card the Corp could score from next turn keeps the pool share as its check price', () => {

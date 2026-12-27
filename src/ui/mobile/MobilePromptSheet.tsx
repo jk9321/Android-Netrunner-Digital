@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CardInstance, actingSide, activePrompt } from '../../core';
+import { CardInstance, SideCode, actingSide, activePrompt } from '../../core';
 import { runDestinationLabel } from '../cardLabels';
 import type { GameController } from '../useGameController';
 import { canAnswerActivePrompt, promptPanelPropsFromController } from '../components/GameOverlays';
@@ -11,6 +11,7 @@ interface MobilePromptSheetProps {
   ctl: GameController;
   ended: boolean;
   onInspectCard: (card: CardInstance | null) => void;
+  themeSide?: SideCode;
 }
 
 /**
@@ -22,6 +23,7 @@ export const MobilePromptSheet: React.FC<MobilePromptSheetProps> = ({
   ctl,
   ended,
   onInspectCard,
+  themeSide = 'runner',
 }) => {
   const { seat, gameState } = ctl;
   const peekSlotEl = useMobilePeekSlot();
@@ -41,13 +43,22 @@ export const MobilePromptSheet: React.FC<MobilePromptSheetProps> = ({
   if (!prompt || !canAnswer) {
     const side = waitingFor ?? prompt?.side;
     const dockInSlot = Boolean(peekSlotEl && !gameState.activeRun);
+    const isCorpWait = themeSide === 'corp';
     const waitingPill = (
       <div
         data-testid="mobile-prompt-waiting"
         className={
           dockInSlot
-            ? 'w-full sm:max-w-2xl sm:mx-auto bg-[#0a101b]/95 border border-slate-700 rounded-[4px] px-3 py-1.5 text-xs font-mono text-slate-300 shadow-lg text-center'
-            : 'fixed inset-x-3 sm:max-w-2xl sm:mx-auto top-[calc(env(safe-area-inset-top)+3.25rem)] z-[50] bg-[#0a101b]/95 border border-slate-700 rounded-[4px] px-3 py-2 text-xs font-mono text-slate-300 shadow-xl text-center backdrop-blur-md'
+            ? `w-full sm:max-w-2xl sm:mx-auto border px-3 py-1.5 text-xs text-slate-200 shadow-lg text-center ${
+                isCorpWait
+                  ? 'corp-glass-panel border-sky-300/25 rounded-[8px] font-corp'
+                  : 'bg-[#0a101b]/95 border-slate-700 rounded-[4px] font-mono text-slate-300'
+              }`
+            : `fixed inset-x-3 sm:max-w-2xl sm:mx-auto top-[calc(env(safe-area-inset-top)+3.25rem)] z-[50] border px-3 py-2 text-xs shadow-xl text-center backdrop-blur-md ${
+                isCorpWait
+                  ? 'corp-glass-panel border-sky-300/25 rounded-[8px] font-corp text-slate-200'
+                  : 'bg-[#0a101b]/95 border-slate-700 rounded-[4px] font-mono text-slate-300'
+              }`
         }
       >
         Waiting on the {side === 'corp' ? 'Corp' : 'Runner'} to decide…
@@ -67,17 +78,20 @@ export const MobilePromptSheet: React.FC<MobilePromptSheetProps> = ({
   return (
     <MobileBottomSheet
       open
+      corpTheme={isCorp}
       title={
-        <span className={`font-cyber uppercase ${isCorp ? 'text-cyan-400' : 'text-pink-400'}`}>
-          {isCorp ? 'Corp' : 'Runner'} Decision
-        </span>
+        isCorp ? (
+          <span className="font-corp font-semibold text-sky-200">Corp Decision</span>
+        ) : (
+          <span className="font-cyber uppercase text-pink-400">Runner Decision</span>
+        )
       }
       subtitle={
         runContext
           ? `Run on ${runContext.serverName} · ${runContext.phase.replace(/_/g, ' ')}`
           : prompt.message
       }
-      accentClass={isCorp ? 'border-cyan-500' : 'border-pink-500'}
+      accentClass={isCorp ? 'border-sky-300/50' : 'border-pink-500'}
       peeking={peeking}
       onTogglePeek={() => setPeeking(p => !p)}
       peekLabel="Decide"

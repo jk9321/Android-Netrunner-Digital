@@ -83,7 +83,7 @@
   "unknownIceCreditsBroke": 0.5,
   "denyRemote": 0.6,
   "denyCentral": 0.3,
-  "archivesUnseenCap": 3.0,
+  "archivesOpenShare": 0.1,
   "weakIce": 2.0,
   "trojanHostFloor": 0.5,
   "virusWait": 0.9,

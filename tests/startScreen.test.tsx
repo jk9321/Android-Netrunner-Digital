@@ -68,7 +68,7 @@ function render(mode: PlayMode, opts: { role?: OnlineRole; lobby?: LobbyInfo; ho
 }
 
 /** The chosen decks' headings, in order. */
-const columns = (html: string) => [...html.matchAll(/<h2 class="font-mono[^"]*">([^<]*)<\/h2>/g)].map(m => m[1]);
+const columns = (html: string) => [...html.matchAll(/<h2 [^>]*>([^<]*)<\/h2>/g)].map(m => m[1]);
 const has = (html: string, testId: string) => html.includes(`data-testid="${testId}"`);
 
 /** The deck entry's opening tag. */
@@ -297,6 +297,7 @@ describe('Deck picker format filter', () => {
         onViewDeck={() => {}}
         onCopyDeck={() => {}}
         onEditDeck={() => {}}
+        onDeleteDeck={() => {}}
         onNewDeck={() => {}}
         onScrollList={() => {}}
         {...props}
@@ -322,11 +323,11 @@ describe('Deck picker format filter', () => {
     expect(pool([starter], [])).toEqual([]);
   });
 
-  it('hide, delete and Random sit by the chosen deck; each row has view and copy, and edit on your own decks', () => {
+  it('hide and Random sit by the chosen deck; each row has view and copy, and edit and delete on your own decks', () => {
     const row = column();
     for (const id of ['row-view', 'row-copy']) expect(has(row, `${id}-nrdb-lizard-enforcement`), id).toBe(true);
-    for (const id of ['row-edit', 'hide', 'delete']) expect(has(row, `${id}-nrdb-lizard-enforcement`), id).toBe(false);
-    expect(has(column({ decks: [summarize(tweaked)] }), `row-edit-${tweaked.id}`)).toBe(true);
+    for (const id of ['row-edit', 'row-delete', 'hide']) expect(has(row, `${id}-nrdb-lizard-enforcement`), id).toBe(false);
+    for (const id of ['row-edit', 'row-delete']) expect(has(column({ decks: [summarize(tweaked)] }), `${id}-${tweaked.id}`), id).toBe(true);
     expect(has(row, 'favorite-nrdb-lizard-enforcement')).toBe(true);
     const html = render('computer');
     for (const id of ['random-corp-deck', 'view-selected-corp', `copy-${corpStarter.id}`, `hide-${corpStarter.id}`]) expect(has(html, id), id).toBe(true);
@@ -385,6 +386,41 @@ describe('Deck picker format badges', () => {
     );
     expect(html).toContain('data-testid="format-syndicate-starter" data-format="casual">Casual<');
     expect(html).toContain('data-testid="format-catalyst-starter" data-format="casual">Casual<');
+  });
+
+  it('renders official NSG faction Corner Crests on non-neutral decks and asymmetric Corp/Runner deck slots', () => {
+    const beta = betaDefaultDecks();
+    // As the player's own decks, so they are listed on every build: only beta's picker has the test decks (__ALL_DECKS__)
+    const own = (id: string, side: SideCode, faction: string): DeckList => ({ ...beta.find(d => d.side === side && summarize(d).faction === faction)!, id, source: 'custom' });
+    const hbDeck = own('custom-hb', 'corp', 'haas-bioroid');
+    const shaperDeck = own('custom-shaper', 'runner', 'shaper');
+    stubStorage({ 'netrunner.customDecks.v1': JSON.stringify([hbDeck, shaperDeck]) });
+    const html = renderToStaticMarkup(
+      <DeckPicker
+        initialCorpDeckId={hbDeck.id}
+        initialRunnerDeckId={shaperDeck.id}
+        onStart={() => {}}
+        initialMode="computer"
+      />,
+    );
+    expect(html).toContain('picker-split-ambient');
+    expect(html).toContain('corp-glass-panel');
+    expect(html).toContain('picker-runner-slot');
+    expect(html).toContain('src="/faction-glyphs/haas-bioroid.png"');
+    expect(html).toContain('src="/faction-glyphs/shaper.svg"');
+    expect(html).toContain('data-testid="faction-crest-corp"');
+    expect(html).toContain('data-testid="faction-crest-runner"');
+    // Neutral starter decks omit the faction crest cleanly
+    const starterHtml = renderToStaticMarkup(
+      <DeckPicker
+        initialCorpDeckId={corpStarter.id}
+        initialRunnerDeckId={runnerStarter.id}
+        onStart={() => {}}
+        initialMode="computer"
+      />,
+    );
+    expect(starterHtml).not.toContain('data-testid="faction-crest-corp"');
+    expect(starterHtml).not.toContain('data-testid="faction-crest-runner"');
   });
 });
 

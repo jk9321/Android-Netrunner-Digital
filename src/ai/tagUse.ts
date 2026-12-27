@@ -6,7 +6,7 @@
 import { CardInstance, GameState, SideCode } from '../core';
 import { agendaWorth } from './evaluate';
 import { PACE } from './effectValues';
-import { coreSlotWorth, damageWorth } from './damageClock';
+import { handSlots, damageWorth } from './damageClock';
 import { countersPlacedWorth } from './placedCounters';
 import { unseenIcePool } from './iceCosts';
 import { plannedSubroutines, subroutineDamage, subroutineFacts, trashedCardCost } from './subroutineCosts';
@@ -152,7 +152,7 @@ function tagEffectWorth(state: GameState, code: string, e: TagUseEffect, viewer:
   let worth = 0;
   if (e.trashRig) worth += e.trashRig * trashedCardCost(state);
   if (!onClock && e.damage) worth += damageWorth(state, e.damage);
-  if (!onClock && e.coreDamage) worth += damageWorth(state, e.coreDamage) + e.coreDamage * coreSlotWorth(state);
+  if (!onClock && e.coreDamage) worth += damageWorth(state, e.coreDamage) + handSlots(state, state.runner.handSizeLimit - e.coreDamage, state.runner.handSizeLimit);
   // Credits on their owners' slides; the Corp's deck card now; points on the point clock
   if (e.corpCredits) worth -= creditsLessCost(state, 'corp', viewer, -e.corpCredits);
   if (e.runnerCredits) worth += creditsLessCost(state, 'runner', viewer, e.runnerCredits);

@@ -260,6 +260,11 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // R-397 (the clock's pay-off as one helper, payOff): re-recorded, 9 of 127 move in the last bits only (float order)
   // R-400 (the trap share is the access traps; Clearinghouse and the other hostile assets are assets to trash): re-recorded,
   // 10 of 127 move, all remotes with a facedown root card, all up (by up to 0.26)
+  // R-476 (HQ and R&D at the pool's odds, hiddenPool.ts zoneAgendaOdds; the zone count deleted): re-recorded, 38 of 127
+  // move, on 22 of 24 boards (the HQ and R&D values and the reads over them)
+  // R-472 (every unseen facedown Archives card counts, at K.archivesOpenShare 0.10 when Archives is open): re-recorded,
+  // 8 of 127 move: 6 Archives values, each doubled (the share doubled; no board here holds more than 3 unseen cards), and
+  // 2 remotes, up (by up to 0.16)
   // A rezzed card that pays out over turns priced by payoutWorth (the wait only for the Runner), not by the credits on it:
   // re-recorded with WRITE_SERVER_VALUES=1, 1 of 127 moves (ice-redirect remote-4, a rezzed Regolith
   // with 12 credits, 3.46 -> 2.46)
@@ -270,6 +275,8 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // upgrade now worth trashing; remote-2 0 -> 1.39)
   // An installed asset's trash-or-leave price takes off no later trash (corpEffect's `left`): re-recorded, 4 of 127 move, the
   // remotes with a bare Humanoid Resources (bug-report-2-turn17 2.07 -> 3.77, humanoid-resources-idle 2.27 -> 4.04)
+  // The scored agenda's own damage and Neurospike after a score in the damage clock (damageClock.ts scoreKinds): re-recorded,
+  // 1 of 127 moves (asset-cover-r39-t6 remote-1 3.12 -> 1.78)
   it("serverValue with no purse gives today's answer exactly (the Corp side's condition; values recorded at beta e1efe7e, re-recorded at part 7)", () => {
     const golden: Record<string, Record<string, number>> = JSON.parse(readFileSync(new URL('./fixtures/w2/server-value-golden.json', import.meta.url), 'utf8'));
     expect(Object.keys(golden).length).toBeGreaterThan(20);
@@ -357,9 +364,9 @@ describe("R-C1 W2 bar 6: the walk asked again keeps its plan's way past (the re-
     expect(b['0'].runner.clicks).toBe(1);
     expect(b['1'].runner.clicks).toBe(0);
     // Re-counted run pace: at the start the line pays Hantu for both subs again (plan 2, round 1's answer);
-    // asked again after a click it still pays Hantu for sub 1, so the re-ask keeps its way past. With the played cards
-    // weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT; 1.42 agendas in HQ's 3 unseen, 1.74 at weight 0) the
-    // breach is worth less and the line at the start clicks sub 0 and pays Hantu for sub 1 (round 2's answer, plan 1)
+    // asked again after a click it still pays Hantu for sub 1, so the re-ask keeps its way past. Since R-333's HQ count
+    // (1.42 agendas in HQ's 3 unseen), and still at the pool's odds (hiddenPool.ts zoneAgendaOdds), the breach is worth
+    // less and the line at the start clicks sub 0 and pays Hantu for sub 1 (round 2's answer, plan 1)
     expect(first(b['0'], 'hq')).toEqual({ broken: [0, 1], botulus: 0, clicks: 1, plan: '1' });
     expect(first(b['1'], 'hq')).toEqual({ broken: [1], botulus: 0, clicks: 0, plan: '1' });
   });

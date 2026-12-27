@@ -1,12 +1,15 @@
 import { CardInstance, GameState, cardDef } from '../../core';
+import { hiddenFromRunner } from '../../core/engine/helpers';
 import { isBioroid } from '../../core/engine/ice';
 import { installedCorpCards } from '../../core/scripts/cardHelpers';
 import { cardRate } from '../valueModel';
-import { accessWorth, PACE, perTurn, sabotageWorth } from '../effectValues';
-import { coreSlotWorth, damageAfterClock, damageEachTurn, damageWorth } from '../damageClock';
+import { accessWorth, centralSuccess, PACE, perTurn, sabotageWorth } from '../effectValues';
+import { installedRunnerCards } from '../../core/engine/damage';
+import { counters } from '../../core/engine/cardEffects';
+import { damageAfterClock, damageEachTurn, damageWorth, handSlotGain, isOpenScoreHit } from '../damageClock';
 import { keptCountersWorth } from '../placedCounters';
 import { type RunOptions } from '../runs';
-import { rootCardAccess } from '../accessPrices';
+import { rootCardAccess, trashNet } from '../accessPrices';
 import { tagCost } from '../subroutineCosts';
 import { turnsLeft } from '../cardProfiles';
 import { turnStartDamage } from './answers';
@@ -47,17 +50,30 @@ const TRUST_OPERATION_USE: TagUse = { from: 'hq', needs: 1, spends: () => 0, doe
  * go to the first card. One owner for the run's price (successBonus) and the access pick (promptAnswer), so the card
  * the run is bought for is the card accessed.
  */
-function bestRootElsewhere(state: GameState, serverId?: string): { value: number; card?: CardInstance } {
-  let best: { value: number; card?: CardInstance } = { value: -Infinity };
+function bestRootElsewhere(state: GameState, serverId?: string): { value: number; card?: CardInstance; server?: string } {
+  let best: { value: number; card?: CardInstance; server?: string } = { value: -Infinity };
   for (const [id, server] of Object.entries(state.corp.servers)) {
     if (id === serverId) continue;
     for (const card of server.root) {
       const value = rootCardAccess(state, id, card, serverId ?? id);
-      if (value > best.value) best = { value, card };
+      if (value > best.value) best = { value, card, server: id };
     }
   }
   return best.card ? best : { value: 0 };
 }
+/**
+ * The ice a run on `serverId` has passed once it succeeds: before the run, the ice on the server; in it, the engine's own count
+ * (ice that left after it was passed stays in it) and the ice still ahead. A run that is moved, or an ice that leaves first, passes fewer.
+ */
+function icePassedAtSuccess(state: GameState, serverId: string): number {
+  const ice = state.corp.servers[serverId]?.ice.length ?? 0;
+  const run = state.activeRun;
+  if (run?.server !== serverId) return ice;
+  // At an ice, that one is still to pass; in the Movement Phase or an emptied position it is behind (rules 6.2.4, 6.9.4)
+  const at = run.phase === 'initiation' ? ice : run.icePosition === null ? 0 : run.icePosition + (run.phase === 'movement' || run.positionEmpty ? 0 : 1);
+  return run.icePassed + Math.min(ice, at);
+}
+
 export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // ---- Runner ----
   // Esâ Afontov: Eco-Insurrectionist (the first core damage each turn: a card and sabotage 2, its prompt the generic chain's)
@@ -86,7 +102,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     takesFromRd: true,
     synergy: { gives: { denial: 0.5, draw: 0.5 } },
     value: { rig: 2.5 },
-    runner: state => 3 * coreSlotWorth(state) + perTurn(state, 0.5 * PACE.agendaEvents * sabotageWorth(state, 1), 'runner'),
+    runner: state => handSlotGain(state, 3) + perTurn(state, 0.5 * PACE.agendaEvents * sabotageWorth(state, 1), 'runner'),
   },
   // Begemot (icebreaker): +1 strength for each core damage taken (the engine's strength)
   '33007': { synergy: { gives: { breakers: 1 }, wants: { damage: 0.5 } } },
@@ -111,11 +127,18 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // access on an HQ or R&D breach
   '33010': {
     takesFromRd: true,
-    breachAccess: { servers: ['hq', 'rd'], counter: 'power', most: 2 },
+    // A counter a turn while an installed card holds credits to spend; up to 2 spent on each HQ or R&D breach, read as at
+    // most one such breach a turn
+    breachAccess: {
+      servers: ['hq', 'rd'],
+      counter: 'power',
+      most: 2,
+      stock: { placed: state => (installedRunnerCards(state).some(c => counters(c, 'credit') > 0) ? 1 : 0), breaches: state => Math.min(1, PACE.runs * centralSuccess(state)) },
+    },
     synergy: { gives: { rd: 1, hq: 0.5 }, wants: { econ: 0.5 } },
     value: { rig: 1.5 },
     runner: state => perTurn(state, 0.4 * accessWorth(state, 'any'), 'runner'),
-    counters: { power: state => accessWorth(state, 'any') }, // An HQ or R&D access
+    counters: { power: state => accessWorth(state, 'any') }, // One spent: an HQ or R&D access (a held one: counterSteps' stock step)
   },
   // Nyusha "Sable" Sintashta: Symphonic Prodigy (a click the first successful run on the mark each turn)
   '33011': { synergy: { gives: { runs: 1, hq: 0.5, rd: 0.5 }, when: ['successfulRun'] } },
@@ -125,7 +148,14 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // agenda there can't be stolen or trashed): the Runner picks the best such card (accessPrices.ts rootCardAccess)
   '33013': {
     synergy: { gives: { runs: 1, trash: 0.5 } },
-    run: (state?: GameState, serverId?: string): RunOptions => ({ noBreach: true, successBonus: state ? bestRootElsewhere(state, serverId).value : 1 }),
+    run: (state?: GameState, serverId?: string): RunOptions => {
+      if (!state) return { noBreach: true, successBonus: 1 };
+      const { value, card, server } = bestRootElsewhere(state, serverId);
+      const trashed = card && value > 0 && isOpenScoreHit(state, card) ? trashNet(state, card, serverId ?? server!, undefined, state.runner.grip.length).lost : undefined;
+      // A card the Runner knows is worth its trash here; one it doesn't know has no trash cost to ask the line's end for
+      const known = card && value > 0 && !hiddenFromRunner(card) ? { successTrash: card } : {};
+      return { noBreach: true, successBonus: value, ...known, ...(trashed !== undefined ? { successOffClock: { id: card!.instanceId, worth: trashed } } : {}) };
+    },
     // The access pick: the card the run was priced on (bestRootElsewhere, read on the run's server; the ice is behind the
     // Runner by then, accessPrices.ts accessCredits)
     promptAnswer: ({ state, side, prompt }) => {
@@ -193,11 +223,14 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     synergy: { gives: { rd: 2 }, wants: { hq: 1, rd: 1, archives: 1 }, when: ['successfulRun'] },
     runFacts: { playsAfterSuccessfulRuns: ['hq', 'rd', 'archives'] },
   },
-  // Into the Depths: run any server; on success, one reward for each ice passed (4 credits, a program, a charge)
+  // Into the Depths: run any server; on success, one reward for each ice passed, up to 3 (4 credits, a program, a charge), at
+  // one average price each though the first taken is the best
   '33023': {
     mulliganKeep: true,
     synergy: { gives: { runs: 1, econ: 1, install: 0.5 } },
-    run: (state?: GameState): RunOptions => ({ successBonus: state ? 0.5 * (4 + cardRate(state, 'runner', 'now')) : 2 }),
+    run: (state?: GameState, serverId?: string): RunOptions => ({
+      successBonus: (state ? 0.5 * (4 + cardRate(state, 'runner', 'now')) : 2) * (state && serverId ? Math.min(3, icePassedAtSuccess(state, serverId)) : 1),
+    }),
   },
   // Rigging Up: install a program or hardware 3 credits cheaper, and charge it
   '33024': { synergy: { gives: { install: 2, econ: 1 } } },

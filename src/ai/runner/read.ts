@@ -210,7 +210,8 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
       earnedWorth += counterSteps(state, card, reward.counter, e[reward.counter][i], p.trashes);
     }
   }
-  const worth = a.worth - earnedWorth + p.money - unwritten + p.damage + p.tags + p.counters + p.lostCards + p.corpMoney - p.corpLoss - (1 - p.win) * p.payoff - runSpendSurcharge(p);
+  const offClock = p.offClock ?? [];
+  const worth = a.worth - offClock.reduce((n, c) => n + c.worth, 0) - earnedWorth + p.money - unwritten + p.damage + p.tags + p.counters + p.lostCards + p.corpMoney - p.corpLoss - (1 - p.win) * p.payoff - runSpendSurcharge(p);
   const [programs, hardware, resources] = cards.rig;
   const r = { ...r0, rig: { ...r0.rig, programs, hardware, resources } };
   const was = state.runner;
@@ -246,7 +247,7 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   const clicks = onto.runner.clicks - (onto.activeRun ? 0 : 1) - (a.startClicks - e.clicks);
   // The Corp's credits and the ice it rezzed on the line, less its encounter choices' cards; then the run stoppers it
   // used (stopsOn)
-  const corp0 = trashedOn({ ...onto.corp, credits: onto.corp.credits + (e.corp - state.corp.credits), ...(e.up.length ? { servers: rezzedOn(onto, e.up) } : {}) }, a.lostCards ?? []);
+  const corp0 = trashedOn({ ...onto.corp, credits: onto.corp.credits + (e.corp - state.corp.credits), ...(e.up.length ? { servers: rezzedOn(onto, e.up) } : {}) }, [...(a.lostCards ?? []), ...offClock.map(c => c.id)]);
   const stopped = e.stop?.length ? stopsOn(corp0, onto.turnFlags, a.stoppers!, e.stop) : null;
   // The once-a-turn lowerings the line's ice trashes used, spent for a later run this turn
   const lowered = a.line.flatMap(x => (x.kind === 'trashIce' ? x.lowers : [])).map(i => loweringFlag(installedRunnerCards(onto).find(c => c.instanceId === a.rig[i])!));

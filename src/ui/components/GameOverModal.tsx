@@ -37,7 +37,26 @@ interface GameOverModalProps {
   themeSide?: SideCode;
 }
 
-const DRAMATIC_BANNER_CLEANUP_MS = 1240;
+export type VictoryKind = 'runner_agenda' | 'corp_agenda' | 'flatline' | 'deckout' | 'generic';
+
+const DRAMATIC_BANNER_CLEANUP_MS = 1220;
+
+function detectVictoryKind(winner: SideCode | null, reason: string | null | undefined, finalPlay?: FinalPlaySummary | null): VictoryKind {
+  const lower = (reason ?? '').toLowerCase();
+  if (finalPlay?.tone === 'damage' || lower.includes('flatline')) return 'flatline';
+  if (finalPlay?.badge === 'DECKED' || lower.includes('decked out')) return 'deckout';
+  if (winner === 'corp') return 'corp_agenda';
+  if (winner === 'runner') return 'runner_agenda';
+  return 'generic';
+}
+
+function flatlineEyebrow(detail?: string | null): string {
+  const lower = (detail ?? '').toLowerCase();
+  if (lower.includes('meat')) return 'MEAT DAMAGE · SIGNAL TERMINATED';
+  if (lower.includes('core')) return 'CORE DAMAGE · NEURAL COLLAPSE';
+  if (lower.includes('net')) return 'NET DAMAGE · SIGNAL TERMINATED';
+  return 'NEURAL LINK SEVERED';
+}
 
 /** Shown over the board when the game ends. */
 export const GameOverModal: React.FC<GameOverModalProps> = ({
@@ -60,7 +79,9 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
 }) => {
   const isCorp = winner === 'corp';
   const isCorpTheme = themeSide === 'corp';
-  const isFlatline = finalPlay?.tone === 'damage' || (reason ?? '').toLowerCase().includes('flatline');
+  const victoryKind = detectVictoryKind(winner, reason, finalPlay);
+  const isFlatline = victoryKind === 'flatline';
+  const isDeckout = victoryKind === 'deckout';
   const title = !winner ? 'NO WINNER' : humanSide ? (humanSide === winner ? 'YOU WIN' : 'YOU LOSE') : `${isCorp ? 'CORP' : 'RUNNER'} WINS`;
 
   const [useAperture, setUseAperture] = useState(() => Boolean(dramaticEntrance && !minimized && !shouldReduceMotion()));
@@ -79,32 +100,39 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
     setUseAperture(false);
   }, [minimized]);
 
-  const bannerHeadline = isFlatline
-    ? humanSide === 'corp'
-      ? 'RUNNER FLATLINED'
-      : 'FLATLINED'
-    : winner === 'corp'
-      ? 'CORP VICTORY'
-      : winner === 'runner'
-        ? 'RUNNER VICTORY'
-        : 'GAME OVER';
-  const bannerEyebrow = finalPlay?.badge ?? (isFlatline ? 'FLATLINE' : 'GAME OVER');
+  const lowerReason = (reason ?? '').toLowerCase();
+  const isSpecialWin =
+    (victoryKind === 'corp_agenda' || victoryKind === 'runner_agenda') &&
+    !lowerReason.includes('agenda point') &&
+    Boolean(finalPlay?.headline && finalPlay.badge === 'VICTORY');
 
-  const bannerBandBg = isFlatline
-    ? 'linear-gradient(90deg, rgba(16,4,8,0), rgba(136,19,55,0.9) 20%, rgba(190,18,60,0.94) 50%, rgba(136,19,55,0.9) 80%, rgba(16,4,8,0))'
-    : isCorp
-      ? 'linear-gradient(90deg, rgba(6,15,24,0), rgba(8,51,68,0.88) 20%, rgba(14,116,144,0.92) 50%, rgba(8,51,68,0.88) 80%, rgba(6,15,24,0))'
-      : 'linear-gradient(90deg, rgba(15,10,20,0), rgba(131,24,67,0.86) 20%, rgba(190,24,93,0.92) 50%, rgba(131,24,67,0.86) 80%, rgba(15,10,20,0))';
-  const railBg = isFlatline
-    ? 'linear-gradient(90deg, transparent, #f43f5e 18%, #fecdd3 50%, #f43f5e 82%, transparent)'
-    : isCorp
-      ? 'linear-gradient(90deg, transparent, #22d3ee 18%, #e0f2fe 50%, #22d3ee 82%, transparent)'
-      : 'linear-gradient(90deg, transparent, #f472b6 18%, #fde68a 50%, #f472b6 82%, transparent)';
-  const railShadow = isFlatline
-    ? '0 0 18px 3px rgba(244, 63, 94, 0.85)'
-    : isCorp
-      ? '0 0 16px 2px rgba(34, 211, 238, 0.8)'
-      : '0 0 16px 2px rgba(244, 114, 182, 0.8)';
+  const bannerHeadline =
+    victoryKind === 'flatline'
+      ? humanSide === 'corp'
+        ? 'RUNNER FLATLINED'
+        : 'FLATLINED'
+      : victoryKind === 'deckout'
+        ? 'R&D DEPLETED'
+        : victoryKind === 'corp_agenda'
+          ? 'CORP VICTORY'
+          : victoryKind === 'runner_agenda'
+            ? 'RUNNER VICTORY'
+            : 'GAME OVER';
+
+  const bannerEyebrow =
+    victoryKind === 'flatline'
+      ? flatlineEyebrow(finalPlay?.detail)
+      : victoryKind === 'deckout'
+        ? 'R&D EMPTY · MANDATORY DRAW FAILED'
+        : victoryKind === 'corp_agenda'
+          ? isSpecialWin
+            ? finalPlay!.headline.toUpperCase()
+            : 'DIRECTIVE COMPLETE'
+          : victoryKind === 'runner_agenda'
+            ? isSpecialWin
+              ? finalPlay!.headline.toUpperCase()
+              : 'DATA EXTRACTION COMPLETE'
+            : 'GAME OVER';
 
   const finalDef = finalPlay?.cardCode ? getCardDefinition(finalPlay.cardCode) : null;
   const inspectFinalCard = () => {
@@ -134,51 +162,167 @@ export const GameOverModal: React.FC<GameOverModalProps> = ({
 
   const accentClass = isFlatline
     ? 'border-rose-400 shadow-rose-900/60'
-    : isCorp
-      ? 'border-cyan-400 shadow-cyan-900/60'
-      : 'border-pink-400 shadow-pink-900/60';
+    : isDeckout
+      ? 'border-amber-400/80 shadow-amber-900/50'
+      : isCorp
+        ? 'border-cyan-400 shadow-cyan-900/60'
+        : 'border-pink-400 shadow-pink-900/60';
   const crestClass = isFlatline
     ? 'border-rose-400 bg-rose-950/75 text-rose-300 shadow-rose-900/45'
-    : isCorp
-      ? 'border-cyan-400 bg-cyan-950/70 text-cyan-300 shadow-cyan-900/40'
-      : 'border-pink-500 bg-pink-950/70 text-pink-300 shadow-pink-900/40';
-  const titleClass = isFlatline ? 'text-rose-400' : isCorp ? 'text-cyan-400' : 'text-pink-400';
+    : isDeckout
+      ? 'border-amber-400 bg-amber-950/70 text-amber-300 shadow-amber-900/40'
+      : isCorp
+        ? 'border-cyan-400 bg-cyan-950/70 text-cyan-300 shadow-cyan-900/40'
+        : 'border-pink-500 bg-pink-950/70 text-pink-300 shadow-pink-900/40';
+  const titleClass = isFlatline ? 'text-rose-400' : isDeckout ? 'text-amber-300' : isCorp ? 'text-cyan-400' : 'text-pink-400';
 
   const stage1Class = useAperture ? 'fx-gameover-stagger-1' : '';
   const stage2Class = useAperture ? 'fx-gameover-stagger-2' : '';
   const stage3Class = useAperture ? 'fx-gameover-stagger-3' : '';
 
+  const corpBarDelays = [260, 190, 120, 50, 120, 190, 260];
+  const deckDropDelays = [0, 70, 140, 210];
+
   const panel = (
     <>
+      {/* Continuous dimmed backdrop held cleanly under both the bespoke victory animation and the Game Over dialog */}
+      {!minimized && (
+        <div
+          aria-hidden="true"
+          className={`fixed inset-0 z-[68] pointer-events-none select-none ${useAperture ? 'fx-gameover-dim-hold' : 'bg-[#040810]/65'}`}
+        >
+          {isFlatline && useAperture && <div className="fixed inset-0 fx-gameover-flatline-edge" />}
+        </div>
+      )}
+
       {showBanner && !minimized && (
         <div
           data-testid="game-over-signal-banner"
+          data-victory-kind={victoryKind}
           aria-hidden="true"
-          className="fixed inset-0 z-[72] pointer-events-none overflow-hidden select-none"
+          className="fixed inset-0 z-[72] pointer-events-none overflow-hidden select-none flex items-center justify-center px-4"
         >
-          <div className="fx-gameover-dim fixed inset-0" />
-          <div
-            className="fx-gameover-banner fixed left-0 right-0 top-1/2 h-[88px]"
-            style={{ background: bannerBandBg }}
-          />
-          <div className="fixed left-0 right-0 top-1/2 -translate-y-1/2 text-center px-4">
-            <div className="fx-gameover-banner-text">
-              <div className="text-[11px] sm:text-xs font-mono uppercase tracking-[0.35em] text-slate-100/85 mb-0.5">
+          {victoryKind === 'runner_agenda' && (
+            <div className="fx-gameover-bespoke-stage relative w-full max-w-2xl py-6 px-6 text-center">
+              <div
+                className="fx-gameover-rail-sweep absolute inset-x-0 top-0 h-[2px]"
+                style={{ background: 'linear-gradient(90deg, transparent, #ff3d68 18%, #fcee0a 50%, #ff3d68 82%, transparent)' }}
+              />
+              <div
+                className="fx-gameover-rail-sweep absolute inset-x-0 bottom-0 h-[2px]"
+                style={{ background: 'linear-gradient(90deg, transparent, #ff3d68 18%, #fcee0a 50%, #ff3d68 82%, transparent)' }}
+              />
+              <div className="flex items-center justify-center gap-3.5 mb-3">
+                {Array.from({ length: 7 }, (_, i) => (
+                  <span
+                    key={i}
+                    style={{ animationDelay: `${80 + i * 72}ms` }}
+                    className={`fx-gameover-pip-lock inline-block w-3 h-3 border border-amber-300 ${
+                      i === 6
+                        ? 'bg-amber-400 shadow-[0_0_12px_rgba(252,238,10,0.85)]'
+                        : 'bg-pink-400 shadow-[0_0_8px_rgba(255,61,104,0.7)]'
+                    }`}
+                  />
+                ))}
+              </div>
+              <div className="text-[11px] sm:text-xs font-mono uppercase tracking-[0.34em] text-pink-200 mb-1">
                 {bannerEyebrow}
               </div>
-              <div className="font-cyber font-black text-3xl sm:text-4xl text-white drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)]">
+              <div className="font-cyber font-black text-4xl sm:text-5xl text-white tracking-[0.14em] drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)]">
                 {bannerHeadline}
               </div>
             </div>
-          </div>
-          <div
-            className="fx-gameover-rail fx-gameover-rail-top"
-            style={{ background: railBg, boxShadow: railShadow }}
-          />
-          <div
-            className="fx-gameover-rail fx-gameover-rail-bottom"
-            style={{ background: railBg, boxShadow: railShadow }}
-          />
+          )}
+
+          {victoryKind === 'corp_agenda' && (
+            <div className="fx-gameover-bespoke-stage relative w-full max-w-2xl py-7 px-6 text-center">
+              <div
+                className="fx-gameover-shutter-top absolute inset-x-4 top-0 h-[2px]"
+                style={{ background: 'linear-gradient(90deg, transparent, #38bdf8 20%, #e0f2fe 50%, #38bdf8 80%, transparent)' }}
+              />
+              <div
+                className="fx-gameover-shutter-bottom absolute inset-x-4 bottom-0 h-[2px]"
+                style={{ background: 'linear-gradient(90deg, transparent, #38bdf8 20%, #e0f2fe 50%, #38bdf8 80%, transparent)' }}
+              />
+              <div className="flex items-center justify-center gap-2 mb-3.5">
+                {corpBarDelays.map((delay, i) => (
+                  <span
+                    key={i}
+                    style={{ animationDelay: `${delay}ms` }}
+                    className={`fx-gameover-corp-bar inline-block w-6 sm:w-7 h-2 rounded-[2px] ${
+                      i === 3
+                        ? 'bg-white shadow-[0_0_12px_rgba(255,255,255,0.85)]'
+                        : 'bg-cyan-400 shadow-[0_0_10px_rgba(0,232,255,0.65)]'
+                    }`}
+                  />
+                ))}
+              </div>
+              <div className="text-[11px] sm:text-xs font-corp font-semibold uppercase tracking-[0.32em] text-sky-200/90 mb-1">
+                {bannerEyebrow}
+              </div>
+              <div className="font-cyber font-black text-4xl sm:text-5xl text-white tracking-[0.12em] drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)]">
+                {bannerHeadline}
+              </div>
+            </div>
+          )}
+
+          {victoryKind === 'flatline' && (
+            <div className="fx-gameover-bespoke-stage w-full max-w-2xl text-center">
+              <div className="text-[11px] sm:text-xs font-mono uppercase tracking-[0.34em] text-rose-300/90 mb-2">
+                {bannerEyebrow}
+              </div>
+              <div className="w-full h-16 mx-auto overflow-hidden">
+                <div className="fx-gameover-ecg-window w-full h-full overflow-hidden">
+                  <svg className="fx-gameover-ecg w-full h-full" viewBox="0 0 640 72" fill="none">
+                    <path
+                      d="M 0 36 L 140 36 L 158 36 L 170 10 L 184 64 L 198 6 L 212 52 L 224 36 L 640 36"
+                      stroke="#fb7185"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      style={{ filter: 'drop-shadow(0 0 8px rgba(244,63,94,0.85))' }}
+                    />
+                  </svg>
+                </div>
+              </div>
+              <div className="font-cyber font-black text-4xl sm:text-5xl text-rose-100 tracking-[0.18em] mt-1 drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)]">
+                {bannerHeadline}
+              </div>
+            </div>
+          )}
+
+          {victoryKind === 'deckout' && (
+            <div className="fx-gameover-bespoke-stage relative w-full max-w-xl py-6 text-center">
+              <div className="space-y-1.5 mb-2 h-14 flex flex-col justify-center">
+                {deckDropDelays.map((delay, i) => (
+                  <span
+                    key={i}
+                    style={{ animationDelay: `${delay}ms` }}
+                    className="fx-gameover-stack-bar block w-28 h-2 rounded-[2px] border border-sky-300/40 bg-sky-400/25 mx-auto"
+                  />
+                ))}
+              </div>
+              <div className="fx-gameover-zero-lock">
+                <div className="text-[11px] sm:text-xs font-mono uppercase tracking-[0.32em] text-amber-300/90 mb-1">
+                  {bannerEyebrow}
+                </div>
+                <div className="font-cyber font-black text-4xl sm:text-5xl text-white tracking-[0.14em] drop-shadow-[0_2px_16px_rgba(0,0,0,0.85)]">
+                  {bannerHeadline}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {victoryKind === 'generic' && (
+            <div className="fx-gameover-bespoke-stage relative w-full max-w-xl py-6 text-center">
+              <div className="text-[11px] sm:text-xs font-mono uppercase tracking-[0.34em] text-slate-300 mb-1">
+                {bannerEyebrow}
+              </div>
+              <div className="font-cyber font-black text-4xl sm:text-5xl text-white tracking-[0.14em]">
+                {bannerHeadline}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

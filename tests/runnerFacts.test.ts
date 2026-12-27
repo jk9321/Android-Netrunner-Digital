@@ -278,7 +278,8 @@ describe("the golden boards (leg 1c)", () => {
   // re-counted run pace (scripts/odds-recount.ts) moved readers on most boards, corpRez's pick on some; the played cards
   // weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT) moved rankMainActions' scores on 10 boards (20 entries with
   // the twins), the top row unchanged where the overlay held one; the damage clock on the Corp's hand chance (R-336) moved
-  // rankMainActions' scores on 9 boards (one order, Chain Reaction's; no top pick) and corpRez on Audrey v2's ice it does not break (pass -> rez)
+  // rankMainActions' scores on 9 boards (one order, Chain Reaction's; no top pick) and corpRez on Audrey v2's ice it does not break (pass -> rez);
+  // R-476 (HQ and R&D at the pool's odds, hiddenPool.ts zoneAgendaOdds) moved 28 of 424 values on 10 of 50 boards
   // R-385 (a breaker covers every subtype it breaks now, evaluate.ts breakerTypesNow): Lobisomem covers barriers, so the Corp
   // passes Capacitor on both Lobisomem barrier twins (rez -> the earlier layers' pass). The no-counter board is built
   // without the engine's install (installedTurn unset), which reads as a Lobisomem about to place its install counter

@@ -1,15 +1,15 @@
 /**
  * One owner of the Runner's agenda chance for a facedown remote root card (R-318; step 0 rev 1,
  * netrunner-ai/runner-rework/r-d/agenda-chance-owner/step0-rev1.md): hiddenPool.ts rootCounts gives two views of the
- * same pool counts. The BELIEF (rootAgendaBelief: where the Corp's agendas are) is read by zoneAgendas, boardNeed and
- * rootCardAccess; the CHECK (serverOdds.ts remoteAgendaOdds: the price of checking a card) by serverWorth and corpBoardValue's
- * Runner leaf. An advanced card's counters can come from an any-card placer (rule 1.18.2) only once the Runner has seen
- * one used, and that moves the belief, never the check (rule 1.18.3 keeps the check at the advanceable cards).
+ * same pool counts. The BELIEF (rootAgendaBelief: where the Corp's agendas are) is read by boardNeed, rootCardAccess and
+ * the Runner's dealt view; the CHECK (serverOdds.ts remoteAgendaOdds: the price of checking a card) by serverWorth and corpBoardValue's
+ * Runner leaf. An advanced card reads the same share in both: the agendas over the agendas and the advanceable cards
+ * (rule 1.18.3), seen any-card placers or not (the owner's named approximation for placed counters, rule 1.18.2).
  */
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { CardInstance, GameState, createRng, nextFloat } from '../src/core';
-import { BARE_REMOTE_AGENDA_SHARE, ICED_REMOTE_AGENDA_FACTOR, ICED_REMOTE_MIN_ICE, PLAYED_CARDS_WEIGHT, anyPlacerSeen, drawnAgendas, onePool, poolAgendas, rootAgendaBelief, rootAgendaChance, rootAgendaOdds, zoneAgendaOdds, zoneAgendas } from '../src/ai/hiddenPool';
+import { BARE_REMOTE_AGENDA_SHARE, ICED_REMOTE_AGENDA_FACTOR, ICED_REMOTE_MIN_ICE, centralOdds, onePool, poolAgendas, rootAgendaBelief, rootAgendaChance, rootAgendaOdds, zoneAgendaOdds } from '../src/ai/hiddenPool';
 import { accessWorth, agendaOdds } from '../src/ai/effectValues';
 import { rootCardAccess } from '../src/ai/accessPrices';
 import { bareLiveThreat, remoteAgendaOdds, rootTrapShare } from '../src/ai/serverOdds';
@@ -50,28 +50,19 @@ const seamlessUsed = (s: GameState) => {
 };
 const POOL = [OFFWORLD, OFFWORLD, BYTE, BYTE, REGOLITH, URTICA, DRAGO];
 
-describe('an advanced card: the belief reads seen any-card placers (1.18.2), the check never does (1.18.3)', () => {
-  it('no placer seen: belief and check are the agendas over the advanceable cards', () => {
+describe('an advanced card: belief and check are the agendas over the advanceable cards (1.18.3), placer seen or not', () => {
+  it('no placer seen', () => {
     const s = board(POOL, [{ adv: 2 }]);
-    expect(anyPlacerSeen(s)).toBe(false);
     // 3 Offworld Office (one the root card) against Urtica Cipher and Drago Ivanov: Byte! and Regolith cannot be advanced
     expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], root(s))).toBe(3 / 5);
     expect(rootAgendaBelief(s, onePool(s, 'runner'), root(s))).toBe(3 / 5);
   });
 
-  it('Seamless Launch faceup in Archives: the belief is the agendas over every root kind, the check unchanged', () => {
+  it('Seamless Launch faceup in Archives: the belief stays at the advanceable cards', () => {
     const s = board(POOL, [{ adv: 2 }]);
     seamlessUsed(s);
-    expect(anyPlacerSeen(s)).toBe(true);
-    // 3 agendas, 4 assets (Byte! x2, Regolith, Urtica), 1 upgrade (Drago)
-    expect(rootAgendaBelief(s, onePool(s, 'runner'), root(s))).toBe(3 / 8);
-    expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], root(s))).toBe(3 / 5);
-  });
-
-  it('a placer still unseen (in HQ) has placed nothing: the belief stays at the advanceable cards', () => {
-    const s = board([...POOL, SEAMLESS], [{ adv: 2 }]);
-    expect(anyPlacerSeen(s)).toBe(false);
     expect(rootAgendaBelief(s, onePool(s, 'runner'), root(s))).toBe(3 / 5);
+    expect(remoteAgendaOdds(s, s.corp.servers['remote-1'], root(s))).toBe(3 / 5);
   });
 });
 
@@ -80,9 +71,9 @@ describe('unadvanced roots read the pool less the advanced roots\' expected card
     // 2 agendas in HQ and R&D plus the roots' own Offworld Offices
     const s = board([OFFWORLD, OFFWORLD, URTICA, DRAGO, REGOLITH], [{ adv: 2 }, { adv: 3 }, { adv: 0 }, { adv: 0, iced: true }]);
     s.corp.archives.faceDown.push(s.corp.hq.pop()!);
-    const z = zoneAgendas(s);
-    const hidden = poolAgendas(onePool(s, 'runner')).length;
-    expect(z.hq + z.rd + z.roots + z.archives).toBeLessThanOrEqual(hidden + 1e-9);
+    const p = onePool(s, 'runner');
+    const inRoots = [1, 2, 3, 4].reduce((n, k) => n + rootAgendaBelief(s, p, root(s, k)), 0);
+    expect(inRoots).toBeLessThanOrEqual(poolAgendas(p).length + 1e-9);
   });
 
   it('an advanced root lowers an unadvanced root\'s share by its expected agenda', () => {
@@ -121,14 +112,14 @@ describe('agenda, trap and the rest from one denominator (b1b, M5)', () => {
     const s = board(POOL, [{ adv: 0, iced: true }, { adv: 2 }]);
     const a1 = remoteAgendaOdds(s, s.corp.servers['remote-1'], root(s, 1));
     const a2 = remoteAgendaOdds(s, s.corp.servers['remote-2'], root(s, 2));
-    expect(rootTrapShare(s, root(s, 1), a1, 'check')).toBeCloseTo((1 - a1) * (3 / 5), 12);
-    expect(rootTrapShare(s, root(s, 2), a2, 'check')).toBeCloseTo((1 - a2) * (1 / 2), 12);
-    // With an any-card placer seen, the advanced card's belief splits over every asset and upgrade
+    expect(rootTrapShare(s, root(s, 1), a1)).toBeCloseTo((1 - a1) * (3 / 5), 12);
+    expect(rootTrapShare(s, root(s, 2), a2)).toBeCloseTo((1 - a2) * (1 / 2), 12);
+    // With an any-card placer seen, the advanced card still splits over the advanceable assets and upgrades
     const t = structuredClone(s); // asked boards are frozen: edit a copy
     seamlessUsed(t);
     const b2 = rootAgendaBelief(t, onePool(t, 'runner'), root(t, 2));
-    expect(rootTrapShare(t, root(t, 2), b2, 'belief')).toBeCloseTo((1 - b2) * (3 / 5), 12);
-    expect(rootTrapShare(t, root(t, 2), a2, 'check')).toBeCloseTo((1 - a2) * (1 / 2), 12);
+    expect(b2).toBe(a2);
+    expect(rootTrapShare(t, root(t, 2), b2)).toBeCloseTo((1 - b2) * (1 / 2), 12);
   });
 });
 
@@ -201,35 +192,28 @@ describe('R-394: one owner, two views; the Runner\'s view deals at its belief', 
   });
 });
 
-describe('the played cards weigh in the HQ count (R-333; r-d/r333/fit-report.md)', () => {
-  const lnC = (x: number, y: number) => (y < 0 || y > x ? -Infinity : Array.from({ length: y }, (_, i) => Math.log(x - i) - Math.log(i + 1)).reduce((a, b) => a + b, 0));
-  // The mean of x over HG(n, a, k) on [lo, hi], each count weighted by L(x)^beta (written out, the owner's formula)
-  const byHand = (n: number, a: number, k: number, lo: number, hi: number, shown: { cards: number; agendas: number }, beta: number) => {
-    let w = 0;
-    let s = 0;
-    for (let x = lo; x <= hi; x++) {
-      const v = Math.exp(lnC(a, x) + lnC(n - a, k - x) + beta * (lnC(x, shown.agendas) + lnC(k - x, shown.cards - shown.agendas)));
-      w += v;
-      s += v * x;
-    }
-    return s / w;
-  };
-
-  it('is the measured 0.4', () => expect(PLAYED_CARDS_WEIGHT).toBe(0.4));
-
-  it('public non-agendas pull the drawn agenda count down, at the weight (44 cards, 10 agendas, 20 drawn, 12 of 13 public cards non-agendas)', () => {
-    const shown = { cards: 13, agendas: 1 };
-    const plain = drawnAgendas(44, 10, 20, 1, 8, x => x);
-    const weighted = drawnAgendas(44, 10, 20, 1, 8, x => x, shown);
-    expect(weighted).toBeLessThan(plain);
-    expect(weighted).toBeCloseTo(byHand(44, 10, 20, 1, 8, shown, PLAYED_CARDS_WEIGHT), 9);
-    expect(plain).toBeCloseTo(byHand(44, 10, 20, 1, 8, shown, 0), 9);
+describe('R-476: an unseen HQ or R&D card reads the pool\'s odds (r-d/r476/step2/offline.md)', () => {
+  it('HQ and R&D read the pool\'s central odds, on a board with roots, facedown Archives and a seen HQ card', () => {
+    const s = board(POOL, [{ adv: 0, iced: true }, { adv: 2 }]);
+    s.corp.archives.faceDown.push(s.corp.hq.pop()!);
+    const pooled = centralOdds(onePool(s, 'runner')).odds;
+    expect(pooled).toBeGreaterThan(0);
+    expect(zoneAgendaOdds(s)).toEqual({ hq: pooled, rd: pooled });
   });
 
-  it('when no count fits the public cards (L = 0 everywhere), it reads today\'s weights', () => {
-    // 15 public cards out of 12 drawn: C(k - x, 14) = 0 for every x
-    const shown = { cards: 15, agendas: 1 };
-    expect(drawnAgendas(40, 10, 12, 1, 6, x => x, shown)).toBe(drawnAgendas(40, 10, 12, 1, 6, x => x));
+  it('the dealt view deals HQ type-blind: over 2,000 deals an unseen HQ card is an agenda at about the share the deal gives R&D', () => {
+    // A late board: most of R&D gone, HQ's 5 cards unseen. The deal is one shuffle over HQ, R&D and facedown Archives
+    const base = board(POOL, []);
+    base.corp.rd.splice(0, base.corp.rd.length - 12);
+    const N = 2000;
+    let hq = 0, rd = 0;
+    for (let k = 0; k < N; k++) {
+      const v = guessRunnerView(base, k);
+      hq += v.corp.hq.filter(c => c.cardCode === OFFWORLD || c.cardCode === BYTE).length;
+      rd += v.corp.rd.filter(c => c.cardCode === OFFWORLD || c.cardCode === BYTE).length;
+    }
+    const perHq = hq / (N * base.corp.hq.length), perRd = rd / (N * base.corp.rd.length);
+    expect(Math.abs(perHq - perRd)).toBeLessThan(0.03);
   });
 });
 
@@ -255,13 +239,5 @@ describe('R-399: an unadvanced card behind two or more ice reads the measured ic
     expect(rootAgendaOdds(s, p, root(s, 1)) * ICED_REMOTE_AGENDA_FACTOR).toBeGreaterThan(1);
     expect(rootAgendaChance(s, p, root(s, 1), 'belief')).toBe(1);
     expect(rootAgendaChance(s, p, root(s, 1), 'check')).toBe(1);
-  });
-
-  it('the zones still sum to the pool\'s agendas: the root behind 2 ice takes its agendas from HQ and R&D', () => {
-    const s = board(POOL, [{ adv: 0, ice: 2 }]);
-    const z = zoneAgendas(s);
-    const p = onePool(s, 'runner');
-    expect(z.roots).toBeCloseTo(rootAgendaBelief(s, p, root(s, 1)), 12);
-    expect(z.hq + z.rd + z.roots + z.archives).toBeCloseTo(poolAgendas(p).length, 9);
   });
 });

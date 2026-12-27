@@ -145,9 +145,9 @@ describe('B4d (d): a trash is priced on the credits left at the access, after th
   });
   // The counter-pin (RT7) read a payable trash at 3 credits (remote-1 priced 1.127, above R&D's 1.078). That Spin Doctor's
   // Archives holds three facedown discards and four faceup non-agendas, and a facedown Archives card is an agenda at the
-  // measured Archives share (hiddenPool.ts archivesAgendaShare, 0.010 in an open Archives): the trash is no longer worth a
+  // open Archives share (hiddenPool.ts archivesAgendaShare, the pool's odds x K.archivesOpenShare): the trash is no longer worth a
   // run at any credits (remote-1 priced -Infinity at 2, 3 and 5), so the turn runs R&D and the Spin Doctor stays
-  it('seed 110 at 3 credits: the trash is not worth a run once Archives is read at its measured share; the Runner runs R&D', () => {
+  it('seed 110 at 3 credits: the trash is not worth a run once Archives is read at its share; the Runner runs R&D', () => {
     const { runs, end } = playTurn(seed110(3));
     expect(runs).toEqual(['rd']);
     expect(priced(seed110(3), 'remote-1') ?? -Infinity).toBeLessThanOrEqual(0);
@@ -165,8 +165,8 @@ describe('B4d (d): a trash is priced on the credits left at the access, after th
   // R-D 2b (R-209, rule 10.3.1c): on the recorded board (Runner 5) any 2-point agenda stolen wins, and remote-5 holds an
   // unseen root card behind two rezzed ice: at 7 credits the Runner runs it, steals Orbital Superiority and wins. The
   // counter-pin is kept on the board at Runner 3, where no steal wins, so it still reads the trash on the credits left
-  // Zone odds (hiddenPool.ts zoneAgendas): the count puts 2.4 of HQ's 5 cards as agendas (pooled 1.0); the turn runs R&D
-  // and not remote-6 (the ranking's price of remote-6 is -0.12), so the counter-pin is the fruitless form the pins above use
+  // The turn runs R&D and not remote-6, so the counter-pin is the fruitless form the pins above use (first so under the zone
+  // count of R-308, which put 2.4 of HQ's 5 cards as agendas; still so at the pool's odds, hiddenPool.ts zoneAgendaOdds)
   it('seed 217 counter-pin (RT7): at 7 credits (Runner 3, no steal wins) no run on remote-6 leaves Spin Doctor', { timeout: 30_000 }, () => {
     const s = seed217(7);
     s.runner.score = 3;

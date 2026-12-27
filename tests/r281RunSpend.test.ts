@@ -21,6 +21,7 @@ import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 
 const AGENDA = '30044', CAPACITOR = '34116', PING = '30055', PHAROS = '30063', PALISADE = '30072', CLEAVER = '30006';
+const NEUROSPIKE = '30049', HEDGE_FUND = '30075';
 const TSAREVNA = '33117', CARMEN = '30015', VIAL = '33077';
 
 const blankRig = (s: GameState) => { s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] }; s.runner.memoryUnitsUsed = 0; };
@@ -158,7 +159,10 @@ describe('R-281: runSpend, the weight of a run line\'s spend', () => {
   // table skipped the same 1-credit steal for Botulus and draws while the damage clock counted a Clearinghouse in HQ for the
   // Corp's next turn (cards/answers.ts turnStartDamage)
   it('R-271: shipped tables, 9 credits, the deeper remote beside it: still takes the 1-credit steal', () => {
-    const { s, log } = turn(twoRemotes(9, [PALISADE, PHAROS]));
+    // No Neurospike in the Corp's deck: its hit after a score is a reason to draw first, not this pin's subject
+    const start = twoRemotes(9, [PALISADE, PHAROS]);
+    for (const c of [...start.corp.hq, ...start.corp.rd]) if (c.cardCode === NEUROSPIKE) c.cardCode = HEDGE_FUND;
+    const { s, log } = turn(start);
     expect(s.runner.score, log).toBe(2);
   });
 });

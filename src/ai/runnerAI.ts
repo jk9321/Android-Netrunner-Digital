@@ -178,7 +178,10 @@ export class HeuristicRunnerAI implements Agent {
       state,
       'runner',
       ranked,
-      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runOutcome: (s, id, code, onto) => runOutcome(code && onto ? paidBoard(s, onto) : s, id, code ? { ...runEventOptions(code, s, id), ...options } : options, onto), memory: this.planMemory, known: this.memory, steal: stealLines(this.planMemory, this.memory) },
+      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runOutcome: (s, id, code, onto) => {
+        const asked = code && onto ? paidBoard(s, onto) : s;
+        return runOutcome(asked, id, code ? { ...runEventOptions(code, asked, id), ...options } : options, onto);
+      }, memory: this.planMemory, known: this.memory, steal: stealLines(this.planMemory, this.memory) },
     );
   }
 
@@ -398,7 +401,7 @@ export class HeuristicRunnerAI implements Agent {
       return !spendsClick && s + (row.surcharge ?? 0) <= NOTHING ? -Infinity : s;
     };
     if (prompt?.kind === 'effect_choice' && prompt.side === 'runner' && prompt.options.every(o => after.corp.servers[o.id])) {
-      const best = bestLine(paidView, prompt.options.map(o => o.id), id => ({ ...runEventOptions(prompt.source.cardCode, view, id), memory: this.memory })); // reader 1, the best alone
+      const best = bestLine(paidView, prompt.options.map(o => o.id), id => ({ ...runEventOptions(prompt.source.cardCode, paidView, id), memory: this.memory })); // reader 1, the best alone
       // Jailbreak's draw on success is a success rider in the walk (walkWorth.ts successRiders)
       return freeRunCut(best, paidView);
     }
@@ -422,7 +425,7 @@ export class HeuristicRunnerAI implements Agent {
       }
     }
     if (!view.activeRun && after.activeRun) {
-      return freeRunCut(runRow(paidView, after.activeRun.server, { ...runEventOptions(cardCode ?? '', view, after.activeRun.server), memory: this.memory }), paidView);
+      return freeRunCut(runRow(paidView, after.activeRun.server, { ...runEventOptions(cardCode ?? '', paidView, after.activeRun.server), memory: this.memory }), paidView);
     }
 
     const resolved = this.promptsFollowed(after);

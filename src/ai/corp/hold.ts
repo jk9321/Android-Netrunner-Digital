@@ -141,7 +141,7 @@ export function serverHold(state: GameState, server: string, opts: HoldOptions):
 }
 
 /** A root card that ends a run on its own server (CardAI.stopper `thisServer`: Anoetic Void). */
-const stopsHere = (card: CardInstance): boolean => {
+export const stopsHere = (card: CardInstance): boolean => {
   const f = CARDS[card.cardCode]?.stopper;
   return f?.effect.kind === 'endRun' && f.where === 'thisServer';
 };

@@ -33,6 +33,8 @@ interface MobileBottomSheetProps {
   contentClassName?: string;
   zIndexClass?: string;
   testId?: string;
+  /** Chrome theme: sleek Obsidian Glass for Corp POV, sharp terminal for Runner POV. */
+  corpTheme?: boolean;
   children: React.ReactNode;
 }
 
@@ -65,6 +67,7 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
   contentClassName = 'flex-1 min-h-0 overflow-y-auto px-3.5 py-3',
   zIndexClass = 'z-[60]',
   testId,
+  corpTheme = false,
   children,
 }) => {
   const peekSlotEl = useMobilePeekSlot();
@@ -156,11 +159,15 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
           dockInSlot
             ? 'w-full sm:max-w-2xl sm:mx-auto px-2.5 py-1.5 shadow-lg'
             : `fixed inset-x-2 sm:max-w-2xl sm:mx-auto bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] ${zIndexClass} px-3 py-2 shadow-2xl backdrop-blur-md`
-        } flex items-center justify-between gap-2 rounded-[4px] bg-[#0c121e]/95 border ${accentClass} font-mono text-xs cursor-pointer`}
+        } flex items-center justify-between gap-2 border ${accentClass} text-xs cursor-pointer ${
+          corpTheme
+            ? 'rounded-[10px] corp-glass-panel font-corp'
+            : 'rounded-[4px] bg-[#0c121e]/95 font-mono'
+        }`}
         data-testid={testId ? `${testId}-peek` : undefined}
       >
         <div className="min-w-0 flex-1">
-          <div className="truncate font-bold text-slate-100">{title}</div>
+          <div className={`truncate text-slate-100 ${corpTheme ? 'font-semibold' : 'font-bold'}`}>{title}</div>
           {subtitle && <div className="truncate text-[10px] text-slate-400">{subtitle}</div>}
         </div>
         <button
@@ -169,7 +176,11 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
             e.stopPropagation();
             onTogglePeek();
           }}
-          className="shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[2px] bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-100 font-bold text-xs min-h-[36px]"
+          className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 border text-slate-100 text-xs min-h-[36px] ${
+            corpTheme
+              ? 'rounded-[7px] bg-white/[0.08] hover:bg-white/[0.14] border-sky-300/25 font-medium'
+              : 'rounded-[2px] bg-slate-800 hover:bg-slate-700 border-slate-600 font-bold'
+          }`}
           data-testid={testId ? `${testId}-restore` : undefined}
         >
           <ChevronUp className="w-3.5 h-3.5" /> {peekLabel}
@@ -215,7 +226,9 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
         initial={prefersReduced ? false : { y: 36, opacity: 0.4 }}
         animate={{ y: dragY, opacity: 1 }}
         transition={dragging || prefersReduced ? { duration: 0 } : { duration: 0.16, ease: [0.16, 1, 0.3, 1] }}
-        className={`w-full sm:max-w-2xl sm:mx-auto sm:border-x max-h-[84dvh] bg-[#090e17] border-t-2 ${accentClass} rounded-t-[14px] shadow-2xl font-mono text-slate-100 flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)]`}
+        className={`w-full sm:max-w-2xl sm:mx-auto sm:border-x max-h-[84dvh] border-t-2 ${accentClass} rounded-t-[14px] shadow-2xl text-slate-100 flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] ${
+          corpTheme ? 'corp-glass-panel font-corp tabular-nums' : 'bg-[#090e17] font-mono'
+        }`}
       >
         {/* Touch-draggable grabber + header zone (touch-none prevents browser scroll hijack) */}
         <div
@@ -237,9 +250,15 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
           )}
 
           {/* Header */}
-          <div className="px-3.5 py-2 border-b border-slate-800 bg-[#0c121d] flex items-center justify-between gap-2">
+          <div
+            className={`px-3.5 py-2 border-b flex items-center justify-between gap-2 ${
+              corpTheme ? 'border-sky-300/15 bg-white/[0.03]' : 'border-slate-800 bg-[#0c121d]'
+            }`}
+          >
             <div className="min-w-0 flex-1">
-              <div className="text-xs font-bold tracking-wider text-slate-100 truncate">{title}</div>
+              <div className={`text-xs text-slate-100 truncate ${corpTheme ? 'font-semibold tracking-normal' : 'font-bold tracking-wider'}`}>
+                {title}
+              </div>
               {subtitle && <div className="text-[11px] text-slate-400 truncate mt-0.5">{subtitle}</div>}
             </div>
             <div className="flex items-center gap-1.5 shrink-0">
@@ -252,7 +271,11 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
                     onTogglePeek();
                   }}
                   data-testid={testId ? `${testId}-peek-btn` : undefined}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[2px] bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-bold text-xs min-h-[36px]"
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 border text-slate-200 text-xs min-h-[36px] ${
+                    corpTheme
+                      ? 'rounded-[7px] bg-white/[0.05] hover:bg-white/[0.1] border-sky-300/20 font-medium'
+                      : 'rounded-[2px] bg-slate-900 hover:bg-slate-800 border-slate-700 font-bold'
+                  }`}
                 >
                   Peek <ChevronDown className="w-3.5 h-3.5" />
                 </button>
@@ -263,7 +286,11 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
                   onClick={onClose}
                   aria-label="Close sheet"
                   data-testid={testId ? `${testId}-close` : undefined}
-                  className="p-2 rounded-[2px] bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-300 hover:text-white min-h-[36px] min-w-[36px] flex items-center justify-center"
+                  className={`p-2 border text-slate-300 hover:text-white min-h-[36px] min-w-[36px] flex items-center justify-center ${
+                    corpTheme
+                      ? 'rounded-[7px] bg-white/[0.05] hover:bg-white/[0.1] border-sky-300/20'
+                      : 'rounded-[2px] bg-slate-900 hover:bg-slate-800 border-slate-700'
+                  }`}
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -284,7 +311,11 @@ export const MobileBottomSheet: React.FC<MobileBottomSheetProps> = ({
 
         {/* Optional Sticky Footer (thumb zone) */}
         {footer && (
-          <div className="px-3.5 py-2.5 border-t border-slate-800 bg-[#070a11] shrink-0 flex flex-wrap items-center gap-2">
+          <div
+            className={`px-3.5 py-2.5 border-t shrink-0 flex flex-wrap items-center gap-2 ${
+              corpTheme ? 'border-sky-300/15 bg-black/25' : 'border-slate-800 bg-[#070a11]'
+            }`}
+          >
             {footer}
           </div>
         )}

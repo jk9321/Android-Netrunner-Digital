@@ -277,7 +277,7 @@ export function GameOverlays({
       {!handoffTo && <CardFates fates={visibleFates} corpOnBottom={corpOnBottom} />}
 
       {!hideAccessedPanel && accessed.length > 0 && !handoffTo && (
-        <AccessedPanel cards={accessed} onInspect={onInspectCard} onClose={clearAccessed} />
+        <AccessedPanel cards={accessed} onInspect={onInspectCard} onClose={clearAccessed} themeSide={themeSide} />
       )}
 
       {zoneView && (
@@ -287,6 +287,7 @@ export function GameOverlays({
           canPeek={zone === 'stack' ? canSeeRunnerSecrets(viewer) : canSeeCorpSecrets(viewer)}
           onClose={onCloseZone}
           onInspect={onInspectCard}
+          themeSide={themeSide}
         />
       )}
 

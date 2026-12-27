@@ -52,7 +52,6 @@ const MODULE_LETS: Record<string, string> = {
   'synergy:ownCache': 'deck profiles by table, side and position (a cache; clearOwnCache replaces it between training games)',
   'valueModel:deckCard': 'the deck-average hook handValues registers once (an import cycle otherwise)',
   'valueModel:agendaOdds': "the Runner's agenda-belief port evaluate.ts registers once (hiddenPool.ts rootAgendaBelief; an import cycle otherwise, ai-honest-runner-view)",
-  'hiddenPool:placesOnAny': "the card table's placesOn 'any' port evaluate.ts registers once (anyPlacerSeen; an import of cards/ grows the load cycle)",
   'valueModel:nextStateId': "guardLoop's id counter for positions",
 };
 
@@ -116,9 +115,14 @@ const STATE_CACHES: Record<string, 'stateEntries' | string> = {
   'damageClock:threats': 'stateEntries',
   'damageClock:handThreats': 'stateEntries',
   'damageClock:certainUses': 'stateEntries',
+  'scoreChance:scoreChances': 'stateEntries',
+  'scoreChance:reachesBySpare': 'stateEntries',
+  'scoreChance:needsByGrip': 'stateEntries',
+  'scoreChance:handChances': 'stateEntries',
   'handValues:deckAverage': 'stateEntries',
   'handValues:clickCache': 'stateEntries',
   'hiddenPool:pools': 'stateEntries',
+  'hiddenPool:sureHq': 'stateEntries',
   'simpleCorp:settledPlays': 'stateEntries',
   'turnPlanner:runnerViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
   'turnPlanner:corpViews': 'freezeAsked on the board and the view: the guessed view per decision board (R-115)',
@@ -397,6 +401,8 @@ describe('AI code health (audit guards)', () => {
       ['iceCosts.ts', 'if (!run || run.icePosition === null) return new Set();', 'bypassesAhead: a null check'],
       ['iceCosts.ts', 'const current = state.corp.servers[run.server]?.ice[run.icePosition];', "bypassesAhead: the outward ice counts as one more encounter, the same \"to be safe\" count it makes for the ice just passed"],
       ['runs.ts', 'const pos = run.icePosition;', "runRestWorth: `i < pos` is the ice inward; `i === pos` only with the position not empty"],
+      ['psiBid.ts', "return run && (run.isSuccessful || run.phase === 'approach_server') ? { ...state, activeRun: { ...run, icePosition: 0 } } : state;", 'a write, on a priced copy: the run is past all its ice'],
+      ['cards/midnightSun.ts', "const at = run.phase === 'initiation' ? ice : run.icePosition === null ? 0 : run.icePosition + (run.phase === 'movement' || run.positionEmpty ? 0 : 1);", "Into the Depths' ice still ahead: the ice at the position counts only with the position not empty"],
       ['playout.ts', 'server.ice[run.icePosition] ? [server.ice[run.icePosition]] : []', 'rezCandidates: the legality filter after it drops the outward ice (no rez at an empty position)'],
     ];
     const comment = (t: string) => /^(\/\/|\*|\/\*\*)/.test(t);
@@ -535,9 +541,11 @@ describe('AI code health (audit guards)', () => {
     'breakPlans.ts': 'runs.ts',
     'subroutineCosts.ts': 'runs.ts',
     'damageClock.ts': 'effectValues.ts',
+    'scoreChance.ts': 'effectValues.ts',
     'promptOutcome.ts': 'prompts.ts',
     'promptChain.ts': 'prompts.ts',
     'promptCards.ts': 'prompts.ts',
+    'psiBid.ts': 'prompts.ts',
   };
   const cycleEdges = (): string[] => {
     const graph = importGraph();
@@ -644,7 +652,7 @@ describe('AI code health (audit guards)', () => {
         'iceValues.ts#countRezBudget': CORP,
         'iceValues.ts#iceWorthOf': `${CORP}; its Runner view (iceValues.ts:65) listed`,
         'iceValues.ts#placedIceWorth': `${CORP}: an ice in R&D, priced installed (V4's deckPlayedWorth through placedIce, Corp view only)`,
-        'iceValues.ts#counteredCost': `${CORP}: the ice counter owner's break cost at its threshold (V25)`,
+        'iceValues.ts#breakCostAt': `${CORP}: the break cost at a count of hosted counters, read by the ice counter owner (counteredCost, V25) and the ice counter rule (corp/iceFinish.ts)`,
         'iceValues.ts#iceBreaks': `${CORP}: protectsIn's summed break costs`,
         'iceValues.ts#protects': CORP,
         'effectValues.ts#priceIce': "Vantage Point's sum, behind the re-entry guard (the same debt row)",
@@ -829,14 +837,15 @@ describe('AI code health (audit guards)', () => {
   // prompts.ts's run term reads the hold owner's run stand (its walk key with it, not a third port) and the let-in loss,
   // runLoss, and may not import corp/
   // letIn (Downfall): the trace bid in prompts.ts reads the let-in owner, corp/rez.ts letInValue
+  // runWorth: the let-in with the Runner's turn over, or the board of a run just ended, for a Psi Game's bids (psiBid.ts)
   // iceServers: where the order offers an ice's install, for the price of an ice in R&D (handValues.ts placedIce)
   // centralOrder: HQ and R&D in the ice fallback's order (iceFit.ts thinnestCentrals), for prompts.ts's tie
   // between an ice install prompt's servers
   // rezCostAnswer: an ice's rez cost paid with a forfeit (rezPayment.ts), the counts' price, for prompts.ts's answer
   // rezPaid: what a rez takes from the pool and pays back (rezPayment.ts rezSetCost), for the rez budget (iceValues.ts)
-  it('keeps the Corp ports to exactly these nine (corpPorts.ts)', async () => {
+  it('keeps the Corp ports to exactly these ten (corpPorts.ts)', async () => {
     const { corpPorts } = await import('../src/ai/corpPorts');
-    expect(Object.keys(corpPorts).sort()).toEqual(['centralOrder', 'holdingRezIds', 'iceServers', 'keep', 'letIn', 'rezCostAnswer', 'rezPaid', 'runLoss', 'runStands']);
+    expect(Object.keys(corpPorts).sort()).toEqual(['centralOrder', 'holdingRezIds', 'iceServers', 'keep', 'letIn', 'rezCostAnswer', 'rezPaid', 'runLoss', 'runStands', 'runWorth']);
     expect(aiFiles().filter(f => /\bregisterCorpPorts\(/.test(aiText(f)) && !f.endsWith('corpPorts.ts'))).toEqual(['corpPortOwners.ts']);
   });
 

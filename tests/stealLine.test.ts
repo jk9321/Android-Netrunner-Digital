@@ -112,7 +112,10 @@ describe('steal lines: prepare, then run', () => {
       root.advancementCounters = 2;
       s.runner.grip = s.runner.grip.slice(0, 2);
       tried++;
-      expect(ask(s).line?.target).not.toBe(target);
+      // A line there must draw above the trap's damage first (2 on the card, 2 for its counters): Dr. Nuka Vrolyck's 3 a use
+      const line = ask(s).line;
+      const drawn = 3 * (line?.plays.filter(a => a.type === 'USE_ABILITY' && s.runner.rig.resources.some(c => c.instanceId === a.cardInstanceId && cardDef(c).title === 'Dr. Nuka Vrolyck')).length ?? 0);
+      if (line?.target === target) expect(s.runner.grip.length + drawn).toBeGreaterThan(4);
     }
     expect(tried).toBeGreaterThan(0);
   });

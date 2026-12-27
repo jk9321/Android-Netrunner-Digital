@@ -140,12 +140,11 @@ describe('Runner AI and Manegarm Skunkworks (rules 6.9.4g, 1.16.11b)', () => {
     expect(action.type === 'RESOLVE_PROMPT' && action.choice.kind === 'effect_choice' && action.choice.optionId).toBe('pay');
   });
 
-  // Learned round 2 (pin-gate triage D): under the Runner's round 2 table the walk breaks fewer bioroid subroutines with
-  // clicks and reaches Manegarm with 3 (round 0 and round 1: 2); the toll is still reached with clicks to pay it
-  it("keeps clicks for Manegarm instead of breaking every bioroid subroutine when credits can't cover it (3 under round 2)", () => {
-    const s = runToManegarm(manegarmGame(4, 3));
-    const prompt = activePrompt(s);
-    expect(prompt?.kind === 'effect_choice' && prompt.source.cardCode).toBe(MANEGARM);
-    expect(s.runner.clicks).toBe(3);
+  // Bumi's core damage costs a hand slot for the rest of the game, so it is worth the click. What the clicks left buy at
+  // Manegarm (its toll or a jack out) is a close call, so it isn't pinned
+  it("spends a click on Bumi's core damage when credits can't cover it", () => {
+    const s = runToManegarm(manegarmGame(4, 3)); // the run takes 1 of the 4 clicks
+    expect(s.runner.clicks).toBeLessThan(3);
+    expect(s.runner.coreDamage).toBe(0);
   });
 });

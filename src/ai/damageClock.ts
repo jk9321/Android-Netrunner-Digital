@@ -1,6 +1,6 @@
 import { CardInstance, GameState, SideCode, cardDef, getCardDefinition } from '../core';
 import { certainHandCards, hiddenFromRunner, openInstalled } from '../core/engine/helpers';
-import { threatLevel } from '../core/engine/cardEffects';
+import { TurnFlag, threatLevel, turnFlag } from '../core/engine/cardEffects';
 import { ranSuccessfullyLastTurn } from '../core/scripts/cardHelpers';
 import { advancesFrom, corpNextTurn, knownIncome, nextClicks } from './nextTurnMoney';
 import { turnsLeft } from './cardProfiles';
@@ -9,8 +9,9 @@ import { actingSide } from './synergy';
 import { cardSynergy } from './synergyTags';
 import { cardRate, flatlineWorth, logValue, memo, sideCards, stateEntries, clearStateEntries } from './valueModel';
 import { handValue } from './evaluate';
-import { advanceReach, eachRdPlace } from './serverOdds';
-import { centralBase, centralShare, foundAtMost, hqKnown, onePool } from './hiddenPool';
+import { advanceReach } from './serverOdds';
+import { agendaServers, nextHandCounts, requirementAt, scoreOdds } from './scoreChance';
+import { onePool } from './hiddenPool';
 import { P, pricing } from './pricing';
 import { K } from './params';
 import { payoutRisk, perTurn } from './effectValues';
@@ -68,6 +69,16 @@ export function damageAfterClock(state: GameState, n: number, share: number, own
 
 /** The cards `n` damage takes (damageWorth's card part), if the Runner lives through the next Corp turn: a hosted damage counter's worth beside the clock. */
 export const damageCardsAfterClock = (state: GameState, n: number): number => survivesClock(state) * Math.min(damageWorth(state, n), n * cardRate(state, 'runner', 'now'));
+
+/**
+ * `n` damage that lands as an agenda is scored, beside the clock, if the Runner lives through the Corp's next turn: the
+ * clock reads its flatline step at the chance the Corp scores on that turn (scoreOdds), so at that chance only the cards
+ * the hit takes, else the whole hit on a later turn.
+ */
+export function scoreHitAfterClock(state: GameState, n: number): number {
+  const odds = scoreOdds(state, lifeGrip(state));
+  return odds * damageCardsAfterClock(state, n) + (1 - odds) * survivesClock(state) * damageWorth(state, n);
+}
 
 /** The chance the Runner lives through the Corp's next turn, as the damage clock reads it (evaluate.ts damageClock's odds). */
 export const survivesClock = (state: GameState): number => memo(state, 'survivesClock', () => 1 - flatlineOdds(state, lifeGrip(state), true));
@@ -178,19 +189,20 @@ type LiveHit = Hit & { at: number };
  * hit one of its cards can still deal, and the share of its cards that deal
  * damage, from the decklist less what is scored or trashed faceup; and the two biggest live hits with their pay-offs
  * (the clock's two-card term, flatlineOdds). Owner of the Corp's damage threat (registry V20). `tags`: the count held for
- * the damage read (ClockAt.tags; only threatDamage's damage reads it), kept apart in the board's map.
+ * the damage read (ClockAt.tags; only threatDamage's damage reads it), kept apart in the board's map. `scored`: the points
+ * the Corp's turn has scored before the hit (scoredRead), likewise.
  */
-export function damageThreat(state: GameState, corpTurn = false, tags?: number): DamageThreat {
-  if (tags !== undefined && tags !== state.runner.tags) return taggedThreat(state, corpTurn, tags);
-  const key = `${corpTurn}:${corpTurn}${stealKey(state)}`;
+export function damageThreat(state: GameState, corpTurn = false, tags?: number, scored = 0): DamageThreat {
+  if (tags !== undefined && tags !== state.runner.tags) return taggedThreat(state, corpTurn, tags, scored);
+  const key = `${corpTurn}:${corpTurn}${scored ? `:s${scored}` : ''}${stealKey(state)}`;
   const entries = stateEntries(threats, state);
   const cached = entries.get(key);
   if (cached && !threatsAudit.on) return cached;
   const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
   const live = sideCards(state, 'corp').filter(c => !gone.has(c.instanceId));
   const tagUses = live.flatMap((c, at) => (CARDS[c.cardCode]?.tagUse ? [{ code: c.cardCode, at }] : []));
-  const untagged = live.flatMap((c, at) => (CARDS[c.cardCode]?.tagUse ? [] : [hitOf(state, c.cardCode, corpTurn, at)])).filter(h => h.damage > 0);
-  const threat = threatOf(live.length, { top: topTwo(untagged), hits: untagged.length }, tagUses, tagUses.map(u => hitOf(state, u.code, corpTurn, u.at)));
+  const untagged = live.flatMap((c, at) => (CARDS[c.cardCode]?.tagUse ? [] : [hitOf(state, c.cardCode, corpTurn, at, undefined, scored)])).filter(h => h.damage > 0);
+  const threat = threatOf(live.length, { top: topTwo(untagged), hits: untagged.length }, tagUses, tagUses.map(u => hitOf(state, u.code, corpTurn, u.at, undefined, scored)));
   if (cached) {
     // The audit (test-only, tests/handCacheAudit.test.ts): a value served from the map, worked out again on the asking board
     threatsAudit.checked++;
@@ -206,8 +218,8 @@ export function damageThreat(state: GameState, corpTurn = false, tags?: number):
 }
 
 /** A live card's hit (threatDamage with `held` tags, its entry's pay-off) at its place `at`. */
-const hitOf = (state: GameState, code: string, corpTurn: boolean, at: number, held?: number): LiveHit => ({
-  damage: threatDamage(state, code, corpTurn, held),
+const hitOf = (state: GameState, code: string, corpTurn: boolean, at: number, held?: number, scored = 0): LiveHit => ({
+  damage: threatDamage(state, code, corpTurn, held, scored),
   pays: CARDS[code]?.unlessPays,
   at,
 });
@@ -224,13 +236,16 @@ function threatOf(live: number, untagged: { top: LiveHit[]; hits: number }, tagU
 
 /**
  * Whether `tags` tags held move the Corp's-turn damage clock on this board (ClockAt.tags): some live tag-use card's hit
- * changes (threatDamage's damage read; damageThreat and the hand chance read only those, taggedThreat), or the certain
- * uses do. False: the clock reads the same with the tags held, so its step is 0 without the read.
+ * changes (threatDamage's damage read; damageThreat and the hand chance read only those, taggedThreat), an agenda the Corp
+ * may score deals other damage of its own (Orbital Superiority, scoreKinds), or the certain uses do. False: the clock reads the same with the tags held, so its step is 0 without the read.
  */
 export function tagsMoveClock(state: GameState, tags: number, ownHand = false): boolean {
   const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
   const codes = new Set(sideCards(state, 'corp').filter(c => !gone.has(c.instanceId) && CARDS[c.cardCode]?.tagUse).map(c => c.cardCode));
   if ([...codes].some(code => threatDamage(state, code, true, tags) !== threatDamage(state, code, true))) return true;
+  const own = (code: string) => ownTurnDamage(taggedRead(state, tags), code) !== ownTurnDamage(state, code);
+  const agendas = [...codes].filter(code => getCardDefinition(code).type_code === 'agenda' && own(code));
+  if (agendas.length && scoreOdds(state, lifeGrip(state), { codes: agendas }) > 0) return true;
   const key = (uses: CertainUse[]) => uses.map(u => `${u.damage}:${u.clicks}:${u.credits}:${u.pays}`).join();
   return key(certainUsesOf(state, tags, ownHand)) !== key(certainUsesOf(state, undefined, ownHand));
 }
@@ -240,13 +255,13 @@ export function tagsMoveClock(state: GameState, tags: number, ownHand = false): 
  * tag use read again with the tags held. Only those cards' damage reads tags (threatDamage's damage read), so the rest of
  * the board's hits stand; the pair and the share are worked out again over both.
  */
-function taggedThreat(state: GameState, corpTurn: boolean, tags: number): DamageThreat {
+function taggedThreat(state: GameState, corpTurn: boolean, tags: number, scored = 0): DamageThreat {
   const entries = stateEntries(threats, state);
-  const key = `${corpTurn}:t${tags}${stealKey(state)}`;
+  const key = `${corpTurn}:t${tags}${scored ? `:s${scored}` : ''}${stealKey(state)}`;
   const cached = entries.get(key);
   if (cached) return cached;
-  const base = damageThreat(state, corpTurn);
-  const threat = threatOf(base.live, base.untagged, base.tagUses, base.tagUses.map(u => hitOf(state, u.code, corpTurn, u.at, tags)));
+  const base = damageThreat(state, corpTurn, undefined, scored);
+  const threat = threatOf(base.live, base.untagged, base.tagUses, base.tagUses.map(u => hitOf(state, u.code, corpTurn, u.at, tags, scored)));
   entries.set(key, threat);
   return threat;
 }
@@ -256,19 +271,21 @@ function taggedThreat(state: GameState, corpTurn: boolean, tags: number): Damage
  * it): the damage `code` can deal. On the Corp's turn (`corpTurn`) ice deals none (it hits only in the Runner's own
  * runs, rule 6.9, which damageWorth prices when they happen, else the Runner holds Sure Gamble against a damage threat
  * the ice cannot deal on the Corp's turn), and only the damage the Corp deals itself counts (ownTurnDamage); otherwise
- * the card's text (cardDamage). 0: not a threat. `tags`: the count held for the damage read (ClockAt.tags).
+ * the card's text (cardDamage). 0: not a threat. `tags`: the count held for the damage read (ClockAt.tags); `scored`:
+ * the points the Corp's turn has scored before it (scoredRead).
  */
-export function threatDamage(state: GameState, code: string, corpTurn: boolean, tags?: number): number {
+export function threatDamage(state: GameState, code: string, corpTurn: boolean, tags?: number, scored = 0): number {
   if (!corpTurn) return cardDamage(code);
   const type = getCardDefinition(code).type_code;
   if (type === 'ice') return 0;
-  // An agenda deals its damage as it is scored (Orbital Superiority, Sting!): a threat only on a Corp turn that can score it.
-  // A card whose damage comes when an agenda is scored (Djupstad Grid, Phật Gioan Baotixita: CardAI synergy 'onScore')
-  // likewise, on a turn that can score any of the Corp's agendas. The gate reads the synergy tag: a tagged card whose damage
-  // fires at another time reads where its damage entry fires instead
-  if (type === 'agenda' ? !agendaScorable(state, code) : onScoreCard(code) && !anyAgendaScorable(state)) return 0;
+  // An agenda deals its damage as it is scored (Orbital Superiority, Fujii Asset Retrieval), which flatlineOdds prices with the
+  // score's other hits (scoreKinds): no hit of its own from the hand. A card whose damage comes when an agenda is scored
+  // (Djupstad Grid, Phật Gioan Baotixita: CardAI synergy 'onScore') is one on a turn that can score any of the Corp's agendas, unless an open copy is installed: flatlineOdds prices that
+  // one's hit itself (openScoreHits), and a copy in hand adds none. The gate reads the synergy tag: a tagged card whose
+  // damage fires at another time reads where its damage entry fires instead
+  if (type === 'agenda' || (onScoreCard(code) && (!anyAgendaScorable(state) || openScoreHits(state).some(c => c.card.cardCode === code)))) return 0;
   // With `tags` held (ClockAt.tags) only the damage reads them; whether an agenda can be scored is the board's
-  return ownTurnDamage(taggedRead(state, tags), code);
+  return ownTurnDamage(scoredRead(taggedRead(state, tags), scored), code);
 }
 
 const onScoreCard = (code: string): boolean => !!cardSynergy(getCardDefinition(code)).when?.includes('onScore');
@@ -292,18 +309,20 @@ export function anyAgendaScorable(state: GameState, serverId?: string): boolean 
  * then scored as a free action): on its next turn (nextTurnMoney.ts corpNextTurn), or on the Corp's own turn the clicks
  * and credits it has left. From HQ or R&D it is installed first (a click, a new remote costs none) and advanced from 0
  * (advancesFrom); installed, the counters on a remote root card it could be (one the Runner can't see, or one known to
- * be it) count, and a counter-placing operation in the unseen pool may finish it (serverOdds.ts advanceReach). By printed
- * requirement and public counters only, so both views read the same and nothing hidden is used (RULE-HIDDEN-INFO): an
+ * be it) count, and a counter-placing operation in the unseen pool may finish it (serverOdds.ts advanceReach). By the
+ * engine's requirement at the grip that will stand (requirementAt, lifeGrip) and public counters only, so both views read the same and nothing hidden is used (RULE-HIDDEN-INFO): an
  * advanced facedown card counts as a possible copy, which errs toward a threat. With `card`, an installed root card: only
  * whether that very card, if it is `code`, could be scored, from its own counters.
  */
 export function agendaScorable(state: GameState, code: string, serverId?: string, card?: CardInstance): boolean {
   return memo(state, card ? `agendaScorable:${code}::${card.instanceId}` : serverId ? `agendaScorable:${code}:${serverId}` : `agendaScorable:${code}`, () => {
-    const need = getCardDefinition(code).advancement_cost ?? Infinity;
+    const need = requirementAt(state, code, lifeGrip(state));
     const turns = [corpNextTurn(state), ...(state.activePlayer === 'corp' ? [{ clicks: state.corp.clicks, credits: state.corp.credits }] : [])];
     // `serverId`: scored from that server's root only (Djupstad Grid's trigger). A fresh install there only while its
     // root holds nothing but open upgrades (a facedown card may be an asset or agenda), counters only on its root
-    const roots = card ? [card] : serverId ? (state.corp.servers[serverId]?.root ?? []) : Object.values(state.corp.servers).filter(sv => sv.isRemote).flatMap(sv => sv.root);
+    const servers = agendaServers(state, serverId);
+    if (serverId && !servers.length) return false;
+    const roots = card ? [card] : servers.flatMap(sv => sv.root);
     const room = !card && (!serverId || roots.every(c => openInstalled(c) && cardDef(c).type_code === 'upgrade'));
     if (room && turns.some(t => advancesFrom(t.clicks - 1, t.credits) >= need)) return true;
     const counters = roots
@@ -330,8 +349,8 @@ const handThreats = new WeakMap<GameState, Map<string, { one: number; two: numbe
  * but no longer sure is a pool card; the pool counts the facedown remote root cards among the cards it draws from
  * (centralBase's convention).
  */
-export function handThreatOdds(state: GameState, corpTurn = false, tags?: number, ownHand = false): number {
-  return handThreatCounts(state, corpTurn, tags, ownHand).one;
+export function handThreatOdds(state: GameState, corpTurn = false, tags?: number, ownHand = false, scored = 0): number {
+  return handThreatCounts(state, corpTurn, tags, ownHand, scored).one;
 }
 
 /**
@@ -340,32 +359,13 @@ export function handThreatOdds(state: GameState, corpTurn = false, tags?: number
  * threat on top is one sure threat, so the hand holds two when the unseen cards hold one more). `ownHand` (ClockAt.ownHand):
  * the HQ operations the certain hits already count are out of the unseen cards and of the cards drawn from them.
  */
-export function handThreatCounts(state: GameState, corpTurn = false, tags?: number, ownHand = false): { one: number; two: number } {
+export function handThreatCounts(state: GameState, corpTurn = false, tags?: number, ownHand = false, scored = 0): { one: number; two: number } {
   const entries = stateEntries(handThreats, state);
-  const counted = ownHand ? ownCounted(state, tags) : 0;
-  const key = `${corpTurn}${tags === undefined || tags === state.runner.tags ? '' : `:t${tags}`}${counted ? `:own${counted}` : ''}${stealKey(state)}`;
+  const counted = ownHand ? ownCounted(state, tags, scored) : 0;
+  const key = `${corpTurn}${tags === undefined || tags === state.runner.tags ? '' : `:t${tags}`}${counted ? `:own${counted}` : ''}${scored ? `:s${scored}` : ''}${stealKey(state)}`;
   const cached = entries.get(key);
   if (cached !== undefined) return cached;
-  const isThreat = (code: string) => threatDamage(state, code, corpTurn, tags) > 0;
-  const pool = onePool(state, 'runner');
-  const central = centralBase(pool).unseen;
-  const unseen = Math.max(0, central - counted);
-  const threats = Math.max(0, centralShare(pool, isThreat) * central - counted);
-  // The chance `cards` drawn from the unseen cards hold at most `j` threats
-  const most = (cards: number, j: number) => (unseen > 0 ? foundAtMost(unseen, threats, Math.min(cards, unseen), j) : 1);
-  const n = Math.max(0, hqKnown(state).unseen - counted);
-  let none = most(n, 0);
-  let atMostOne = most(n, 1);
-  if (state.activePlayer === 'runner' && state.corp.rd.length > 0) {
-    let marked = 0;
-    let seen = 0;
-    eachRdPlace(state, 0, 1, (e, share) => (marked += isThreat(e.code) ? share : 0), (_, s) => (seen = Math.min(1, s)));
-    const other = Math.max(0, seen - marked);
-    none = other * most(n, 0) + (1 - seen) * most(n + 1, 0);
-    atMostOne = marked * most(n, 0) + other * most(n, 1) + (1 - seen) * most(n + 1, 1);
-  }
-  const clamp = (x: number) => Math.min(1, Math.max(0, x));
-  const counts = { one: clamp(1 - none), two: clamp(1 - atMostOne) };
+  const counts = nextHandCounts(state, code => threatDamage(state, code, corpTurn, tags, scored) > 0, counted);
   entries.set(key, counts);
   return counts;
 }
@@ -383,13 +383,29 @@ export const ranSuccessfully = (state: GameState, server?: string): boolean => {
 /**
  * The damage a card can deal on the Corp's
  * own turn, from its card entry (CardAI corpTurnDamage: 0 for damage on access, rules 7.1.3 and 7.2.1, or during the
- * Runner's runs; Orbital Superiority's 4 meat only while the Runner is tagged), else from its text.
+ * Runner's runs; Orbital Superiority's 4 meat only while the Runner is tagged), else from its text. `card`: that installed
+ * copy's own (its counters), where the entry reads them.
  */
-export function ownTurnDamage(state: GameState, code: string): number {
+export function ownTurnDamage(state: GameState, code: string, card?: CardInstance): number {
   const own = CARDS[code]?.corpTurnDamage;
   if (own === undefined) return cardDamage(code);
-  return typeof own === 'function' ? own(state) : own;
+  return typeof own === 'function' ? own(state, card) : own;
 }
+
+/**
+ * The open installed cards whose own-turn damage comes as the Corp scores an agenda (synergy 'onScore': Phật Gioan
+ * Baotixita, Djupstad Grid), each with the server the score must come from, if its trigger says so (onScoreOwnServer).
+ */
+function openScoreHits(state: GameState): { card: CardInstance; from?: string }[] {
+  return memo(state, 'openScoreHits', () =>
+    Object.values(state.corp.servers).flatMap(sv =>
+      sv.root.filter(c => openInstalled(c) && cardDef(c).type_code !== 'agenda' && onScoreCard(c.cardCode) && !CARDS[c.cardCode]?.boardDamage && ownTurnDamage(state, c.cardCode, c) > 0).map(card => ({ card, from: CARDS[card.cardCode]?.onScoreOwnServer ? sv.id : undefined }))
+    )
+  );
+}
+
+/** Whether the damage clock reads this installed card's hit as the Corp scores (openScoreHits). */
+export const isOpenScoreHit = (state: GameState, card: CardInstance): boolean => openScoreHits(state).some(h => h.card.instanceId === card.instanceId);
 
 /**
  * Chance the Corp flatlines a Runner holding `grip` cards before it can
@@ -399,31 +415,136 @@ export function ownTurnDamage(state: GameState, code: string): number {
  * On the Corp's turn (`corpTurn`, the board clock) two drawn hits count together as likely as the hand holds two threats
  * (handThreatCounts' `two`: two Measured Responses kill a grip of 5 that one does not); in both frames a hit the Runner
  * can pay off (unlessPays) lands only when its credits can't
- * (payOff).
+ * (payOff). What one score sets off comes off the grip together at the chance the Corp scores on that turn (scoreOdds): the open
+ * installed cards that hit as it scores (openScoreHits) and the scored agenda's own damage (scoreKinds, an unknown agenda by its kind's share); the
+ * drawn hits are read on what each case leaves. A score and a certain click use share the turn's clicks and credits.
+ * Off the Corp's-turn frame the drawn threats still count an agenda's printed damage (a named approximation).
  */
 /* Share of damage threats the Corp gets to land: the entry flatlineLands. */
 
 export function flatlineOdds(state: GameState, grip: number, corpTurn = false, at: ClockAt = {}): number { // Owner, with flatlineWorth, of the Runner's standing flatline exposure (registry V18)
+  const key = `flatline:${grip}:${corpTurn}:${at.credits ?? ''}:${at.certain ?? ''}:${tagKey(state, at.tags)}${ownKey(state, at.ownHand)}${stealKey(state)}`;
+  return memo(state, key, () => workFlatline(state, grip, corpTurn, at));
+}
+
+function workFlatline(state: GameState, grip: number, corpTurn: boolean, at: ClockAt): number {
   // The Corp's certain hits on its next turn (certainHit: public board cards and the HQ cards the Runner surely knows,
   // less what the Runner can pay off) come off the grip first; the deck's chance of a drawn hit is read on what is left.
   // `grip` can be below 0 (lifeGrip less damage to come)
   const credits = at.credits ?? state.runner.credits + drawBackClicks(state);
-  const certain = at.certain === false ? { hit: 0, left: credits, core: 0 } : certainHit(state, credits, at.tags, at.ownHand);
-  const hit = certain.hit;
+  const certainAfter = (scored: number) => (at.certain === false ? { hit: 0, left: credits, core: 0 } : certainHit(state, credits, at.tags, at.ownHand, scored));
   // More damage than the grip (10.4.4), or core damage that takes the hand size below 0 (1.7.2b; coreLosesGame, coreStep's test)
-  if (hit > 0 && (hit > grip || coreLosesGame(state, certain.core))) return 1;
-  const { top } = damageThreat(state, corpTurn, at.tags);
+  const kills = (hit: number, core: number) => hit > 0 && (hit > grip || coreLosesGame(state, core));
+  const certain = certainAfter(0);
+  if (kills(certain.hit, certain.core)) return 1;
+  const noScore = drawnOdds(state, grip - certain.hit, corpTurn, at, certain.left);
+  if (at.certain === false) return noScore;
+  const hits = openScoreHits(state);
+  const kinds = scoreKinds(state, corpTurn, at.tags);
+  if (!hits.length && !kinds.some(k => k.own + k.points > 0)) return noScore;
+
+  // One score, one sum: every hit that any score sets off lands together with the scored agenda's own; one that needs a
+  // score from its own server joins them on that server's share of the chance, the biggest first (no share twice)
+  const read = taggedRead(state, at.tags);
+  const damage = (from?: string) => hits.filter(h => h.from === from).reduce((n, h) => n + ownTurnDamage(read, h.card.cardCode, h.card), 0);
+  const always = damage();
+  const free = Math.max(0, certain.hit - certainClicks(state, at, 0).hit);
+  const zero = { clicks: 0, credits: 0 };
+  /** What each kind's share of the chance to score (from `serverId`'s root) adds to the risk, `more` damage beside its own, after `skip` of the chance is taken. */
+  const over = (more: number, skip: number, serverId?: string): { risk: number; share: number } => {
+    const out = { risk: 0, share: 0 };
+    kinds.forEach((kind, k) => {
+      const sum = more + kind.own;
+      if (sum + kind.points <= 0) return; // the risk without a score
+      const chance = (upTo: number, spare: { clicks: number; credits: number }) =>
+        upTo ? scoreOdds(state, grip - certain.hit, { serverId, codes: upTo < kinds.length || serverId ? kinds.slice(0, upTo).flatMap(x => x.codes) : undefined, spare }) : 0;
+      const share = (spare: { clicks: number; credits: number }) => chance(k + 1, spare) - chance(k, spare);
+      const before = chance(k, zero);
+      const any = share(zero);
+      const mine = Math.max(0, any - Math.max(0, skip - before));
+      if (mine <= 0) return;
+      out.share += mine;
+      const sure = kind.points > 0 ? certainAfter(kind.points) : certain;
+      const cost = certainClicks(state, at, kind.points);
+      // The score and the certain click hits together, a drawn hit after them on a turn with one more click; a turn that
+      // can't pay for both is the worse of the two
+      const noDraw = kills(sure.hit + sum, sure.core) ? 1 : noScore;
+      const both = noDraw === 1 ? 1 : Math.max(noScore, drawnOdds(state, grip - sure.hit - sum, corpTurn, at, sure.left, kind.points));
+      const alone = kills(free + sum, 0) ? 1 : noScore;
+      const part = (spare: { clicks: number; credits: number }) => Math.min(1, Math.max(0, share(spare) / any));
+      const withHits = noDraw === alone || cost.clicks + cost.credits === 0 ? 1 : part(cost);
+      const withDraw = both === noDraw ? withHits : Math.min(withHits, part({ clicks: cost.clicks + 1, credits: cost.credits }));
+      out.risk += mine * (withDraw * both + (withHits - withDraw) * noDraw + (1 - withHits) * alone - noScore);
+    });
+    return out;
+  };
+  const own = [...new Set(hits.flatMap(h => h.from ?? []))].map(from => ({ from, more: damage(from) })).sort((a, b) => b.more - a.more);
+  let risk = noScore;
+  let used = 0;
+  for (const { from, more } of own) {
+    const part = over(always + more, 0, from);
+    const share = Math.min(1 - used, part.share);
+    if (part.share > 0) risk += (share / part.share) * part.risk;
+    used += share;
+  }
+  return Math.max(noScore, risk + over(always, used).risk);
+}
+
+/** One kind of score: the agendas whose score deals the same (`own` damage), worth the same `points` to a card that reads the points scored this turn (0 with none in the deck). */
+interface ScoreKind {
+  codes: string[];
+  own: number;
+  points: number;
+}
+
+/**
+ * The kinds of agenda the Corp still has to score, the most damaging first (ScoreKind). `points` only on the Corp's-turn
+ * frame, where the drawn hits are the ones its hand plays after the score (synergy 'scoredThisTurn': Neurospike).
+ */
+function scoreKinds(state: GameState, corpTurn: boolean, tags?: number): ScoreKind[] {
+  return memo(state, `scoreKinds:${corpTurn}:${tags ?? ''}`, () => {
+    const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
+    const live = [...new Set(sideCards(state, 'corp').filter(c => !gone.has(c.instanceId)).map(c => c.cardCode))];
+    const reads = corpTurn && live.some(code => CARDS[code]?.corpTurnDamage !== undefined && cardSynergy(getCardDefinition(code)).when?.includes('scoredThisTurn'));
+    const read = taggedRead(state, tags);
+    const kinds: ScoreKind[] = [];
+    for (const code of live) {
+      const def = getCardDefinition(code);
+      if (def.type_code !== 'agenda') continue;
+      const own = ownTurnDamage(read, code);
+      const points = reads ? (def.agenda_points ?? 0) : 0;
+      const same = kinds.find(k => k.own === own && k.points === points);
+      if (same) same.codes.push(code);
+      else kinds.push({ codes: [code], own, points });
+    }
+    return kinds.sort((a, b) => b.own + b.points - a.own - a.points || b.own - a.own);
+  });
+}
+
+/** The board as a damage read sees it once the Corp's turn has scored `scored` more points (the flag Neurospike's entry reads). */
+const scoredRead = (state: GameState, scored: number): GameState =>
+  scored ? { ...state, turnFlags: { ...state.turnFlags, [TurnFlag.agendaPointsScored]: turnFlag(state, TurnFlag.agendaPointsScored) + scored } } : state;
+
+/** The clicks and credits of the certain click uses (certainUsesOf), and the damage they deal. */
+function certainClicks(state: GameState, at: ClockAt, scored: number): { clicks: number; credits: number; hit: number } {
+  const uses = certainUsesOf(state, at.tags, at.ownHand, scored).filter(u => u.clicks > 0);
+  return { clicks: uses.reduce((n, u) => n + u.clicks, 0), credits: uses.reduce((n, u) => n + u.credits, 0), hit: damageOf(uses) };
+}
+
+/** flatlineOdds' part for the hits the Corp must hold: the chance they flatline a grip of `grip` cards, the Runner's pay-offs from `credits`. */
+function drawnOdds(state: GameState, grip: number, corpTurn: boolean, at: ClockAt, credits: number, scored = 0): number {
+  const { top } = damageThreat(state, corpTurn, at.tags, scored);
   if (top.length === 0) return 0;
   // The drawn hits: the biggest alone, and the two biggest together (a second copy or the next card), each after the
   // Runner pays off what it can from the credits the certain hits left (payOff, the same rule as theirs)
-  const one = payOff(top.slice(0, 1), certain.left).hit;
-  const two = payOff(paidFirst(top), certain.left).hit;
-  const lands = (burst: number) => (burst > 0 ? 1 / (1 + Math.exp((grip - hit + 0.5 - burst) / P(K.flatlineSpread))) : 0);
+  const one = payOff(top.slice(0, 1), credits).hit;
+  const two = payOff(paidFirst(top), credits).hit;
+  const lands = (burst: number) => (burst > 0 ? 1 / (1 + Math.exp((grip + 0.5 - burst) / P(K.flatlineSpread))) : 0);
   // The Corp has to hold the threats (handThreatOdds: one; handThreatCounts: two) and land them (the entry flatlineLands: the clicks, the
   // credits, its choice). Two in one hand only in the Corp's-turn frame: off it the threats are every card's printed
   // damage (threatDamage), traps and ice among them, which the Corp's next-turn hand does not play
-  const both = corpTurn ? handThreatCounts(state, corpTurn, at.tags, at.ownHand).two : 0;
-  return P(K.flatlineLands) * (handThreatOdds(state, corpTurn, at.tags, at.ownHand) * lands(one) + both * Math.max(0, lands(two) - lands(one)));
+  const both = corpTurn ? handThreatCounts(state, corpTurn, at.tags, at.ownHand, scored).two : 0;
+  return P(K.flatlineLands) * (handThreatOdds(state, corpTurn, at.tags, at.ownHand, scored) * lands(one) + both * Math.max(0, lands(two) - lands(one)));
 }
 
 /**
@@ -514,17 +635,17 @@ const certainUses = new WeakMap<GameState, Map<string, CertainUse[]>>();
  * tags they remove; on the Corp's own turn the hits its clicks and credits left still allow this turn are read too, and
  * the turn that deals more counts.
  */
-export function certainHit(state: GameState, credits: number, tags?: number, ownHand = false): { hit: number; left: number; core: number } {
-  return payOff(certainUsesOf(state, tags, ownHand), credits);
+export function certainHit(state: GameState, credits: number, tags?: number, ownHand = false, scored = 0): { hit: number; left: number; core: number } {
+  return payOff(certainUsesOf(state, tags, ownHand, scored), credits);
 }
 
 /** Whether a certain use on the board can be paid off (unlessPays): only then do the Runner's credits move the clock. */
 export const payableHit = (state: GameState): boolean => certainUsesOf(state).some(u => u.pays !== undefined);
 
 /** How many HQ operations the own-hand read counts as certain that the Runner does not surely know (the pool still holds those). */
-function ownCounted(state: GameState, tags?: number): number {
+function ownCounted(state: GameState, tags?: number, scored = 0): number {
   const known = new Set(certainHandCards(state, 'corp').map(c => c.instanceId));
-  return certainUsesOf(state, tags, true).filter(u => u.hand && !known.has(u.hand.id)).length;
+  return certainUsesOf(state, tags, true, scored).filter(u => u.hand && !known.has(u.hand.id)).length;
 }
 
 /** Whether the Corp's own read of the clock already counts this HQ card's damage (its plan then leaves the damage out). */
@@ -579,13 +700,21 @@ function affordable(free: readonly CertainUse[], clicked: readonly CertainUse[],
   return picked;
 }
 
+/** Key parts of the clock's reads: the tags held where they aren't the board's; the hand the frame lets the Corp read (ownHandCards). */
+const tagKey = (state: GameState, tags?: number): string => (tags === undefined || tags === state.runner.tags ? '' : `t${tags}`);
+function ownKey(state: GameState, ownHand = false): string {
+  if (!ownHand) return '';
+  const own = ownHandCards(state);
+  return `:own:${own.length === state.corp.hq.length ? '' : own.map(c => c.instanceId).join()}`;
+}
+
 const damageOf = (uses: readonly CertainUse[]): number => uses.reduce((n, u) => n + u.damage, 0);
 
-function certainUsesOf(state: GameState, tags?: number, ownHand = false): CertainUse[] {
+function certainUsesOf(state: GameState, tags?: number, ownHand = false, scored = 0): CertainUse[] {
   const entries = stateEntries(certainUses, state);
   // The cards drawn in an imagined line are not the Corp's to read, and which they are is the frame's, not the board's
   const own = ownHand ? ownHandCards(state) : [];
-  const key = `${tags === undefined || tags === state.runner.tags ? '' : `t${tags}`}${ownHand ? `:own:${own.length === state.corp.hq.length ? '' : own.map(c => c.instanceId).join()}` : ''}${stealKey(state)}`;
+  const key = `${tagKey(state, tags)}${ownKey(state, ownHand)}${scored ? `:s${scored}` : ''}${stealKey(state)}`;
   const cached = entries.get(key);
   if (cached) return cached;
   const read = taggedRead(state, tags);
@@ -602,7 +731,7 @@ function certainUsesOf(state: GameState, tags?: number, ownHand = false): Certai
   // An installed card whose own-turn core damage comes as the Corp scores an agenda (synergy 'onScore', corpTurnCore:
   // Djupstad Grid) and takes the hand size below 0 (coreLosesGame), on a Corp turn that can score one where it fires
   // (anyAgendaScorable: from its own server's root for a card whose trigger says so, onScoreOwnServer): the next score
-  // is the game, a hit with no click of its own. Short of that, an on-score hit stays on the hand's odds (threatDamage):
+  // is the game, a hit with no click of its own. Short of that, an on-score hit lands at the chance the Corp scores (flatlineOdds, scoreOdds):
   // "can score" is not "will score", too loose a gate for a certain hit (the scorable test last: the costliest read, and
   // most boards hold no such card)
   for (const sv of Object.values(state.corp.servers)) {
@@ -615,10 +744,10 @@ function certainUsesOf(state: GameState, tags?: number, ownHand = false): Certai
   }
   const held = tags ?? state.runner.tags;
   const money = state.corp.credits + knownIncome(state, 'most');
-  const hand = ownHand ? handUses(nextTurnRead(read), own) : state.activePlayer === 'runner' ? handUses(read, certainHandCards(state, 'corp')) : [];
+  const hand = ownHand ? handUses(scoredRead(nextTurnRead(read), scored), own) : state.activePlayer === 'runner' ? handUses(scoredRead(read, scored), certainHandCards(state, 'corp')) : [];
   let picked = affordable(free, [...clicked, ...hand], nextClicks(state), money, ownHand ? held : undefined);
   if (ownHand && state.activePlayer === 'corp' && state.corp.clicks > 0) {
-    const now = affordable([], [...clicked, ...handUses(read, own)], state.corp.clicks, state.corp.credits, held);
+    const now = affordable([], [...clicked, ...handUses(scoredRead(read, scored), own)], state.corp.clicks, state.corp.credits, held);
     if (damageOf(now) > damageOf(picked)) picked = now;
   }
   // The Runner pays off the biggest payable hits first
@@ -684,15 +813,49 @@ export function threatReach(state: GameState): number {
 
 /* Share of turns a hand slot lost to core damage holds a card the Runner would have kept (a named guess): the entry coreSlotUse. */
 
-/** Worth of a hand slot already lost to core damage (the damage clock already reads the lower limit). Owner of registry V19. */
+/** Worth of one of the Runner's hand slots for one turn. */
+export const handSlotTurn = (state: GameState): number => P(K.coreSlotUse) * cardRate(state, 'runner', 'now');
+
+/**
+ * Worth of a hand slot lost to core damage for the rest of the game (rule 5.5.3b): its worth a turn over the turns left. The
+ * damage clock reads the lower limit for the Corp's next turn only. Not at an effect's risk (perTurn): no card holds the
+ * loss, so nothing can end it. The turns are the decision's: read on each board, a score inside the line would reprice
+ * the core damage already taken. A price for good, once: a reader that counts turns itself reads handSlotTurn. Owner of
+ * registry V19.
+ */
 export function coreSlotWorth(state: GameState): number {
-  return P(K.coreSlotUse) * cardRate(state, 'runner', 'now');
+  return handSlotTurn(state) * turnsLeft(pricing().anchor?.root ?? state);
+}
+
+/** The maximum hand size the Runner starts at (rule 5.5.3a). */
+const START_HAND = 5;
+
+/**
+ * Worth of the Runner's hand slots above a maximum hand size of `low` up to one of `high`: a slot of the starting hand is
+ * worth its turns (coreSlotWorth), as the Corp's damage kills through it; a slot above it holds one card more, once.
+ */
+export function handSlots(state: GameState, low: number, high: number): number {
+  const above = Math.max(0, high - Math.max(low, START_HAND));
+  return (high - low - above) * coreSlotWorth(state) + above * handSlotTurn(state);
 }
 
 /**
+ * Worth of a card's `n` hand slots more, over the hand size the core damage taken leaves: the first ones win back the slots
+ * the board charges for core damage (evaluate: coreSlotWorth each), so the two add up to the hand size's own worth. A second
+ * such card counts the same slots (named approximation).
+ */
+export function handSlotGain(state: GameState, n: number): number {
+  const size = START_HAND - state.runner.coreDamage;
+  return handSlots(state, size, size + n);
+}
+
+/** What the core damage taken adds to a card's `n` hand slots more: 0 with none taken, for a card that prices those slots itself. */
+export const slotsWonBack = (state: GameState, n: number): number => handSlotGain(state, n) - n * handSlotTurn(state);
+
+/**
  * What `k` more core damage costs the Runner beyond the cards it discards (damageWorth's), as its board prices the step
- * (rule 5.5.3b: each lowers the hand size for the rest of the game): the lost hand slots (coreSlotWorth, as evaluate
- * reads coreDamage), the grip of `grip` cards (after the damage's own discards) at the lower hand size (handValue, the
+ * (rule 5.5.3b: each lowers the hand size for the rest of the game): the lost hand slots (handSlots, as evaluate
+ * reads coreDamage and the cards that add hand size), the grip of `grip` cards (after the damage's own discards) at the lower hand size (handValue, the
  * board's count of a hand: a card over the limit is a filter or nothing), and the damage clock (evaluate's damageClock)
  * with the grip that stands against the Corp's damage (lifeGrip) capped at the lower hand size. Named approximation:
  * the grip by count in every frame and the clicks' price left out (the board's card-by-card hand and click price price
@@ -707,5 +870,5 @@ export function coreStep(state: GameState, k: number, grip = state.runner.grip.l
   const hand = handValue(grip, limit, actingSide() ?? 'runner') - handValue(grip, limit - k, actingSide() ?? 'runner');
   const life = lifeGrip(state, grip);
   const clock = flatlineWorth(state) * (flatlineOdds(state, Math.min(limit - k, life), true) - flatlineOdds(state, life, true));
-  return logValue('damage', 'coreStep', state, k * coreSlotWorth(state) + hand + clock, k, grip);
+  return logValue('damage', 'coreStep', state, handSlots(state, limit - k, limit) + hand + clock, k, grip);
 }

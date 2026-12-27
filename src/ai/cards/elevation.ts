@@ -8,7 +8,7 @@ import { actingSide } from '../synergy';
 import { cardRate, handFilter, pointValue, sideCards } from '../valueModel';
 import { PRINCIPIA } from '../cardPlans';
 import { accessWorth, anySuccess, counterWorthOf, lock, PACE, perTurn, pettyCashReplay, placedCounterWorth } from '../effectValues';
-import { ranSuccessfully, threatReach, damageWorth } from '../damageClock';
+import { damageWorth, ranSuccessfully, scoreHitAfterClock, threatReach } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { tagCost } from '../subroutineCosts';
 import { CardAI } from './types';
@@ -48,8 +48,8 @@ function hantuVirus(state: GameState, card: CardInstance): number {
   return sentries.some(i => (cardDef(i).strength ?? 0) > strength) ? 2 * 0.5 : 0.5; // A boost of 2, at about half a credit per point (rig average)
 }
 
-/** Phật Gioan Baotixita: a net damage when an agenda is scored or stolen, most turns. */
-const gioanPower = (state: GameState): number => Math.min(1, 2 * PACE.agendaEvents) * damageWorth(state, 1);
+/** Phật Gioan Baotixita: a net damage when an agenda is scored or stolen, most turns; the next Corp turn's flatline step is the damage clock's. */
+const gioanPower = (state: GameState): number => Math.min(1, 2 * PACE.agendaEvents) * scoreHitAfterClock(state, 1);
 
 /** AU Co.: 2 counters look at 3 cards, keep 2: two cards drawn and a filter. */
 const auCoPower = (state: GameState): number => (2 * cardRate(state, 'corp', 'later') + handFilter()) / 2;
@@ -509,10 +509,12 @@ export const ELEVATION: Record<string, CardAI> = {
     // The Runner's steal price (accessPrices.ts stealHit): 1 net plus up to 2 power counters, the turn's first score or steal
     runFacts: { stealToll: { damage: { kind: 'net', n: 1, plusCounters: { kind: 'power', max: 2 } }, firstEachTurn: true, rezzed: true } },
     // "Do 1 net damage plus 1 net damage for each power counter removed this way" (up to 2). The text read 3 whatever the
-    // counters: 1 and the most counters a copy on the board hosts, up to 2. Counters are placed only when
-    // the discard phase ends, so the Corp's turn cannot raise this before a score
-    corpTurnDamage: state =>
-      1 + Math.min(2, Math.max(0, ...Object.values(state.corp.servers).flatMap(s => s.root.filter(c => c.cardCode === '35051').map(c => counters(c, 'power'))))),
+    // counters: 1 and the copy's own, up to 2; with no copy asked about, the most a copy on the board hosts. Counters are
+    // placed only when the discard phase ends, so the Corp's turn cannot raise this before a score
+    corpTurnDamage: (state, card) => {
+      const copies = card ? [card] : Object.values(state.corp.servers).flatMap(s => s.root.filter(c => c.cardCode === '35051'));
+      return 1 + Math.min(2, Math.max(0, ...copies.map(c => counters(c, 'power'))));
+    },
   },
   // Empiricist
   '35052': { damageAtOnce: 2, usableFrom: ['HQ'], takesFromRd: true, synergy: { gives: { ice: 1, damage: 1, tags: 0.5, draw: 0.5 } } },
@@ -689,6 +691,7 @@ export const ELEVATION: Record<string, CardAI> = {
     placesOn: 'advanceable',
     // "When the Runner encounters this ice, if it has 3 or more hosted advancement counters, you may place 1"; its first subroutine places 1
     placesAdvancement: { when: 'encounter', credits: 0, minHosted: 3, subroutine: true },
+    counterBonus: 3,
     synergy: { gives: { ice: 1, advance: 1, denial: 0.5, damage: 0.5 } },
     // At 3, each encounter places a counter (a click and a credit) on a card the Corp can advance
     thresholdWorth: state => perTurn(state, 0.3 * (P(K.click) + 1), 'corp'),

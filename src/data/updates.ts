@@ -21,6 +21,21 @@ interface UpdateEntry {
  */
 export const UPDATES: UpdateEntry[] = [
   {
+    id: '2026-12-27-sign-in',
+    date: 'December 27, 2026',
+    title: 'Sign in to keep your decks, and new board animations',
+    items: [
+      { text: 'Accounts: You can now sign in with email, Google or Discord to back up your custom decks and keep them the same on every device. It\'s optional, and everything works without it' },
+      { text: 'UI/UX: The board now opens with an entrance animation, and each way to win has its own ending' },
+      { text: 'UI/UX: More sounds, including run alerts and different kinds of damage, with a volume slider for sound effects' },
+      { text: 'UI/UX: Delete one of your own decks straight from its row in the deck list' },
+      { text: 'AI: The Corp AI now plays all-in damage decks built around Bladderwort and Phật with a plan, and is much more dangerous with them. It also keeps upgrades like Adrian Seis beside the agenda they protect' },
+      { text: 'AI: The Runner AI is more careful about damage. It adds up everything you could do to it in one turn and avoids losing hand size to core damage early' },
+      { text: 'AI: Both AIs now bid in Psi Games by what\'s at stake' },
+      { text: 'Bug fixes: "Break all" is only offered when your breaker can finish the job, and saving a deck no longer erases one you added in another tab' },
+    ],
+  },
+  {
     id: '2026-12-25-start-screen-ai',
     date: 'December 25, 2026',
     title: 'A new start screen and sharper AIs',

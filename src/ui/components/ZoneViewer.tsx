@@ -137,10 +137,20 @@ interface ZoneViewerProps {
   canPeek: boolean;
   onClose: () => void;
   onInspect?: (card: CardInstance) => void;
+  /** Chrome theme: Obsidian Glass for Corp POV, sharp terminal for Runner POV. */
+  themeSide?: SideCode;
 }
 
 /** A browsable pile: Archives, Heap, score areas, cards removed from the game. */
-export const ZoneViewer: React.FC<ZoneViewerProps> = ({ title, groups, canPeek, onClose, onInspect }) => {
+export const ZoneViewer: React.FC<ZoneViewerProps> = ({
+  title,
+  groups,
+  canPeek,
+  onClose,
+  onInspect,
+  themeSide = 'runner',
+}) => {
+  const isCorpTheme = themeSide === 'corp';
   const titleId = React.useId();
   const dialogRef = React.useRef<HTMLDivElement>(null);
   useFocusTrap(dialogRef, true);
@@ -165,22 +175,45 @@ export const ZoneViewer: React.FC<ZoneViewerProps> = ({ title, groups, canPeek, 
         aria-modal="true"
         aria-labelledby={titleId}
         onClick={e => e.stopPropagation()}
-        className="prompt-card-scope w-full max-w-7xl max-h-full overflow-y-auto bg-[#090d15] border border-slate-700 rounded-[2px] p-5 shadow-2xl font-mono text-slate-100"
+        className={`prompt-card-scope w-full max-w-7xl max-h-full overflow-y-auto border p-5 shadow-2xl text-slate-100 ${
+          isCorpTheme
+            ? 'corp-glass-panel border-sky-300/30 rounded-[12px] font-corp'
+            : 'bg-[#090d15] border-slate-700 rounded-[2px] font-mono'
+        }`}
       >
         <div className="flex items-center justify-between mb-4">
-          <h3 id={titleId} className="font-cyber font-bold tracking-wider text-sm">{title}</h3>
+          <h3
+            id={titleId}
+            className={
+              isCorpTheme
+                ? 'font-corp font-semibold text-base text-slate-100'
+                : 'font-cyber font-bold tracking-wider text-sm'
+            }
+          >
+            {title}
+          </h3>
           <button
             onClick={onClose}
             aria-label="Close"
             title="Close (Esc)"
-            className="p-1.5 rounded-[2px] bg-slate-900 hover:bg-slate-800 border border-slate-700 border-b-2 border-b-slate-600 text-slate-400 hover:text-white active:translate-y-[1px] active:border-b-[1px]"
+            className={
+              isCorpTheme
+                ? 'p-1.5 rounded-[7px] bg-white/[0.05] hover:bg-white/[0.1] border border-sky-300/20 text-slate-300 hover:text-white transition-colors'
+                : 'p-1.5 rounded-[2px] bg-slate-900 hover:bg-slate-800 border border-slate-700 border-b-2 border-b-slate-600 text-slate-400 hover:text-white active:translate-y-[1px] active:border-b-[1px]'
+            }
           >
             <X className="w-4 h-4" />
           </button>
         </div>
         {groups.map(group => (
           <section key={group.label} className="mb-4 last:mb-0">
-            <div className="text-[12px] uppercase tracking-wider text-slate-500 mb-2">
+            <div
+              className={`mb-2 ${
+                isCorpTheme
+                  ? 'text-xs font-semibold text-sky-300/85'
+                  : 'text-[12px] uppercase tracking-wider text-slate-500'
+              }`}
+            >
               {group.label} ({group.cards.length})
             </div>
             {group.note && <p className="text-xs text-slate-400 mb-2">{group.note}</p>}

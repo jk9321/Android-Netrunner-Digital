@@ -51,7 +51,7 @@ describe('the registry and round-0', () => {
 
   it('each value is the literal it replaced (part 0 ruling rows, frozen copy)', () => {
     const rows = readFileSync(new URL('./fixtures/learn/ruled-literals.csv', import.meta.url), 'utf8').trim().split('\n').slice(1);
-    expect(rows.length).toBe(116); // 131 ruled; rows 9 and 122 deleted with playedWorth's own breaker price (coverageWorth prices it); row 256 deleted with canTank (tankShare: the Corp's pass odds read the Runner's own run price, ruling-steal-odds 12-17); row 267 deleted with flatlinePresence (R-336: the clock's per-hand chance); rows 218-220 deleted with iceBump (R-325); row 1381 deleted by R-253 (a copy of row 188), rows 18/19 by proof 7 (no reads); rows 221, 222, 257, 258, 260 became measured rates (odds re-count)
+    expect(rows.length).toBe(114); // 131 ruled; rows 9 and 122 deleted with playedWorth's own breaker price (coverageWorth prices it); row 256 deleted with canTank (tankShare: the Corp's pass odds read the Runner's own run price, ruling-steal-odds 12-17); row 267 deleted with flatlinePresence (R-336: the clock's per-hand chance); rows 218-220 deleted with iceBump (R-325); row 1381 deleted by R-253 (a copy of row 188), rows 18/19 by proof 7 (no reads); rows 221, 222, 257, 258, 260 became measured rates (odds re-count); rows 224, 225 deleted with archivesUnseenCap (R-472: every unseen Archives card counts)
     const covered = new Set<string>();
     for (const line of rows) {
       const [row, entry, , , text] = line.split(',');
@@ -61,7 +61,7 @@ describe('the registry and round-0', () => {
     }
     // Entries with no row: literals part 0's script skipped, added by hand (part0/ruling-reconciled.md "rows the script missed")
     const byHand = ENTRIES.filter(e => e.rows.length === 0).map(e => e.id);
-    expect(byHand).toEqual(['trashedCardReplace', 'stopCardKept', 'runSpend']); // stopCardKept: learned round 1 part 2; runSpend: R-281 (no ruled literal)
+    expect(byHand).toEqual(['trashedCardReplace', 'archivesOpenShare', 'stopCardKept', 'runSpend']); // stopCardKept: learned round 1 part 2; runSpend: R-281; archivesOpenShare: R-472 (no ruled literal)
     expect(covered.size).toBe(ENTRIES.length - byHand.length);
   });
 
