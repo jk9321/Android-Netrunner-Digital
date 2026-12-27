@@ -68,6 +68,37 @@ describe('the Runner installs a program at the ice it encounters', () => {
     expect(playTurn(48281301).stolen).toBe(3);
   });
 
+  it('gives the same answer when a prompt is asked again (the table changed while it was choosing)', () => {
+    const { s, runner } = at(48281301);
+    let x = executeAction(s, runner.chooseAction({ ...s }));
+    let asked = 0;
+    for (; activePrompt(x)?.side === 'runner'; asked++) {
+      const first = runner.chooseAction({ ...x });
+      expect(runner.chooseAction({ ...x })).toEqual(first);
+      x = executeAction(x, first);
+    }
+    expect(asked).toBe(2);
+    const program = x.runner.rig.programs.find(p => p.hostedOnId === s.activeRun!.encounter!.iceId);
+    expect(program && cardDef(program).title).toBe('Chromatophores');
+  });
+
+  it('trashes the installed copy it priced, not one of the same name on an ice still to pass', () => {
+    const { s: real, runner } = at(48281068);
+    const s = structuredClone(real);
+    const ice = s.corp.servers[s.activeRun!.server].ice.map(c => c.instanceId);
+    const elsewhere = Object.values(s.corp.servers).flatMap(v => v.ice).find(c => c.isRezzed && !ice.includes(c.instanceId) && !s.runner.rig.programs.some(p => p.hostedOnId === c.instanceId))!;
+    // Coalescence becomes a second Pichação, on an ice of another server, listed after the one on this run
+    const kept = s.runner.rig.programs.find(p => cardDef(p).title === 'Pichação')!;
+    const rest = s.runner.rig.programs.filter(p => p !== kept && cardDef(p).title !== 'Coalescence');
+    const spare = { ...structuredClone(kept), instanceId: s.runner.rig.programs.find(p => cardDef(p).title === 'Coalescence')!.instanceId, hostedOnId: elsewhere.instanceId };
+    s.runner.rig.programs = [kept, spare, ...rest];
+    const start = runner.chooseAction({ ...s });
+    expect(start.type === 'USE_ABILITY' && title(s, start.cardInstanceId)).toBe('Simulchip');
+    const x = executeAction(s, start);
+    const cost = runner.chooseAction(x);
+    expect(cost.type === 'RESOLVE_PROMPT' && cost.choice.kind === 'effect_cards' && cost.choice.cardInstanceIds).toEqual([spare.instanceId]);
+  });
+
   it('starts none that leaves the run worth nothing, and still steals as it did', () => {
     expect(playTurn(48281740).stolen).toBe(3);
   });

@@ -135,9 +135,11 @@ export function walkPromptStep(state: GameState, memory: RunnerMemory | undefine
   if (!run || !prompt || prompt.side !== 'runner' || run.breached || run.isSuccessful || run.phase === 'access') return undefined;
   const key = runKey(state);
   const install = holder?.install;
-  if (install?.key === key && install.answers.length) {
+  if (install?.key === key) {
+    const left = install.answers.length;
     const priced = heldInstallAnswer(state, prompt, install);
-    note(priced ? 'held' : 'heldMissed');
+    if (priced) note('held');
+    else if (left) note('heldMissed');
     if (priced) return priced;
   }
   const legal = getLegalActions(state, 'runner');

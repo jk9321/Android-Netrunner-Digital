@@ -26,17 +26,22 @@ import type { RunnerMemory } from '../runs';
  * well as the run's, which the second condition, on the run alone, is free of.
  */
 
-/** An answer the priced install gave, for the prompt it was given at: the card picked by its code (the board priced is the Runner's own view of the stack), what it trashes, the option. */
+/**
+ * An answer the priced install gave, for the prompt it was given at: the card picked, by its code (the board priced is the
+ * Runner's own view of the stack) or, an installed one, by its id (which copy goes matters: the ice it is on); what it
+ * trashes; the option.
+ */
 interface InstallAnswer {
   source: string;
-  code?: string;
+  card?: string;
   trash: string[];
   option?: string;
 }
-/** The install started, its answers still to give (runner/inRun.ts LineHolder). */
+/** The install started, its answers still to give (runner/inRun.ts LineHolder); `at`: the prompt last asked and its answer, given again if it is asked again. */
 export interface HeldInstall {
   key: string;
   answers: InstallAnswer[];
+  at?: { prompt: string; answer?: InstallAnswer };
 }
 
 /** The prompts one install may open: what it costs, what it installs, what it trashes, where it goes. */
@@ -46,16 +51,21 @@ type Answer = Extract<GameAction, { type: 'RESOLVE_PROMPT' }>;
 const described = (state: GameState, prompt: Prompt, a: Answer): InstallAnswer => {
   const c = a.choice;
   const source = 'source' in prompt ? prompt.source.cardCode : '';
-  if (c.kind === 'effect_cards') return { source, code: findCardAnywhere(state, c.cardInstanceIds[0] ?? '')?.cardCode, trash: c.trashFirst ?? [] };
+  if (c.kind === 'effect_cards') {
+    const id = c.cardInstanceIds[0] ?? '';
+    return { source, card: state.runner.rig.programs.some(p => p.instanceId === id) ? id : findCardAnywhere(state, id)?.cardCode, trash: c.trashFirst ?? [] };
+  }
   return { source, trash: c.kind === 'effect_choice' ? c.trashFirst ?? [] : [], option: c.kind === 'effect_choice' ? c.optionId : undefined };
 };
 const answersOf = (state: GameState): Answer[] => getLegalActions(state, 'runner').filter((a): a is Answer => a.type === 'RESOLVE_PROMPT');
 
-/** The next held answer, taken off the hold; undefined when the prompt open isn't the one it was priced at (the hold is dropped, the prompt's owner answers). */
+/** The held answer for the prompt open, the next one at each new prompt; undefined when it isn't the prompt the answer was priced at (the hold is dropped, the prompt's owner answers) or none is left. */
 export function heldInstallAnswer(state: GameState, prompt: Prompt, held: HeldInstall): GameAction | undefined {
-  const want = JSON.stringify(held.answers.shift());
+  if (held.at?.prompt !== prompt.id) held.at = { prompt: prompt.id, answer: held.answers.shift() };
+  if (!held.at.answer) return undefined;
+  const want = JSON.stringify(held.at.answer);
   const hit = answersOf(state).find(a => JSON.stringify(described(state, prompt, a)) === want);
-  if (!hit) held.answers = [];
+  if (!hit) Object.assign(held, { answers: [], at: { prompt: prompt.id } });
   return hit;
 }
 
