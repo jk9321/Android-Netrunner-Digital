@@ -1,6 +1,15 @@
+import fs from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it } from 'vitest';
-import { GameState, SignalEntry, executeAction, newViewIds, viewFor } from '../src/core';
+import {
+  GameState,
+  SignalEntry,
+  createCardInstance,
+  executeAction,
+  getCardScript,
+  newViewIds,
+  viewFor,
+} from '../src/core';
 import { emitSignal, newSignals } from '../src/core/engine/signals';
 import { CardView } from '../src/ui/components/CardView';
 import { GameStateContext, cardTurnLimitStatus } from '../src/ui/liveValues';
@@ -11,10 +20,12 @@ import {
   cont,
   giveCard,
   installCorpForTest,
+  installIceForTest,
   newGame,
   passTurn,
   rezForTest,
   run,
+  runIntoFirstIce,
   runnerInstall,
   startRunnerTurn,
 } from './helpers';
@@ -23,6 +34,12 @@ const ZENIT_CHIP = '33079'; // Hardware: firstEachTurn successful central run ->
 const TRANQUILITY = '26105'; // Upgrade: server-bucketed firstEachTurn root install
 const NICO = '30037'; // Asset: uncapped start-of-turn drip (no 1/turn cap)
 const OFFWORLD = '30067'; // Agenda
+const DZMZ_OPTIMIZER = '30022'; // Hardware: first program installed each turn costs 1 less
+const LILYPAD = '34023'; // Hardware: firstEachTurn program install -> may draw 1
+const UMBRELLA = '34027'; // Program: Decoder Weapon (str 5), onBreakUsed -> each player may draw 1
+const BOTULUS = '30004'; // Program: Trojan hosted on ice
+const WHITESPACE = '30074'; // Ice: Code Gate (str 0)
+const CLEAVER = '30006'; // Program: Fracter (install cost 3)
 
 /** Completes an uniced run through approach -> successful -> breach end. */
 function completeSuccessfulRun(state: GameState, serverId: string): GameState {
@@ -70,6 +87,94 @@ describe('passive card firing signals & Top Rail turn-limit status', () => {
     expect(cardTurnLimitStatus(s, s.runner.rig.hardware.find(c => c.instanceId === zenitId)!)).toBe('armed');
   });
 
+  it('DZMZ Optimizer shows Top Rail armed -> spent -> re-armed and fires card_fired when discounting first program install', () => {
+    let s = newGame();
+    startRunnerTurn(s);
+    const [afterDzmz, dzmzId] = runnerInstall(s, DZMZ_OPTIMIZER);
+    s = afterDzmz;
+    expect(cardTurnLimitStatus(s, s.runner.rig.hardware.find(c => c.instanceId === dzmzId)!)).toBe('armed');
+
+    // First program install of the turn applies DZMZ's -1c discount -> fires card_fired and dims Top Rail to spent
+    const beforeInstall = s;
+    const [afterProg] = runnerInstall(s, CLEAVER);
+    s = afterProg;
+    expect(newSignals(beforeInstall, s).filter(x => x.type === 'card_fired' && x.cardId === dzmzId)).toEqual([
+      expect.objectContaining({ type: 'card_fired', side: 'runner', cardId: dzmzId, cardCode: DZMZ_OPTIMIZER }),
+    ]);
+    expect(cardTurnLimitStatus(s, s.runner.rig.hardware.find(c => c.instanceId === dzmzId)!)).toBe('spent');
+
+    // Second program install same turn: DZMZ does not fire again
+    const beforeSecond = s;
+    const [afterProg2] = runnerInstall(s, CLEAVER);
+    s = afterProg2;
+    expect(newSignals(beforeSecond, s).filter(x => x.type === 'card_fired' && x.cardId === dzmzId)).toEqual([]);
+
+    // Passing the turn re-arms DZMZ Optimizer
+    s = passTurn(s);
+    expect(cardTurnLimitStatus(s, s.runner.rig.hardware.find(c => c.instanceId === dzmzId)!)).toBe('armed');
+  });
+
+  it('LilyPAD fires card_fired when its draw prompt triggers on program install and when drawing', () => {
+    let s = newGame();
+    startRunnerTurn(s);
+    const [afterLily, lilyId] = runnerInstall(s, LILYPAD);
+    s = afterLily;
+    expect(cardTurnLimitStatus(s, s.runner.rig.hardware.find(c => c.instanceId === lilyId)!)).toBe('armed');
+
+    // Installing first program triggers LilyPAD's prompt -> fires card_fired and marks Top Rail spent
+    const beforeProg = s;
+    const [afterProg] = runnerInstall(s, CLEAVER);
+    s = afterProg;
+    expect(newSignals(beforeProg, s).filter(x => x.type === 'card_fired' && x.cardId === lilyId)).toEqual([
+      expect.objectContaining({ type: 'card_fired', side: 'runner', cardId: lilyId, cardCode: LILYPAD }),
+    ]);
+    expect(cardTurnLimitStatus(s, s.runner.rig.hardware.find(c => c.instanceId === lilyId)!)).toBe('spent');
+
+    // Accepting "Draw 1 card" resolves the draw and fires card_fired on LilyPAD
+    const beforeDraw = s;
+    s = answer(s, { kind: 'effect_choice', optionId: 'yes' });
+    expect(newSignals(beforeDraw, s).filter(x => x.type === 'card_fired' && x.cardId === lilyId)).toEqual([
+      expect.objectContaining({ type: 'card_fired', side: 'runner', cardId: lilyId, cardCode: LILYPAD }),
+    ]);
+  });
+
+  it('Umbrella fires card_fired on break trigger and when either player draws', () => {
+    let s = newGame();
+    const iceId = installIceForTest(s, WHITESPACE, 'hq', true);
+    startRunnerTurn(s);
+    const [s1, umbrellaId] = runnerInstall(s, UMBRELLA);
+    const [s2] = runnerInstall(s1, BOTULUS, iceId);
+    s = s2;
+    s.runner.credits = 20;
+    s = runIntoFirstIce(s, 'hq');
+
+    // Breaking a subroutine with Umbrella triggers onBreakUsed prompt -> fires card_fired on Umbrella
+    const beforeBreak = s;
+    s = executeAction(s, {
+      type: 'BREAK_SUBROUTINE',
+      player: 'runner',
+      breakerInstanceId: umbrellaId,
+      subroutineIndices: [0],
+    });
+    expect(newSignals(beforeBreak, s).filter(x => x.type === 'card_fired' && x.cardId === umbrellaId)).toEqual([
+      expect.objectContaining({ type: 'card_fired', side: 'runner', cardId: umbrellaId, cardCode: UMBRELLA }),
+    ]);
+
+    // Runner accepts Umbrella draw -> fires card_fired on Umbrella
+    const beforeRunnerDraw = s;
+    s = answer(s, { kind: 'effect_choice', optionId: 'yes' });
+    expect(newSignals(beforeRunnerDraw, s).filter(x => x.type === 'card_fired' && x.cardId === umbrellaId)).toEqual([
+      expect.objectContaining({ type: 'card_fired', side: 'runner', cardId: umbrellaId, cardCode: UMBRELLA }),
+    ]);
+
+    // Corp accepts Umbrella draw -> fires card_fired on Umbrella
+    const beforeCorpDraw = s;
+    s = answer(s, { kind: 'effect_choice', optionId: 'yes' });
+    expect(newSignals(beforeCorpDraw, s).filter(x => x.type === 'card_fired' && x.cardId === umbrellaId)).toEqual([
+      expect.objectContaining({ type: 'card_fired', side: 'runner', cardId: umbrellaId, cardCode: UMBRELLA }),
+    ]);
+  });
+
   it('tracks server-bucketed firstEachTurn upgrades, fires on prompt resolution, and ignores unrezzed/uncapped cards', () => {
     let s = newGame();
     const trqId = installCorpForTest(s, TRANQUILITY, 'remote-10');
@@ -102,6 +207,40 @@ describe('passive card firing signals & Top Rail turn-limit status', () => {
     expect(newSignals(beforeAnswer, s).filter(x => x.type === 'card_fired' && x.cardId === trqId)).toEqual([
       expect.objectContaining({ type: 'card_fired', side: 'corp', cardId: trqId, cardCode: TRANQUILITY }),
     ]);
+  });
+
+  it('covers every once-per-turn / first-each-turn scripted permanent across all card sets', () => {
+    const files = fs.readdirSync('src/data').filter(f => f.endsWith('-cards.json'));
+    const permTypes = new Set(['asset', 'upgrade', 'agenda', 'hardware', 'resource', 'program', 'ice']);
+    const missing: string[] = [];
+
+    for (const file of files) {
+      const raw = JSON.parse(fs.readFileSync(`src/data/${file}`, 'utf8'));
+      const cards = Array.isArray(raw) ? raw : (raw.data ?? []);
+      for (const c of cards) {
+        if (!permTypes.has(c.type_code) || !getCardScript(c.code)) continue;
+        const text = String(c.text ?? '').toLowerCase();
+        if (!/once per turn|first\s+[\w\s]{1,40}each turn/.test(text)) continue;
+
+        const s = newGame();
+        const inst = createCardInstance(s, c.code);
+        inst.isRezzed = true;
+        inst.faceUp = true;
+        if (c.side_code === 'corp') {
+          if (c.type_code === 'agenda') s.corp.scoreArea.push(inst);
+          else if (c.type_code === 'ice') s.corp.servers.hq.ice.push(inst);
+          else s.corp.servers.hq.root.push(inst);
+        } else {
+          if (c.type_code === 'program') s.runner.rig.programs.push(inst);
+          else if (c.type_code === 'hardware') s.runner.rig.hardware.push(inst);
+          else s.runner.rig.resources.push(inst);
+        }
+        if (cardTurnLimitStatus(s, inst) !== 'armed') {
+          missing.push(`${c.code} [${c.side_code}/${c.type_code}] ${c.title}`);
+        }
+      }
+    }
+    expect(missing).toEqual([]);
   });
 
   it('redacts card_fired in multiplayer views: keeps id/code when faceup, strips both when hidden', () => {

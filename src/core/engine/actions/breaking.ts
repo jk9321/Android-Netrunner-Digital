@@ -5,6 +5,7 @@ import { cardDef } from '../../cards';
 import { addLog } from '../log';
 import { availableCredits, counters, removeCounters, spendCredits } from '../cardEffects';
 import { pushPrompt } from '../prompts';
+import { resolveFrom } from '../signals';
 
 /** The step of the engine's "trash a card from your grip to boost" prompt (Audrey v2); the breaker's script answers it with answerBoostDiscard(). */
 export const BOOST_DISCARD_STEP = 'boost-discard';
@@ -86,7 +87,7 @@ export function breakSubroutine(state: GameState, action: BreakSubroutineAction)
     if (counters(breaker, script.breakCounter) < 1) illegal(`${name} needs a hosted ${script.breakCounter} counter`);
     removeCounters(breaker, script.breakCounter, 1);
     addLog(state, 'runner', `Runner spent a hosted ${script.breakCounter} counter to break ${indices.length} subroutine(s) on ${cardDef(ice).title} with ${name}.`);
-    script.onBreakUsed?.(state, breaker);
+    if (script.onBreakUsed) resolveFrom(state, breaker, () => script.onBreakUsed!(state, breaker));
     markSubroutinesBroken(state, indices, breaker);
     return;
   }
@@ -95,7 +96,7 @@ export function breakSubroutine(state: GameState, action: BreakSubroutineAction)
   if (availableCredits(state, 'runner', purpose) < cost) illegal(`Need ${cost} credits`);
   spendCredits(state, 'runner', cost, purpose);
   addLog(state, 'runner', `Runner paid ${cost} [credit] to break ${indices.length} subroutine(s) on ${cardDef(ice).title} with ${name}.`);
-  script.onBreakUsed?.(state, breaker);
+  if (script.onBreakUsed) resolveFrom(state, breaker, () => script.onBreakUsed!(state, breaker));
   markSubroutinesBroken(state, indices, breaker);
 }
 

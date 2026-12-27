@@ -72,13 +72,25 @@ function tokenSnapshot(card: CardInstance): string {
   return `${card.advancementCounters}:${t.credit ?? 0}:${t.virus ?? 0}:${t.power ?? 0}:${t.agenda ?? 0}`;
 }
 
+/** Signals card_fired for a publicly active board permanent (used by passive modifiers like DZMZ Optimizer). */
+export function signalCardFired(state: GameState, card: CardInstance): void {
+  if (!isPublicBoardPermanent(state, card)) return;
+  emitSignal(state, {
+    type: 'card_fired',
+    side: cardDef(card).side_code,
+    cardId: card.instanceId,
+    cardCode: card.cardCode,
+  });
+}
+
 /**
  * Runs a card's script as withSource does. When the card is an identity and the script wrote a log line both sides see
  * (its own words, or a public stand-in for a secret one), signals id_fired. When it is a publicly active permanent on
- * the board and wrote a public log line or changed its own counters, signals card_fired.
+ * the board and wrote a public log line, changed its own counters, or opened a trigger prompt, signals card_fired.
  */
 export function resolveFrom<T>(state: GameState, card: CardInstance, fn: () => T): T {
   const logAt = state.log.length;
+  const promptsBefore = state.pendingPrompts.length;
   const publicPerm = isPublicBoardPermanent(state, card);
   const tokensBefore = publicPerm ? tokenSnapshot(card) : '';
   const out = withSource(card, fn);
@@ -86,7 +98,8 @@ export function resolveFrom<T>(state: GameState, card: CardInstance, fn: () => T
   if (publicPerm) {
     const shown = state.log.length > logAt && state.log.slice(logAt).some(e => !e.secret || e.secret.publicMessage);
     const countersChanged = tokenSnapshot(card) !== tokensBefore;
-    if (shown || countersChanged) {
+    const prompted = state.pendingPrompts.length > promptsBefore;
+    if (shown || countersChanged || prompted) {
       emitSignal(state, {
         type: 'card_fired',
         side: cardDef(card).side_code,

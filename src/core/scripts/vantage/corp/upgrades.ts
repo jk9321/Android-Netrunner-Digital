@@ -125,6 +125,7 @@ const shackletonFlow = prompts({
 });
 
 export const shackleton: CardScript = {
+  turnLimitSpent: (state, card) => turnFlag(state, onceKey(card)) > 0,
   triggers: {
     credits_spent_outside_pool: ctx => {
       const { state, card } = ctx;
