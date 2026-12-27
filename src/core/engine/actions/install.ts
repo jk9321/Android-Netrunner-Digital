@@ -26,6 +26,7 @@ import {
   turnKey,
 } from '../helpers';
 import { installedRunnerCards, trashInstalledRunnerCard } from '../damage';
+import { signalCardFired } from '../signals';
 
 export function installCard(state: GameState, action: InstallCardAction): void {
   requireActionPhase(state, action.player);
@@ -447,11 +448,15 @@ export function installRunnerCardFrom(
   if (blocker) illegal(blocker);
   const def = cardDef(card);
   const onRunnerCard = hostInstanceId && !getCardScript(card.cardCode)?.installsOnIce ? runnerHost(state, hostInstanceId) : undefined;
+  const costModifiers = activeCards(state, 'runner').filter(
+    c => (getCardScript(c.cardCode)?.modifiers?.runnerInstallCost?.(state, c, card) ?? 0) !== 0,
+  );
   const installCost = runnerInstallCost(state, card, discount + (onRunnerCard ? hostedDiscount(state, onRunnerCard.instanceId) : 0));
   const mem = def.type_code === 'program' ? def.memory_cost || 0 : 0;
 
   removeCard(zone, card);
   spendCredits(state, 'runner', installCost, { kind: 'install', card });
+  for (const mod of costModifiers) signalCardFired(state, mod);
   refillRecurring(card);
   card.isRezzed = true; // Runner cards enter the game active / face up
   card.installedTurn = turnKey(state);

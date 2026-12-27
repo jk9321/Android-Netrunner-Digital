@@ -73,6 +73,11 @@ export interface CardScript {
    * ask firstThisTurn (engine/triggers.ts).
    */
   firstEachTurn?: TriggerMatchers;
+  /**
+   * For once-per-turn / first-each-turn permanents tracked outside `firstEachTurn` or `abilities[].oncePerTurn`
+   * (e.g. DZMZ Optimizer, Docklands Pass, Synchrocyclotron, Carnivore, Afterimage), returns true once spent this turn.
+   */
+  turnLimitSpent?(state: GameState, card: Card): boolean;
   /** Abilities the controller can trigger on this active card (USE_ABILITY). */
   abilities?: CardAbility[];
   /** Constant effects while this card is active. */

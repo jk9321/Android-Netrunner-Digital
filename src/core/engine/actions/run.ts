@@ -17,7 +17,7 @@ import { bumpRunFlag, runFlag, RunFlag, runFlagOf, setRunFlag } from '../flags';
 import { RunState } from '../../types/state';
 import { runnerSeesRd } from '../rdKnowledge';
 import { onWindowClose, openWindow, stopLevel } from '../priority';
-import { emitSignal, resolveFrom, withSource } from '../signals';
+import { emitSignal, resolveFrom, signalCardFired, withSource } from '../signals';
 
 export function initiateRun(state: GameState, action: InitiateRunAction): void {
   if (action.player !== 'runner') illegal('Only Runner can initiate runs');
@@ -344,6 +344,13 @@ export function cardBreachAccesses(state: GameState, serverId: string, runServer
 /** Extra accesses for this breach: the run's own (Jailbreak, Conduit) and the cards' (cardBreachAccesses); this turn's first HQ or R&D breach bonus is used up. */
 function breachBonus(state: GameState, serverId: string): number {
   const run = state.activeRun!;
+  if (serverId === 'hq' || serverId === 'rd') {
+    for (const c of activeCards(state, 'runner')) {
+      if ((getCardScript(c.cardCode)?.modifiers?.breachAccesses?.(state, c, serverId, run.server) ?? 0) > 0) {
+        signalCardFired(state, c);
+      }
+    }
+  }
   const { forced } = cardBreachAccesses(state, serverId, run.server);
   delete state.turnFlags[TurnFlag.firstCentralBreachBonus];
   return run.extraAccesses + forced;

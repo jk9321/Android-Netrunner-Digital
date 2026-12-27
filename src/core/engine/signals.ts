@@ -72,6 +72,17 @@ function tokenSnapshot(card: CardInstance): string {
   return `${card.advancementCounters}:${t.credit ?? 0}:${t.virus ?? 0}:${t.power ?? 0}:${t.agenda ?? 0}`;
 }
 
+/** Signals card_fired for a publicly active board permanent (used by passive modifiers like DZMZ Optimizer). */
+export function signalCardFired(state: GameState, card: CardInstance): void {
+  if (!isPublicBoardPermanent(state, card)) return;
+  emitSignal(state, {
+    type: 'card_fired',
+    side: cardDef(card).side_code,
+    cardId: card.instanceId,
+    cardCode: card.cardCode,
+  });
+}
+
 /**
  * Runs a card's script as withSource does. When the card is an identity and the script wrote a log line both sides see
  * (its own words, or a public stand-in for a secret one), signals id_fired. When it is a publicly active permanent on
