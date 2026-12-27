@@ -39,7 +39,9 @@ function play(T: any, seed: number, corp: any, runner: any) {
   const s0 = { ...T.core.createInitialGameState(T.decks.deckGameSetup(seed, corp, runner)), stops: { corp: 'ai', runner: 'ai' } };
   const g = new T.playout.GameRunner(s0, { corp: T.ai.createAgent('corp', 'normal'), runner: T.ai.createAgent('runner', 'normal') });
   const moves: string[] = [], turns: number[] = [];
-  let runs = 0, stolen = 0;
+  let runs = 0, stolen = 0, spent = 0;
+  // The Twinning's power counters in the rig, and those its own prompt spends
+  const twinning = (s: GameState) => [...s.runner.rig.hardware, ...s.runner.rig.resources, ...s.runner.rig.programs].filter(c => T.core.cardDef(c).title === 'The Twinning').reduce((n, c) => n + (c.tokens.power ?? 0), 0);
   for (let k = 0; k < 20000 && !g.state.winner; k++) {
     const b = g.state as GameState;
     if (!g.step()) break;
@@ -47,10 +49,11 @@ function play(T: any, seed: number, corp: any, runner: any) {
     const last = g.last as any;
     moves.push(JSON.stringify(last)); turns.push(b.turnNumber);
     if (a.activeRun && !b.activeRun) runs++;
+    if (last?.type === 'RESOLVE_PROMPT') spent += Math.max(0, twinning(b) - twinning(a));
     stolen += Math.max(0, a.runner.scoreArea.length - b.runner.scoreArea.length);
   }
   const s = g.state as GameState;
-  return { moves, turns, out: { win: s.winner === 'runner' ? 1 : 0, dead: /flatline/i.test(s.winReason ?? '') ? 1 : 0, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, ms: Math.round(performance.now() - t0), runs, stolen } };
+  return { moves, turns, out: { win: s.winner === 'runner' ? 1 : 0, dead: /flatline/i.test(s.winReason ?? '') ? 1 : 0, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, ms: Math.round(performance.now() - t0), runs, stolen, spent, left: twinning(s) } };
 }
 
 for (const i of order.filter((_, k) => k % shards === shard).slice(0, max)) {
@@ -63,5 +66,6 @@ for (const i of order.filter((_, k) => k % shards === shard).slice(0, max)) {
   while (d < base.moves.length && base.moves[d] === now.moves[d]) d++;
   const same = d === base.moves.length && d === now.moves.length;
   const held = HELD.has(corp.id) || HELD.has(runner.id);
-  console.log(JSON.stringify({ seed: from + i, same, base: base.out, new: now.out, ...(held ? { held } : { corp: corp.id, runner: runner.id, ...(same ? {} : { at: { t: base.turns[d], base: base.moves[d], new: now.moves[d] } }) }) }));
+  const twin = runner.cards['The Twinning'] ? 1 : 0;
+  console.log(JSON.stringify({ seed: from + i, same, twin, base: base.out, new: now.out, ...(held ? { held } : { corp: corp.id, runner: runner.id, ...(same ? {} : { at: { t: base.turns[d], base: base.moves[d], new: now.moves[d] } }) }) }));
 }
