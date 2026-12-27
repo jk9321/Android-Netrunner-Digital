@@ -358,12 +358,30 @@ export class Pilot {
       if (f) { this.want = f.want; this.hit(`flex${f.by}`); if (f.by === 'Arissana') this.arissana = s.turnNumber; return f.a; }
     }
     const a = this.inner(s);
+    if (enc && (a.type as string) === 'CONTINUE_RUN' && r.encounter.resolvingIndex === null) { const b = this.breakIt(s, enc, r.encounter); if (b) { this.hit('breakAdded'); return b; } }
     if ((a.type as string) !== 'JACK_OUT') return a;
     const rest = iceIn(s, r.server).slice(0, r.icePosition ?? 0).map(c => read(s, c));
     const fine = rest.every(i => !i.seen || i.on.some(t => i.gate || t === CH) && rigOf(s).some(c => name(c) === 'Umbrella') || (i.barrier && rigOf(s).some(c => name(c) === 'Propeller' && power(c) >= propNeeds(i))) || (i.sentry && rigOf(s).some(c => name(c) === 'Revolver' && power(c) >= i.subs)));
     const go = fine && (getLegalActions(s, 'runner') as any[]).find(x => x.type === 'CONTINUE_RUN');
     if (go) { this.hit('jackOutRefused'); return go; }
     return a;
+  }
+  /** The next boost or break on an ice whose unbroken subroutines could end the run, by the piece that answers it: the engine, then Propeller, then Revolver. */
+  private breakIt(s: GameState, ice: any, enc: any): GameAction | null {
+    const i = read(s, ice), lines = (cardDef(ice).text ?? '').split('[subroutine]').slice(1), more = enc.broken.length - lines.length;
+    const left = enc.broken.flatMap((b: boolean, k: number) => (b ? [] : [k]));
+    if (!left.some((k: number) => k < more || /end the run/i.test(lines[k - more]))) return null;
+    const legal = getLegalActions(s, 'runner') as any[];
+    for (const n of ['Umbrella', 'Propeller', 'Revolver']) for (const c of rigOf(s).filter(x => name(x) === n)) {
+      if (n === 'Umbrella' ? !i.on.some(t => i.gate || t === CH) || i.strong || i.onlyBreaker : n === 'Propeller' ? !i.barrier : !i.sentry) continue;
+      const strength = (n === 'Umbrella' ? 5 : n === 'Propeller' ? 0 : 1) + (enc.boosts[c.instanceId] ?? 0), short = Math.max(0, i.str + enc.iceStrengthModifier - strength);
+      const boosts = Math.ceil(short / (n === 'Propeller' ? 2 : 3)), pay = n === 'Umbrella' ? 2 * Math.ceil(left.length / 3) : n === 'Propeller' ? left.length : 2 * boosts;
+      if (s.runner.credits < pay || (n === 'Propeller' && power(c) < boosts) || (n === 'Revolver' && power(c) < left.length)) continue;
+      if (short > 0) { const a = legal.find(x => x.type === 'BOOST_BREAKER' && x.breakerInstanceId === c.instanceId); if (a) return a; continue; }
+      const a = legal.filter(x => x.type === 'BREAK_SUBROUTINE' && x.breakerInstanceId === c.instanceId).sort((x, y) => y.subroutineIndices.length - x.subroutineIndices.length)[0];
+      if (a) return a;
+    }
+    return null;
   }
   private answered(s: GameState, i: Ice): boolean {
     const rig = rigOf(s);
@@ -386,7 +404,9 @@ export class Pilot {
     const zones: [string, any, string[]][] = [['Arissana', s.runner.identity, s.runner.grip.map(name)], ['Smc', rig.find(c => name(c) === SMC), s.runner.stack.map(name)], ['Simulchip', rig.find(c => name(c) === 'Simulchip'), s.runner.heap.map(name)]];
     for (const [by, c, zone] of zones) {
       if (by === 'Arissana' && this.arissana === s.turnNumber) continue;
-      const a = use(c), w = a && wants.find(x => zone.includes(x.name));
+      // The piece and its break have to be paid for
+      const pays = (n: string) => { const d = [...s.runner.stack, ...s.runner.heap, ...s.runner.grip].find(x => name(x) === n), p = d ? cost(d) : 0; return (by === 'Smc' ? 2 + p : by === 'Simulchip' ? Math.max(0, p - 3) : p) + (n === 'Propeller' ? i.subs : n === 'Revolver' ? 2 * Math.max(0, Math.ceil((i.str - 1) / 3)) : 2 * Math.ceil(i.subs / 3)); };
+      const a = use(c), w = a && wants.find(x => zone.includes(x.name) && pays(x.name) <= s.runner.credits);
       if (a && w) return { a, want: w, by };
     }
     return null;
