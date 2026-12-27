@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
-import { runnerRigValue } from '../src/ai/evaluate';
+import { rigCardLost, runnerRigValue } from '../src/ai/evaluate';
 import { encounterShare } from '../src/ai/accessRisk';
 import { heldRelief, iceWorth, trojanRelief } from '../src/ai/iceValues';
+import { installFilter } from '../src/ai/prompts';
 import { CardInstance, GameState } from '../src/core';
 import { findInstalledCorpCard } from '../src/core/engine/helpers';
 import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
@@ -17,6 +18,7 @@ const BOTULUS = '30004';
 const KESSLEROID = '35075'; // Barrier: "End the run." twice
 const PALISADE = '30072'; // Barrier: "End the run."
 const PAD = '30037'; // an asset for a remote's root
+const PROPELLER = '33027';
 
 function board(ice: string, server: string, holds: number[] = [], root = false): { s: GameState; host: string; trojans: string[] } {
   const s = newGame(5);
@@ -105,6 +107,32 @@ describe('Botulus is priced once, by its host', () => {
     expect(relief(2) - relief(0)).toBeCloseTo(worth(at(0)) - worth(at(2)), 9);
     expect(relief(2)).toBeCloseTo(worth(board(KESSLEROID, 'hq')) - worth(at(2)), 9);
     expect(relief(2)).toBe(relief(1)); // the next turn's counter makes up for one
+  });
+
+  it('losing it costs what the board loses: on rezzed ice more than an empty Propeller, for both sides', () => {
+    for (const [ice, held] of [[KESSLEROID, 1], [KESSLEROID, 2], [PALISADE, 0], [PALISADE, 1]] as const) {
+      const b = board(ice, 'hq', [held]);
+      const empty = installProgramForTest(b.s, PROPELLER);
+      program(b.s, empty).tokens = { power: 0 };
+      const bare = structuredClone(b);
+      bare.s.runner.rig.programs = bare.s.runner.rig.programs.filter(c => c.cardCode !== BOTULUS);
+      for (const side of ['runner', 'corp'] as const) {
+        const lost = (id: string) => inDecision(b.s, side, () => rigCardLost(b.s, [program(b.s, id)]));
+        expect([ice, held, side, lost(b.trojans[0]) > lost(empty)]).toEqual([ice, held, side, true]);
+      }
+      // The Runner's board without it: the ice's price goes up by the same (its own term in the rig is 0)
+      const rigs = asRunner(b.s, () => runnerRigValue(b.s)) - asRunner(bare.s, () => runnerRigValue(bare.s));
+      expect(asRunner(b.s, () => rigCardLost(b.s, [program(b.s, b.trojans[0])]))).toBeCloseTo(worth(bare) - worth(b) + rigs, 9);
+    }
+  });
+
+  it('an install that makes room throws the empty Propeller away before it (the look-ahead filter)', () => {
+    const b = board(KESSLEROID, 'hq', [1]);
+    const empty = installProgramForTest(b.s, PROPELLER);
+    program(b.s, empty).tokens = { power: 0 };
+    const card = giveCard(b.s, 'runner', '30005');
+    const seen = (gone: string) => asRunner(b.s, () => installFilter(b.s, { type: 'RESOLVE_PROMPT', player: 'runner', promptId: 'make-room', choice: { kind: 'effect_cards', cardInstanceIds: [card], trashFirst: [gone] } }));
+    expect(seen(empty)).toBeGreaterThan(seen(b.trojans[0]));
   });
 
   it('a purge (10.1.2) moves the ice only past the counter the next turn places: none on one subroutine, once on two', () => {

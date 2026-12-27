@@ -7,7 +7,7 @@ import { cardSynergy } from './synergyTags';
 import { RootPlace, corpKeepValue, runnerCardValue } from './cardValues';
 import { countersWorth, firstCounterPriced } from './counterValues';
 import { boardPlansWorth, hasBoardPlan } from './cardPlans';
-import { breakerTypeWorth, hqRunStake, iceTypeCounts, iceTypeOdds, iceWorth } from './iceValues';
+import { breakerTypeWorth, heldRelief, hqRunStake, iceTypeCounts, iceTypeOdds, iceWorth } from './iceValues';
 import { inIcedServer, payoutWait, payoutWorth, profileOf } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { withHostedInstalled } from '../core/engine/actions/install';
@@ -372,8 +372,8 @@ export function runnerRigValue(state: GameState, viewer: SideCode = 'runner'): n
 
 /**
  * What trashing the best of `cards` (installed Runner cards) costs the Runner: runnerRigValue's terms that move when the
- * card goes (the coverage without it and the installed cards hosted on it, their own terms, the board plans without them), the most of them; 0 with
- * none. The other cards' own terms are read as staying (each is priced on the board, not on its neighbours). The Corp's
+ * card goes (the coverage without it and the installed cards hosted on it, their own terms, the board plans without them) and
+ * what a rezzed host's price gets back with a trojan it carries (iceValues.ts heldRelief), the most of them; 0 with none. The other cards' own terms are read as staying (each is priced on the board, not on its neighbours). The Corp's
  * card plans read it for a rig card they trash (cardPlans.ts Retribution, Trust Operation), the owner the tag clock's
  * resource trash reads too (addRigCard, inside runnerRigValue).
  */
@@ -387,7 +387,7 @@ export function rigCardLost(state: GameState, cards: readonly CardInstance[]): n
       const gone = withHostedInstalled(state, [c]);
       const stays = (x: CardInstance) => !gone.includes(x);
       const without: GameState = { ...state, runner: { ...state.runner, rig: { ...rig, programs: rig.programs.filter(stays), hardware: rig.hardware.filter(stays), resources: rig.resources.filter(stays) } } };
-      return coverageLost(state, c, coverage) + gone.reduce((n, x) => addRigCard(state, x, n), 0) + (plans === undefined ? 0 : plans - boardPlansWorth(without, 'runner'));
+      return coverageLost(state, c, coverage) + gone.reduce((n, x) => addRigCard(state, x, n) + heldRelief(state, x, counters(x, 'virus')), 0) + (plans === undefined ? 0 : plans - boardPlansWorth(without, 'runner'));
     };
     return Math.max(0, ...cards.map(lost));
   });
