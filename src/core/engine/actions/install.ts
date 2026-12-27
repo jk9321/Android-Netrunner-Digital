@@ -92,7 +92,7 @@ function freedMemory(trash: CardInstance[]): number {
  * installed cards hosted on them (a program on Muse, GAMEDRAGON™ Pro on an icebreaker), which are trashed with their
  * host (rules 1.13.13). Each card once.
  */
-function withHostedInstalled(state: GameState, cards: CardInstance[]): CardInstance[] {
+export function withHostedInstalled(state: GameState, cards: CardInstance[]): CardInstance[] {
   const out = [...new Set(cards)];
   const ids = new Set(out.map(c => c.instanceId));
   const installed = installedRunnerCards(state);

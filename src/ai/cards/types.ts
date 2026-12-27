@@ -246,6 +246,7 @@ export interface Bypass { when?: BoardWhen; fits?: IceFits; cost: UseCost }
 export interface BreakerFacts {
   trashedWhenRunEnds?: true; // Mayfly
   breaksPerEncounter?: number; // Slap Vandal: 1
+  worksOnIceHosting?: string; // Umbrella: only ice that hosts a program with this keyword (trojan)
   boostPerCounter?: { kind: 'virus' | 'power'; strength: number }; // Hantu: a hosted virus counter, +2; Propeller: a power counter, +2
   boostByOwnAbility?: { credits: number; strength: number }; // Hyperbaric: 2 credits place a power counter, +1 strength that stays
   boostPerGripCard?: { strength: number }; // Audrey v2: a grip card trashed, +3
@@ -306,6 +307,8 @@ export interface TrashIce {
 }
 /** Facts the Runner's run model reads. */
 export interface RunFacts {
+  /** Its ability installs a program and may be used during a run (Self-modifying Code, Simulchip; Arissana only then). Read by runner/runInstall.ts. */
+  installsInRun?: true;
   breaker?: BreakerFacts;
   bypass?: Bypass[]; // in order: the first whose `when` and cost apply is the card's use (Malandragem's two modes)
   firstIce?: FirstIceBypass;

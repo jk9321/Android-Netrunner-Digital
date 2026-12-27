@@ -9,7 +9,7 @@ import { installIceForTest, installProgramForTest, newGame, startRunnerTurn } fr
 
 // A breaker in the deck average is priced by the rig's owner (evaluate.ts coverageWorth): what it adds to the coverage of
 // the breakers installed now, less its cost and the click
-const C = { audrey: '34004', mayfly: '30032', slap: '34026', propeller: '33027', palisade: '30072', whitespace: '30074', tatuBola: '34044' };
+const C = { cleaver: '30006', audrey: '34004', mayfly: '30032', slap: '34026', propeller: '33027', palisade: '30072', whitespace: '30074', tatuBola: '34044' };
 const MADANI = '35028';
 
 function board(installed: string[] = []): GameState {
@@ -50,9 +50,15 @@ describe('a breaker in the deck average is worth what it adds to the rig', () =>
   });
 
   it('a second copy of any breaker is worth no more than its cost', () => {
-    const { deck, adds } = priced(board([C.propeller]), C.propeller);
+    const { deck, adds } = priced(board([C.cleaver]), C.cleaver);
     expect(adds).toBeCloseTo(0, 9);
     expect(deck).toBeLessThan(0);
+  });
+
+  it('a second copy of a breaker that runs on counters adds the ice the first one\'s counters don\'t open', () => {
+    const second = priced(board([C.propeller]), C.propeller).adds;
+    expect(second).toBeGreaterThan(0);
+    expect(second).toBeLessThanOrEqual(priced(board(), C.propeller).adds);
   });
 
   it('Mayfly\'s one use is halved once', () => {

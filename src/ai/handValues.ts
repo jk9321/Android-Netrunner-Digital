@@ -50,6 +50,9 @@ export function hqAgendaInstallWorth(state: GameState, requirement: number, poin
   return Math.max(agendaWorth(state, counters, requirement, points, undefined, 1, true), ...remotes.map(s => agendaWorth(state, counters, requirement, points, s.id, undefined, true) - trashed(s)));
 }
 
+/** The card as an install leaves it, its load still to come: one that has been in play carries nothing over. */
+const newlyInstalled = (card: CardInstance): CardInstance => (card.installedTurn === undefined ? card : { ...card, installedTurn: undefined, tokens: {} });
+
 /** Worth of a card once played, less its cost and click (credits), before the wait. */
 export function playedWorth(state: GameState, card: CardInstance): number {
   logValue('click', 'playedWorth', state, P(K.click), card); // the flat click every branch but an event's or operation's charges
@@ -89,7 +92,7 @@ export function playedWorth(state: GameState, card: CardInstance): number {
     // and each ask prices the scratch rig, the stack average its cards read included, afresh
     const adds = memo(state, `breakerAdds:${card.instanceId}:${frameKeys().context}`, () => {
       const rig = state.runner.rig;
-      const after = { ...state, runner: { ...state.runner, rig: { ...rig, programs: [...rig.programs, card] } } } as GameState;
+      const after = { ...state, runner: { ...state.runner, rig: { ...rig, programs: [...rig.programs, newlyInstalled(card)] } } } as GameState;
       return withPricing({ pricingBreaker: true }, () => runnerRigValue(after) - runnerRigValue(state));
     });
     return adds - cost - P(K.click);
@@ -99,7 +102,7 @@ export function playedWorth(state: GameState, card: CardInstance): number {
     // coverageWorth), which prices no hosted breaker and so does not nest. A hosted breaker being priced is on the rig
     // twice, installed and still on its host: its own installed copy is left out, or it would read as a spare of itself
     const rig = state.runner.rig.programs.filter(p => p.instanceId !== card.instanceId);
-    const worth = coverageWorth(state, [...rig, card]) - coverageWorth(state, rig);
+    const worth = coverageWorth(state, [...rig, newlyInstalled(card)]) - coverageWorth(state, rig);
     return worth - cost - P(K.click);
   }
   if (deadCopy(state, card)) return -cost - P(K.click); // a second copy only replaces the first
@@ -276,7 +279,7 @@ export const drawAudit = { on: false, checked: 0, mismatches: 0, errors: [] as n
 
 /**
  * A deck card's copy key: every field of the instance but its id. A card that has been in play keeps what it carried
- * there (installedTurn, counters: evaluate.ts breakerTypesNow reads them), so it is not a copy of one that never was.
+ * there (installedTurn, counters), so it is not a copy of one that never was.
  */
 const copyKey = (c: CardInstance): string => JSON.stringify({ ...c, instanceId: '' });
 

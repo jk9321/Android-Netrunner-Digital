@@ -54,6 +54,10 @@
  *   R-476 (HQ and R&D at the pool's odds, hiddenPool.ts zoneAgendaOdds; the zone count deleted) rewrote it again: 913 of
  *   2,792 boards moved (32 of 74 reports, 510 up and 403 down, median 1.7%, at most 64% on report-36); the rewrite also
  *   added the three reports filed since (report-136 to report-138, 123 boards).
+ *   Breakers that run on hosted counters covering what the counters still open (evaluate.ts counterUse), their counters no
+ *   longer paid beside the cover, and Umbrella covering by its trojans rewrote it again: 415 of 3,035 boards moved (12 up,
+ *   all on report-142 with Umbrella out; median 4.8%, at most 53% on report-108, a Propeller whose counters open 2 of 6.5
+ *   barriers); the rewrite also added the two reports filed since (report-143 and report-144, 131 boards).
  * "Today's" number is the beta fddc803 text of tagLoss, kept below as the reference. Plan copies are counted through a
  * module mock of boardPlansWorth (side 'runner').
  */
@@ -227,7 +231,7 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // report-136 board 30, up 1.0%
   // One score, one sum (damageClock.ts scoreKinds: the scored agenda's own damage and Neurospike after it): 6 of 2,946 boards
   // move, at most 9.3% (report-51, -103 and -106)
-  // Botulus priced once, by its host's ice (iceValues.ts standingCost, trojanRelief): 276 of 3,035 boards move, all in the 13
+  // Botulus priced once, by its host's ice (iceValues.ts standingCost, trojanRelief): 276 of 3,166 boards move, all in the 13
   // games whose Runner plays it: 180 with it installed (median 49%; report-20 board 18 13.6 -> 0, a rig of one Botulus on
   // rezzed ice, whose price carries it), 96 with it in the deck (at most 16%, the average card)
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
