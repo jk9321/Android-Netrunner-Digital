@@ -301,8 +301,8 @@ export async function handleAccounts(request: Request, env: AccountsEnv, now = D
     body = read.value as Record<string, unknown>;
   }
   try {
-    // The code from Google or Discord works once, so the tables are there before it is used
-    if (back) return await withTables(db, () => joinedInto(db, '')).then(() => finishTrip(request, env, db, key, back, now));
+    // The code from Google or Discord works once, so all tables (`removed` came last) are there before it is used
+    if (back) return await withTables(db, () => db.prepare(`SELECT 1 FROM removed LIMIT 1`).first()).then(() => finishTrip(request, env, db, key, back, now));
     return await withTables(db, () => route(request, env, db, key, action, body, now));
   } catch (error) {
     console.error('Accounts failed', action, error);
