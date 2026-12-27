@@ -1,14 +1,15 @@
 import { type CardInstance, type GameState, cardDef, hasKeyword } from '../core';
 import { counters, memoryLimit, TurnFlag, turnFlag } from '../core/engine/cardEffects';
 import { findInstalledCorpCard } from '../core/engine/helpers';
-import { iceStrength, iceSubtypes } from '../core/engine/ice';
+import { iceStrength, iceSubtypes, isIcebreaker } from '../core/engine/ice';
 import { bestBreakPlan } from './breakPlans';
-import { CARDS } from './cards';
+import { CARDS, CARD_VALUES } from './cards';
 import type { KeptInstall } from './cards/types';
-import { breakerTypesNow, rigCardLost } from './evaluate';
+import { breakerTypesNow, coverageLost } from './evaluate';
 import { iceCost, usedUpPrice } from './iceCosts';
-import { runnerFrame } from './pricing';
-import { memo } from './valueModel';
+import { K } from './params';
+import { P, runnerFrame } from './pricing';
+import { memo, RATES } from './valueModel';
 import { plannedSubroutines } from './subroutineCosts';
 
 /**
@@ -57,6 +58,12 @@ const reach = (state: GameState, from: KeptInstall['from']): CardInstance[] =>
     return [...byName.values()].sort((a, b) => a.cardCode.localeCompare(b.cardCode));
   });
 
+/**
+ * What a program trashed as the additional cost is worth: the cover it takes along, or its flat worth on the table. Not
+ * rigCardLost: a card's own formula may ask what a run gets past (Stowaway), and this is read inside that answer.
+ */
+const trashPrice = (state: GameState, card: CardInstance): number => coverageLost(state, card) + (isIcebreaker(card) ? 0 : RATES.rigCardScale * (CARD_VALUES[card.cardCode]?.rig ?? P(K.defaultRig)));
+
 const memoryOf = (card: CardInstance): number => cardDef(card).memory_cost ?? 0;
 
 /** The cheapest use of `card` that gets past `ice`, or undefined: none it can pay for. Once per board, card name and ice. */
@@ -70,7 +77,7 @@ export function keptUse(state: GameState, ice: CardInstance, card: CardInstance)
     // The additional cost: none once a program was trashed this turn
     const pays = !!fact.trashProgram && !turnFlag(state, TurnFlag.programsTrashed);
     const route = new Set(findInstalledCorpCard(state, ice.instanceId)?.server.ice.map(i => i.instanceId));
-    const payable = pays ? rig.programs.filter(p => p !== card && !route.has(p.hostedOnId ?? '')).sort((a, b) => rigCardLost(state, [a]) - rigCardLost(state, [b])) : [];
+    const payable = pays ? rig.programs.filter(p => p !== card && !route.has(p.hostedOnId ?? '')).sort((a, b) => trashPrice(state, a) - trashPrice(state, b)) : [];
     // The program trashed as the cost is in the heap by the time the card looks there
     const names = new Set(reach(state, fact.from).map(c => c.cardCode));
     const pool = [...reach(state, fact.from), ...payable.filter(p => !names.has(p.cardCode) && !!names.add(p.cardCode))];
@@ -86,7 +93,7 @@ export function keptUse(state: GameState, ice: CardInstance, card: CardInstance)
       // The first program, cheapest to lose first, that leaves the memory and a way through
       for (const trash of pays ? payable : [undefined]) {
         if (free + (trash ? memoryOf(trash) : 0) < memoryOf(found) || (rig.programs.includes(found) && trash !== found)) continue;
-        const paid = fetch + (trash ? rigCardLost(state, [trash]) : 0);
+        const paid = fetch + (trash ? trashPrice(state, trash) : 0);
         if (best && paid >= best.price) break;
         const board: GameState = {
           ...state,
