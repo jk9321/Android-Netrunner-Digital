@@ -155,6 +155,7 @@ export const ImportDeckModal: React.FC<ImportDeckModalProps> = ({ onSave, onEdit
                 <input
                   value={name ?? deck.name}
                   onChange={e => setName(e.target.value)}
+                  maxLength={200}
                   data-testid="import-name"
                   className="w-full bg-[#080d15] border border-slate-700 rounded-[2px] px-2 py-1 mb-2 focus:outline-none focus:border-indigo-400"
                 />
