@@ -6,7 +6,7 @@
  */
 import { newCustomDeckId, storedEntries, subscribeCustomDecks, writeEntries } from '../data/customDecks';
 import { loadFavoriteDecks, saveFavoriteDecks } from '../data/deckPrefs';
-import { applyResponse, freshState, needsFullPull, nextChanges, pendingChanges } from './merge';
+import { applyResponse, freshState, needsFullPull, nextChanges, pendingChanges, withoutRoom } from './merge';
 import { AccountError, AccountInfo, SIGN_IN_RETURNS, SignInMethod, SignInReturn, SignInWay, SyncRequest, SyncResponse, toSyncDeck } from './protocol';
 import { clearSyncState, loadSyncState, noteSignedOut, saveSyncState } from './syncState';
 
@@ -95,6 +95,7 @@ async function syncRounds(account: string): Promise<boolean> {
     const state = loadSyncState();
     if (!state || state.account !== account) return false;
     const entries = storedEntries();
+    withoutRoom(entries, state).forEach(id => full.add(id));
     const sent = onlyFetch ? [] : nextChanges(entries, state, full);
     const res = await call<SyncResponse>('sync', { account, since: needsFullPull(entries, state) ? 0 : Math.max(0, state.cursor), changes: sent } satisfies SyncRequest);
     if (!res.ok) {
@@ -114,17 +115,15 @@ async function syncRounds(account: string): Promise<boolean> {
     res.value.full.forEach(id => full.add(id));
     // Read again: a deck may have been saved or deleted here while the request was out
     const now = loadSyncState();
-    if (!now || now.account !== account || now.signedOut) return false;
+    if (!now || now.account !== account || (now.signedOut && !state.signedOut)) return false;
     const before = storedEntries();
     const merged = applyResponse(before, now, sent, res.value, newCustomDeckId);
     if (Object.keys(merged.replaced).length > 0) saveFavoriteDecks([...new Set(loadFavoriteDecks().map(id => merged.replaced[id] ?? id))]);
     // The decks first: numbers without the decks they describe would look like decks someone lost
     if (JSON.stringify(merged.entries) !== JSON.stringify(before) && !writeQuietly(merged.entries)) return false;
     if (!saveSyncState(merged.state)) return false;
-    const waiting = pendingChanges(merged.entries, merged.state);
-    // No room for one new deck is no room for the others
-    if (res.value.full.length > 0) waiting.filter(c => c.base === 0).forEach(c => full.add(c.id));
-    const left = waiting.filter(c => !full.has(c.id));
+    withoutRoom(merged.entries, merged.state).forEach(id => full.add(id));
+    const left = pendingChanges(merged.entries, merged.state).filter(c => !full.has(c.id));
     if (left.length === 0) {
       update({ full: full.size, unsyncable: merged.entries.filter(e => !toSyncDeck(e)).length });
       return true;
@@ -235,11 +234,11 @@ export async function addDecksToThisAccount(): Promise<void> {
   await syncNow();
 }
 
-/** Takes away a way to sign in; the server keeps the last one. */
-export async function removeSignInWay(way: string): Promise<boolean> {
+/** Takes away a way to sign in (the server keeps the last one). Returns what went wrong, if anything. */
+export async function removeSignInWay(way: string): Promise<AccountError | 'offline' | null> {
   const res = await call<{ ways: SignInWay[] }>('remove-way', { account: view.id, way });
   if (res.ok) update({ ways: res.value.ways });
-  return res.ok;
+  return res.ok ? null : res.error;
 }
 
 /** Ends the account's sign-ins everywhere but here. */

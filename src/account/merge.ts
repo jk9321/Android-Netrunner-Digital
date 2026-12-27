@@ -11,7 +11,7 @@
  * A deck that is merely missing here is fetched again. When one side edited
  * and the other deleted, the edit stays; when both edited, both stay.
  */
-import { DeckChange, DeckRecord, MAX_CHANGES, SyncDeck, SyncResponse, toSyncDeck } from './protocol';
+import { DeckChange, DeckRecord, MAX_CHANGES, MAX_DECKS, SyncDeck, SyncResponse, toSyncDeck } from './protocol';
 
 export interface SyncState {
   /** The account these numbers belong to. */
@@ -74,6 +74,17 @@ export function pendingChanges(entries: unknown[], state: SyncState): DeckChange
     if (rev > 0 && !local.has(id)) changes.push({ id, base: rev, deck: null });
   }
   return changes;
+}
+
+/** New decks the account has no room for, going by what this browser knows of it: sending them would only use up the day's allowance. */
+export function withoutRoom(entries: unknown[], state: SyncState): string[] {
+  if (state.cursor < 0) return [];
+  const pending = pendingChanges(entries, state);
+  const room = MAX_DECKS - Object.keys(state.base).length + pending.filter(c => !c.deck).length;
+  return pending
+    .filter(c => c.base === 0)
+    .slice(Math.max(0, room))
+    .map(c => c.id);
 }
 
 /** The next request's changes, without those the account has refused; new decks go last, so any number of them can't hold up an edit. The first sync only fetches, so copies already in the account aren't uploaded again. */

@@ -1,6 +1,6 @@
 /** The site Worker's accounts (worker/accounts): signing in with an emailed code, staying signed in, the limits, and deleting an account. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AccountsEnv, DAILY_CODES_PER_ADDRESS, DAILY_CODES_PER_CONNECTION, DAILY_DECK_WRITES, DAILY_EMAILS, cleanUpAccounts, handleAccounts } from '../worker/accounts';
+import { AccountsEnv, DAILY_CODES_PER_ADDRESS, DAILY_CODES_PER_CONNECTION, DAILY_DECK_READS, DAILY_DECK_WRITES, DAILY_EMAILS, cleanUpAccounts, handleAccounts } from '../worker/accounts';
 import { CODE_TRIES, addToAccount, cleanEmail, connectionOf, keyedHash, randomCode } from '../worker/accounts/auth';
 import { fakeD1 } from './fakeD1';
 
@@ -289,12 +289,33 @@ describe('adding a way to sign in', () => {
     const id = await b.signIn('ann@example.com');
     await b.visit('discord', { id: 'd-1' }, true);
     const { ways } = (await b.call('')).body.account!;
+    // Someone at the player's browser for a minute can't swap the ways in
+    expect((await b.call('remove-way', { account: id, way: ways[0].id })).body.error).toBe('recent');
+    now += 8 * DAY;
     expect((await b.call('remove-way', { account: 'other', way: ways[1].id })).body.error).toBe('account');
     expect((await b.call('remove-way', { account: id, way: ways[1].id })).body.ways).toHaveLength(1);
     expect((await b.call('remove-way', { account: id, way: ways[0].id })).body.ways).toEqual([ways[0]]);
     const other = new Browser();
     await other.visit('discord', { id: 'd-1' });
     expect((await other.me())!.id).not.toBe(id);
+  });
+
+  it('keeps a removed way out, though its address opens the account, until the player adds it again', async () => {
+    const b = new Browser();
+    const id = await b.signIn('ann@example.com');
+    const ann = { id: 'd-1', email: 'ann@example.com', verified: true };
+    const other = new Browser();
+    await other.visit('discord', ann);
+    expect((await other.me())!.id).toBe(id);
+    await b.call('remove-way', { account: id, way: (await b.call('')).body.account!.ways[1].id });
+    await other.visit('discord', ann);
+    const apart = (await other.me())!;
+    expect(apart).toMatchObject({ methods: ['discord'] });
+    expect(apart.id).not.toBe(id);
+    expect(await b.visit('discord', ann, true)).toBe('joined');
+    // Joined ways count as new here
+    expect((await b.call('remove-way', { account: id, way: (await b.call('')).body.account!.ways[0].id })).body.error).toBe('recent');
+    expect(env.ACCOUNTS_DB.raw.prepare(`SELECT * FROM removed`).all()).toEqual([]);
   });
 
   it('changes nothing when either account is gone, or both join each other', async () => {
@@ -423,10 +444,24 @@ describe('limits on sending codes', () => {
   it('limits every request, and the decks saved in a day', async () => {
     const b = new Browser();
     const account = await b.signIn('p@example.com');
-    const save = (from: number) => b.call('sync', { account, since: 0, changes: Array.from({ length: 50 }, (_, i) => ({ id: `d${from}-${i}`, base: 1, deck: null })) });
-    for (let i = 0; i < DAILY_DECK_WRITES.account / 50; i++) expect((await save(i)).status).toBe(200);
-    expect((await save(99)).body.error).toBe('limit');
+    const used = () => (env.ACCOUNTS_DB.raw.prepare(`SELECT n FROM counters WHERE key LIKE 'sync:%'`).get() as { n: number }).n;
+    const save = (count: number, base: number) =>
+      b.call('sync', { account, since: 0, changes: Array.from({ length: count }, (_, i) => ({ id: `d${i}`, base, deck: { id: `d${i}`, name: 'x', side: 'corp', identity: 'X', cards: { 'Hedge Fund': 3 } } })) });
+    // Refused changes count as one request
+    await save(50, 7);
+    expect(used()).toBe(1);
+    for (let i = 0; i < DAILY_DECK_WRITES.account / 50 - 1; i++) expect(Object.keys((await save(50, i && i + 1)).body.accepted)).toHaveLength(50);
+    expect(used()).toBe(DAILY_DECK_WRITES.account - 49);
+    // Too many at once leaves room for one more
+    expect((await save(50, 10)).body.error).toBe('limit');
+    expect((await save(1, 10)).body.accepted).toEqual({ d0: 11 });
     expect((await b.call('sync', { account, since: 0, changes: [] })).status).toBe(200);
+    env.ACCOUNTS_DB.raw.exec(`UPDATE counters SET n = 500 WHERE key LIKE 'sync:%'`);
+    expect((await save(1, 11)).body.error).toBe('limit');
+    expect(used()).toBe(500);
+    expect((await b.call('sync', { account, since: 0, changes: [] })).status).toBe(200);
+    env.ACCOUNTS_DB.raw.exec(`UPDATE counters SET n = ${DAILY_DECK_READS} WHERE key LIKE 'read:%'`);
+    expect((await b.call('sync', { account, since: 0, changes: [] })).body.error).toBe('limit');
     env.ACCOUNT_CALL_LIMITER = { limit: async () => ({ success: false }) };
     expect((await b.call('')).status).toBe(429);
   });

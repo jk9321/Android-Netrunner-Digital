@@ -49,7 +49,7 @@ import {
   tripCookie,
   waysOf,
 } from './auth';
-import { Database, cleanUp, nextMidnight, uncount, withTables, withinLimit } from './db';
+import { Database, cleanUp, nextMidnight, uncount, usedUp, withTables, withinLimit } from './db';
 import { parseSync, syncDecks } from './decks';
 import { Provider, ProviderKeys, authorizeUrl, fetchPerson, tripState } from './providers';
 
@@ -87,6 +87,10 @@ export const DAILY_CODES_PER_CONNECTION = 10;
  * three rows, and all of the site's D1 databases share 100,000 a day free.
  */
 export const DAILY_DECK_WRITES = { account: 500, connection: 2_000 };
+/** Decks a connection may fetch per day. The databases share 5 million rows read a day. */
+export const DAILY_DECK_READS = 100_000;
+/** Answers up to this size aren't counted: counting is itself a write. */
+const SMALL_ANSWER = 20;
 
 const PATH = '/api/account';
 export const isAccountsPath = (pathname: string) => pathname === PATH || pathname.startsWith(`${PATH}/`);
@@ -239,7 +243,7 @@ async function route(request: Request, env: AccountsEnv, db: Database, key: stri
   }
   if (action === 'remove-way') {
     if (typeof body.way !== 'string') return fail('bad-request', 400);
-    await removeWay(db, session.account, body.way);
+    if ((await removeWay(db, session.account, body.way, now)) === 'recent') return fail('recent', 409);
     return json({ ways: await waysOf(db, session.account) });
   }
   if (action === 'delete') {
@@ -248,13 +252,28 @@ async function route(request: Request, env: AccountsEnv, db: Database, key: stri
   }
   const sync = parseSync(body);
   if (!sync) return fail('bad-request', 400);
+  const midnight = nextMidnight(now);
+  const connection = await connectionHash(key, request);
+  const reads = `read:${connection}`;
+  if (await usedUp(db, reads, DAILY_DECK_READS, now)) return fail('limit', 429);
   const count = sync.changes.length;
-  if (count > 0) {
-    const midnight = nextMidnight(now);
-    if (!(await withinLimit(db, `sync:${session.account}`, DAILY_DECK_WRITES.account, now, midnight, count))) return fail('limit', 429);
-    if (!(await withinLimit(db, `sync-from:${await connectionHash(key, request)}`, DAILY_DECK_WRITES.connection, now, midnight, count))) return fail('limit', 429);
+  const writes = [
+    [`sync:${session.account}`, DAILY_DECK_WRITES.account],
+    [`sync-from:${connection}`, DAILY_DECK_WRITES.connection],
+  ] as const;
+  for (const [name, limit] of count > 0 ? writes : []) {
+    if (await usedUp(db, name, limit, now)) return fail('limit', 429);
+    if (await withinLimit(db, name, limit, now, midnight, count)) continue;
+    // Too many at once: a smaller change may still fit
+    await uncount(db, name, count - 1);
+    return fail('limit', 429);
   }
-  return withCookies(json(await syncDecks(db, session.account, sync, now)), session.renewed);
+  const res = await syncDecks(db, session.account, sync, now);
+  // Only what went in counts, but every request that tried counts as one
+  const spare = count - Math.max(1, Object.keys(res.accepted).length);
+  if (spare > 0) await Promise.all(writes.map(([name]) => uncount(db, name, spare)));
+  if (res.records.length > SMALL_ANSWER) await withinLimit(db, reads, DAILY_DECK_READS, now, midnight, res.records.length);
+  return withCookies(json(res), session.renewed);
 }
 
 const POSTS = ['code', 'verify', 'start', 'sync', 'remove-way', 'sign-out-others', 'sign-out', 'delete'];

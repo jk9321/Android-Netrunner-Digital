@@ -192,3 +192,27 @@ it('sends an edit past any number of new decks there is no room for', async () =
   expect(laptop.view.full).toBe(602);
   expect(inAccount()).toContain('a:1');
 });
+
+it('does not send the decks there is no room for again and again', async () => {
+  await laptop.save(...Array.from({ length: 150 }, (_, i) => deck(`x${i}`)));
+  await laptop.sync();
+  const used = () => (db.raw.prepare(`SELECT n FROM counters WHERE key LIKE 'sync:%'`).get() as { n: number }).n;
+  const before = used();
+  expect(before).toBeLessThan(110);
+  for (let i = 0; i < 20; i++) await laptop.sync();
+  expect(used()).toBe(before);
+  expect(laptop.view.full).toBe(52);
+  // Room made here is used at once
+  await laptop.remove('a');
+  await laptop.sync();
+  expect([laptop.view.full, inAccount().length]).toEqual([51, 100]);
+});
+
+it('syncs again after a late answer to an older sign-in marked this browser signed out', async () => {
+  const state = () => JSON.parse(laptop.store.get('netrunner.deckSync.v1')!) as { signedOut?: true };
+  laptop.store.set('netrunner.deckSync.v1', JSON.stringify({ ...state(), signedOut: true }));
+  await laptop.save(deck('new'));
+  expect(await laptop.sync()).toBe(true);
+  expect(state().signedOut).toBeUndefined();
+  expect(inAccount()).toContain('new:3');
+});

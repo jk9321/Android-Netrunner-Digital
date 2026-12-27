@@ -18,6 +18,7 @@ const ERROR_TEXT: Partial<Record<AccountError | 'offline', string>> = {
   send: 'The email could not be sent. Please check the address and try again.',
   code: "That code isn't right. Check the newest email and try again.",
   expired: 'That code no longer works. Ask for a new one.',
+  recent: 'You can remove this once your newest way to sign in is a week old. That stops someone who borrows your browser from locking you out.',
   offline: "The server can't be reached. Check your connection and try again.",
 };
 const errorText = (error: AccountError | 'offline') => ERROR_TEXT[error] ?? 'Something went wrong. Please try again later.';
@@ -263,7 +264,12 @@ function Account({ view, onClose }: { view: AccountView; onClose: () => void }) 
       confirmLabel: 'Remove',
       danger: true,
     });
-    if (sure) await run(() => removeSignInWay(way.id), 'It could not be removed. Please try again.');
+    if (!sure) return;
+    setBusy(true);
+    setDone(null);
+    const problem = await removeSignInWay(way.id);
+    setBusy(false);
+    setError(problem && errorText(problem));
   };
   const leaveOthers = async () => {
     if (await run(signOutOthers, 'Your other devices could not be signed out. Please try again.')) setDone('Signed out everywhere but here.');

@@ -21,7 +21,8 @@ export interface Database {
  * it. decks.base is the revision that write replaced (the sync upsert reads it).
  * A deleted deck keeps its row (up to MAX_MARKERS of them, decks.ts), and its body
  * for DELETED_BODY_DAYS. `joined` remembers accounts that became part of another, so
- * their devices carry on with it. No email address, name or IP address is stored: subjects
+ * their devices carry on with it. `removed` remembers ways to sign in the player
+ * took away, so a shared email address doesn't bring them back. No email address, name or IP address is stored: subjects
  * and counter keys are keyed hashes (auth.ts).
  */
 const SCHEMA = [
@@ -34,6 +35,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS decks (account_id TEXT NOT NULL, id TEXT NOT NULL, rev INTEGER NOT NULL, base INTEGER NOT NULL, body TEXT, deleted_at INTEGER, PRIMARY KEY (account_id, id))`,
   `CREATE INDEX IF NOT EXISTS decks_rev ON decks (account_id, rev)`,
   `CREATE TABLE IF NOT EXISTS joined (old_id TEXT PRIMARY KEY, account_id TEXT NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS removed (account_id TEXT NOT NULL, provider TEXT NOT NULL, subject TEXT NOT NULL, PRIMARY KEY (account_id, provider, subject))`,
   `CREATE INDEX IF NOT EXISTS joined_account ON joined (account_id)`,
   `CREATE TABLE IF NOT EXISTS counters (key TEXT PRIMARY KEY, n INTEGER NOT NULL, expires_at INTEGER NOT NULL)`,
 ];
@@ -62,8 +64,12 @@ export async function withinLimit(db: Database, key: string, limit: number, now:
   return (row?.n ?? uses) <= limit;
 }
 
-/** Takes back one use, for something that then didn't happen. */
-export const uncount = (db: Database, key: string) => db.prepare(`UPDATE counters SET n = n - 1 WHERE key = ?1 AND n > 0`).bind(key).run();
+/** Takes back uses, for something that then didn't happen. */
+export const uncount = (db: Database, key: string, uses = 1) => db.prepare(`UPDATE counters SET n = MAX(n - ?2, 0) WHERE key = ?1`).bind(key, uses).run();
+
+/** Whether `key` has reached `limit`, without counting anything (a write costs far more of the day's allowance than a read). */
+export const usedUp = async (db: Database, key: string, limit: number, now: number): Promise<boolean> =>
+  !!(await db.prepare(`SELECT 1 FROM counters WHERE key = ?1 AND expires_at > ?2 AND n >= ?3`).bind(key, now, limit).first());
 
 const DAY = 24 * 60 * 60 * 1000;
 export const DELETED_BODY_DAYS = 30;

@@ -146,11 +146,12 @@ export interface Proof {
   emailHash: string | null;
 }
 
-/** The account someone signing in with Google or Discord gets: theirs already, else the one their address opens, else a new one. */
+/** The account someone signing in with Google or Discord gets: theirs already, else the one their address opens (unless the player took this way out of it), else a new one. */
 export async function accountForPerson(db: Database, { provider, subject, emailHash }: Proof, now: number): Promise<string> {
   if (await holderOf(db, provider, subject)) return accountFor(db, provider, subject, now);
   const byEmail = emailHash && (await holderOf(db, 'email', emailHash));
-  if (byEmail) await addIdentity(db, provider, subject, byEmail, now);
+  const removed = byEmail && (await db.prepare(`SELECT 1 FROM removed WHERE account_id = ?1 AND provider = ?2 AND subject = ?3`).bind(byEmail, provider, subject).first());
+  if (byEmail && !removed) await addIdentity(db, provider, subject, byEmail, now);
   const account = await accountFor(db, provider, subject, now);
   // From now on a code sent to the same address, or the other provider with it, opens this account too
   if (emailHash) await addIdentity(db, 'email', emailHash, account, now);
@@ -168,8 +169,9 @@ export async function addToAccount(db: Database, account: string, { provider, su
   const other = holder !== account;
   if (other) {
     if ((await waysOf(db, account)).some(w => w.method === provider)) return 'second';
-    if (!holder || !(await joinAccounts(db, holder, account))) return 'failed';
+    if (!holder || !(await joinAccounts(db, holder, account, now))) return 'failed';
   }
+  await db.prepare(`DELETE FROM removed WHERE account_id = ?1 AND provider = ?2 AND subject = ?3`).bind(account, provider, subject).run();
   if (emailHash) await addIdentity(db, 'email', emailHash, account, now);
   return other ? 'joined' : 'added';
 }
@@ -178,7 +180,7 @@ export async function addToAccount(db: Database, account: string, { provider, su
  * Moves everything of `from` into `into`. Decks both have exactly alike become one; the rest are all kept, even past MAX_DECKS.
  * Every step needs both accounts to be there still, so an account erased or joined elsewhere meanwhile changes nothing: then false.
  */
-async function joinAccounts(db: Database, from: string, into: string): Promise<boolean> {
+async function joinAccounts(db: Database, from: string, into: string, now: number): Promise<boolean> {
   const there = `EXISTS (SELECT 1 FROM accounts WHERE id = ?1) AND EXISTS (SELECT 1 FROM accounts WHERE id = ?2)`;
   const move = (sql: string) => db.prepare(sql).bind(from, into);
   const results = await db.batch([
@@ -196,7 +198,9 @@ async function joinAccounts(db: Database, from: string, into: string): Promise<b
        WHERE a.id = ?2 AND ${there}
        ON CONFLICT (account_id, id) DO UPDATE SET rev = excluded.rev, base = excluded.base, body = excluded.body, deleted_at = NULL`,
     ),
-    move(`UPDATE identities SET account_id = ?2 WHERE account_id = ?1 AND ${there}`),
+    // New to this account, whatever their age (removeWay)
+    db.prepare(`UPDATE identities SET account_id = ?2, created_at = ?3 WHERE account_id = ?1 AND ${there}`).bind(from, into, now),
+    move(`UPDATE OR IGNORE removed SET account_id = ?2 WHERE account_id = ?1 AND ${there}`),
     move(`UPDATE sessions SET account_id = ?2 WHERE account_id = ?1 AND ${there}`),
     move(`UPDATE joined SET account_id = ?2 WHERE account_id = ?1 AND ${there}`),
     move(`INSERT INTO joined (old_id, account_id) SELECT ?1, ?2 WHERE ${there} ON CONFLICT DO NOTHING`),
@@ -264,14 +268,29 @@ export async function waysOf(db: Database, account: string): Promise<SignInWay[]
   return results;
 }
 
-/** Takes away a way to sign in, but never the last one. */
-export const removeWay = (db: Database, account: string, way: string) =>
-  db.prepare(`DELETE FROM identities WHERE account_id = ?1 AND ${WAY_ID} = ?2 AND (SELECT COUNT(*) FROM identities WHERE account_id = ?1) > 1`).bind(account, way).run();
+export const SETTLE_DAYS = 7;
+
+/**
+ * Takes away a way to sign in, but never the last one, nor one older than a
+ * way added in the past SETTLE_DAYS: someone with the player's browser for a
+ * minute could otherwise add their own and lock the player out.
+ */
+export async function removeWay(db: Database, account: string, way: string, now: number): Promise<'removed' | 'recent'> {
+  const allowed = `account_id = ?1 AND ${WAY_ID} = ?2 AND (SELECT COUNT(*) FROM identities WHERE account_id = ?1) > 1
+    AND NOT EXISTS (SELECT 1 FROM identities n WHERE n.account_id = ?1 AND (n.created_at, n.rowid) > (identities.created_at, identities.rowid) AND n.created_at > ?3)`;
+  const since = now - SETTLE_DAYS * DAY;
+  await db.batch([
+    db.prepare(`INSERT INTO removed (account_id, provider, subject) SELECT account_id, provider, subject FROM identities WHERE ${allowed} ON CONFLICT DO NOTHING`).bind(account, way, since),
+    db.prepare(`DELETE FROM identities WHERE ${allowed}`).bind(account, way, since),
+  ]);
+  const ways = await waysOf(db, account);
+  return ways.length > 1 && ways.some(w => w.id === way) ? 'recent' : 'removed';
+}
 
 /** Erases the account and everything under it. */
 export async function deleteAccount(db: Database, account: string): Promise<void> {
   await db.batch(
-    [`DELETE FROM decks WHERE account_id = ?1`, `DELETE FROM sessions WHERE account_id = ?1`, `DELETE FROM identities WHERE account_id = ?1`, `DELETE FROM joined WHERE account_id = ?1`, `DELETE FROM accounts WHERE id = ?1`].map(sql =>
+    [`DELETE FROM decks WHERE account_id = ?1`, `DELETE FROM sessions WHERE account_id = ?1`, `DELETE FROM identities WHERE account_id = ?1`, `DELETE FROM joined WHERE account_id = ?1`, `DELETE FROM removed WHERE account_id = ?1`, `DELETE FROM accounts WHERE id = ?1`].map(sql =>
       db.prepare(sql).bind(account),
     ),
   );

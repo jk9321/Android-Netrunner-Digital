@@ -85,6 +85,7 @@ export type AccountError =
   | 'send' // the email could not be sent
   | 'code' // wrong code
   | 'expired' // no code waiting, too old, or too many tries
+  | 'recent' // a newer way to sign in was added only days ago
   | 'signed-out'
   | 'account' // the browser and the session disagree about the account
   | 'bad-request'
