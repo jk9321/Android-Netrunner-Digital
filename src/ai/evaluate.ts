@@ -137,9 +137,12 @@ export function breakerTypesNow(state: GameState, card: CardInstance): IceSubtyp
   if (also) types.add(also);
   const byCounter = CARDS[card.cardCode]?.runFacts?.breaker?.breakByCounter;
   const fit = byCounter?.fits?.subtype;
-  if (byCounter && fit && (card.installedTurn === undefined || counters(card, byCounter.kind) > 0)) types.add(fit);
+  if (byCounter && fit && (!isInPlay(state, card) || counters(card, byCounter.kind) > 0)) types.add(fit);
   return [...types];
 }
+
+/** Is this program installed now? One that has been in play keeps its old installedTurn in the heap, the grip and the stack, and comes back with a new load. */
+const isInPlay = (state: GameState, card: CardInstance): boolean => card.installedTurn !== undefined && state.runner.rig.programs.some(p => p.instanceId === card.instanceId);
 
 /** A breaker that works on its host ice only, once an encounter (Slap Vandal; the entry's breaksPerEncounter). */
 export const oneIceBreaker = (card: CardInstance): boolean => CARDS[card.cardCode]?.runFacts?.breaker?.breaksPerEncounter !== undefined;
@@ -186,7 +189,7 @@ export const openingsLeft = (state: GameState, card: CardInstance): number => co
 function counterUse(state: GameState, card: CardInstance): { openings: number; spare: number } {
   const load = CARDS[card.cardCode]?.installLoads;
   const kind = runsOnCounters(card)!;
-  const held = counters(card, kind) || (card.installedTurn === undefined && load?.counter === kind ? load.n : 0);
+  const held = counters(card, kind) || (!isInPlay(state, card) && load?.counter === kind ? load.n : 0);
   return memo(state, `counterUse:${card.cardCode}:${held}`, () => {
     const script = breakerScript(card)!;
     const each = countersAnIce(state, card);
