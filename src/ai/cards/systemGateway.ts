@@ -6,16 +6,18 @@ import { assetRisk, inIcedServer } from '../cardProfiles';
 import { turnStartDamage } from './answers';
 
 import { counterWorth, paidOutRate, paidOneATurn, trojanHostWorth } from '../counterValues';
-import { cardRate, payoutClick, payoutSlide, turnsLeft, lock, perTurn } from '../valueModel';
+import { cardRate, memo, payoutClick, payoutSlide, turnsLeft, lock, perTurn } from '../valueModel';
 import { archivedAgendaLoss, hiddenCardOdds, tagsWorth } from '../evaluate';
+import { bestBreakPlan, planCost } from '../breakPlans';
 import { RunnerMemory } from '../runs';
 import { runFire } from '../accessPrices';
+import { runnerTurnToBegin, runTargetNow, subroutinesDearestFirst } from '../subroutineCosts';
 import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, PACE, runSuccess, virusWait } from '../effectValues';
 import { damageAfterClock, damageWorth, slotsWonBack } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
 import { allottedClicks } from '../nextTurnMoney';
-import { trojanRelief } from '../iceValues';
+import { emptied, laterTurns } from '../iceValues';
 import { pricing } from '../pricing';
 import { runnerPorts } from '../runnerPorts';
 import { corpKnowsRd } from '../oracle';
@@ -41,18 +43,40 @@ function pennyshaverCredit(card: CardInstance): number {
   return P(K.payoutClickWait) * (1 - Math.max(0, P(K.click) - 1) / batch);
 }
 
-/** Botulus: "When you install this program, place 1 virus counter on it." */
-const BOTULUS_ENTERS = 1;
+/** Botulus: "when your turn begins, place 1 virus counter on this program" (its holdFacts and its counters' worth). */
+const BOTULUS_TURN_START = 1;
 
 /**
- * Botulus: what it takes off its host's price (iceValues.ts trojanRelief), only where no price of the ice carries it: on ice
- * the Runner can't see, or held in the grip with the counter it enters with. On rezzed ice the ice's own price has it.
+ * One of `n` Botulus counters on its host, on average. The counters break the
+ * host's dearest subroutines to let resolve first (subroutineCosts.ts subroutinesDearestFirst, the order plainIcePrice breaks them
+ * in), one each, then those of a later encounter in the same order; each is worth the lesser of letting it resolve and
+ * breaking it otherwise (3 if nothing breaks it, or only a breaker's own counters: iceValues.ts emptied). `fresh`: counters the Runner's next turn places first (runnerTurnToBegin;
+ * rule 5.7.1d), which the entry's own per-turn worth already counts, so on the Corp's turn the counters held now break the
+ * subroutines after those. A host whose server is no run target now (a remote with nothing in its root; subroutineCosts.ts
+ * runTargetNow) is met at most once a turn, and the fresh counter covers it: only the first counter there counts.
+ * So on Sleipnir the first counter is its end-the-run, the next two its optional draw and shuffle. A standing price, so the
+ * subroutines are priced on the Runner's next turn (iceValues.ts laterTurns): the same at every click count.
  */
-function botulusWorth(state: GameState, card: CardInstance): number {
-  const host = card.hostedOnId ? findInstalledCorpCard(state, card.hostedOnId)?.card : undefined;
-  if (host?.isRezzed) return 0;
-  const held = host ? counters(card, 'virus') : BOTULUS_ENTERS;
-  return trojanHostWorth(state, card, h => trojanRelief(state, card, h, held), `${card.instanceId}:${held}`);
+/** One Botulus counter's worth on each of `host`'s subroutines, dearest first: once per board and host, for every count. */
+function botulusSubroutines(state: GameState, host: CardInstance): number[] {
+  return memo(state, `botulusSubroutines:${host.instanceId}:${host.cardCode}`, () => {
+    const plan = bestBreakPlan(emptied(state), host, 1);
+    const broken = Math.min(3, plan ? planCost(plan) : 3);
+    return subroutinesDearestFirst(laterTurns(state), host).map(s => Math.max(0, Math.min(broken, s.cost)));
+  });
+}
+
+function botulusCounters(state: GameState, card: CardInstance, n: number, fresh = 0): number {
+  const at = card.hostedOnId ? findInstalledCorpCard(state, card.hostedOnId)?.server : undefined;
+  const target = !at || runTargetNow(at);
+  // Off a run target only the first counter counts, and the fresh one is it: the rest break nothing
+  if (!target && fresh > 0) return 0;
+  return trojanHostWorth(state, card, host => {
+    const subs = botulusSubroutines(state, host);
+    let sum = 0;
+    for (let k = fresh; k < fresh + n && subs.length; k++) if (target || k === 0) sum += subs[k % subs.length];
+    return sum / n;
+  }, `${n}:${fresh}:${target}`);
 }
 
 /** Leech: -1 strength on an encounter, what boosting a breaker by 1 costs (cheapest in the rig). */
@@ -127,18 +151,18 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   },
   // Botulus
   '30004': {
-    installLoads: { n: BOTULUS_ENTERS, counter: 'virus' },
+    installLoads: { n: 1, counter: 'virus' },
     synergy: { gives: { virus: 1, breakers: 0.5 } },
-    // "When your turn begins, place 1 virus counter on this program" (rule 5.7.1d); "Hosted virus counter: Break 1 subroutine on host ice."
+    // "When your turn begins, place 1 virus counter on this program" (rule 5.7.1); "Hosted virus counter: Break 1 subroutine on host ice."
     // breaksHostSubroutine is read by both sides: the walk, and the Runner's botulusBreaks (subroutineCosts.ts, its ice prices)
-    holdFacts: { runnerTurnStart: { counters: { kind: 'virus', n: 1 } }, breaksHostSubroutine: { counter: 'virus' } },
-    // A second Botulus on the same host adds its own counters (iceValues.ts standingCost: the ice's price reads them together)
+    holdFacts: { runnerTurnStart: { counters: { kind: 'virus', n: BOTULUS_TURN_START } }, breaksHostSubroutine: { counter: 'virus' } },
+    // A second Botulus on the same host adds its own counters (counterValues.ts trojanHostWorth: worth while the host's subroutines take them)
     runFacts: { trojan: { second: 'adds' } },
     value: { rig: 2 },
-    // With no card to ask about: a credit a turn for about 3 turns
-    runner: (state, _code, card) => (card ? botulusWorth(state, card) : perTurn(state, 1, 'runner', 0, 3, virusWait())),
-    // Its counters are in its host's price (iceValues.ts standingCost, heldRelief for a run that spends them), so not here
-    counters: { virus: () => 0 },
+    // A virus counter a turn, each breaking its host's dearest subroutine in that turn's encounter; useful for about 3 turns
+    runner: (state, _code, card) => perTurn(state, card ? botulusCounters(state, card, 1) : 1, 'runner', 0, 3, virusWait()),
+    // The counters on it, each worth the subroutine it breaks (botulusCounters)
+    counters: { virus: (state, card) => botulusCounters(state, card, Math.max(1, counters(card, 'virus')), runnerTurnToBegin(state) ? BOTULUS_TURN_START : 0) },
   },
   // Buzzsaw
   '30005': { synergy: { gives: { breakers: 1 } } },

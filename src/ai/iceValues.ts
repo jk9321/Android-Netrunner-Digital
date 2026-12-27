@@ -2,13 +2,13 @@ import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinit
 import { counters, rezCost } from '../core/engine/cardEffects';
 import { isTrap } from './serverOdds';
 import { iceCost, rezzableAside } from './iceCosts';
-import { asRezzed, runnerTurnToBegin } from './subroutineCosts';
-import { findInstalledCorpCard, isAdvanceable } from '../core/engine/helpers';
-import { CARDS, runnerTurnStartCountersOf } from './cards';
+import { asRezzed } from './subroutineCosts';
+import { isAdvanceable } from '../core/engine/helpers';
+import { CARDS } from './cards';
 import { StealPrice, freezeAsked, guardLoop, logValue, memo, stolenAgendaCost, turnsLeft } from './valueModel';
 import { advanceTempo, archivedAgendaLoss } from './evaluate';
 import { corpKeepValue } from './cardValues';
-import { centralAccess, encounterShare, runRate } from './accessRisk';
+import { centralAccess, runRate } from './accessRisk';
 import { freeRezTargets } from './freeRez';
 import { actingSide, P, plan, pricing, runnerFrame } from './pricing';
 import { K } from './params';
@@ -90,6 +90,9 @@ export const heldStocked = (state: GameState): GameState => recounted(state, STO
  */
 const stocked = (state: GameState): GameState => recounted(heldStocked(state), STOCKED, 'empty', n => n === 0);
 
+/** The board a standing price of another card's break reads (Botulus): such a breaker is empty, since what the other card saves is its counters. */
+export const emptied = (state: GameState): GameState => recounted(state, 0, 'none', n => n > 0);
+
 /**
  * The board as the Corp's ice meets it on later turns, the Runner's next turn,
  * the one place a standing price reads it (iceWorthOf; stealOdds and runSuccess, effectValues.ts). The runs and turn flags
@@ -126,124 +129,24 @@ function spentAtFirstUse(state: GameState): GameState {
   });
 }
 
-/** The counters `c` breaks subroutines of `ice` with as its host (CardAI holdFacts.breaksHostSubroutine: Botulus); undefined for any other card. */
-const breaksHost = (ice: CardInstance, c: CardInstance): 'virus' | undefined =>
-  c.hostedOnId === ice.instanceId ? CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine?.counter : undefined;
-
-/** `c`, a trojan that breaks its host's subroutines, as the Runner's next encounter of the host finds it: `held` counters and
- * those it places as that turn begins (rule 5.7.1d), which botulusBreaks counts itself while that turn has not begun. */
-function atNextEncounter(state: GameState, c: CardInstance, held: number, kind: 'virus'): CardInstance {
-  return { ...c, tokens: { ...c.tokens, [kind]: held + (runnerTurnToBegin(state) ? 0 : runnerTurnStartCountersOf(c.cardCode, kind)) } };
-}
-
-/** The board with `programs` as the Runner's installed programs. */
-const withPrograms = (state: GameState, programs: CardInstance[]): GameState => ({ ...state, runner: { ...state.runner, rig: { ...state.runner.rig, programs } } });
-
-/** The board without the installed programs `gone` picks: one board per set taken out (memo), so the prices asked on it share their caches. */
-function without(state: GameState, gone: (c: CardInstance) => boolean): GameState {
-  const programs = state.runner.rig.programs;
-  const out = programs.filter(gone);
-  return out.length ? memo(state, `without:${out.map(c => c.instanceId).join()}`, () => withPrograms(state, programs.filter(c => !gone(c)))) : state;
-}
-
-/** The ice's break cost, at most the stop. */
-const stopOrCost = (state: GameState, ice: CardInstance): number => Math.min(iceStop(state), iceCost(state, ice));
-
-/** The share of what a trojan's counters take off this ice's price that counts (accessRisk.ts encounterShare); 0 for ice not installed. */
-function hostShare(state: GameState, iceId: string): number {
-  const server = findInstalledCorpCard(state, iceId)?.server;
-  return server ? encounterShare(state, server.id) : 0;
-}
-
-/**
- * An installed ice's break cost as a standing price reads it, at most the stop: the one owner of what a trojan that breaks
- * its host's subroutines (Botulus) is worth on rezzed ice, for both sides. Without one it is iceCost; with one it is the
- * cost without them, less hostShare of what they take off it. They are read together, each with the counter its next
- * turn places, so a second copy counts for what it opens beside the first. `ice` as rezzed.
- */
-function standingCost(state: GameState, ice: CardInstance): number {
-  const programs = state.runner.rig.programs;
-  if (!programs.some(c => breaksHost(ice, c))) return stopOrCost(state, ice);
-  return memo(state, `standingCost:${ice.instanceId}:${ice.isRezzed}:${ice.advancementCounters}`, () => {
-    const bare = stopOrCost(without(state, c => !!breaksHost(ice, c)), ice);
-    const kept = programs.map(c => {
-      const kind = breaksHost(ice, c);
-      return kind ? atNextEncounter(state, c, counters(c, kind), kind) : c;
-    });
-    return bare - hostShare(state, ice.instanceId) * (bare - stopOrCost(withPrograms(state, kept), ice));
-  });
-}
-
-/**
- * What `card`, a trojan that breaks its host's subroutines, takes off standingCost of `host` as rezzed, holding `held`
- * counters beside the others there: its worth where no price of the ice carries it (in the grip, on ice the Runner can't
- * see), and by difference what leaving or spending counters gives back (heldRelief). `host` may stand in for the ice `card`
- * is on (counterValues.ts trojanHostWorth's unseen pool); the server and the other trojans are the real host's. Off unrezzed
- * ice all the trojans there together take no more than the Runner's own guess of that ice's price (iceCost), the most its
- * board charges for it, each priced beside those installed before it, so a second copy adds only what the first leaves.
- */
-export function trojanRelief(state: GameState, card: CardInstance, host: CardInstance, held: number): number {
-  const kind = CARDS[card.cardCode]?.holdFacts?.breaksHostSubroutine?.counter;
-  if (!kind) return 0;
-  const board = standingBoard(stocked(state));
-  const home = card.hostedOnId ?? host.instanceId;
-  const share = hostShare(board, home);
-  if (share === 0) return 0;
-  const ice = asRezzed(board, host);
-  const programs = board.runner.rig.programs;
-  const mine = programs.findIndex(c => c.instanceId === card.instanceId);
-  const kindBeside = (c: CardInstance) => (c.hostedOnId === home && c.instanceId !== card.instanceId ? CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine?.counter : undefined);
-  // Without `card` and the trojans beside it, then with those it is priced beside
-  const alone = without(board, c => c.instanceId === card.instanceId || !!kindBeside(c));
-  const others = programs.flatMap((c, i) => {
-    const other = kindBeside(c);
-    return other && (host.isRezzed || mine < 0 || i < mine) ? [{ ...atNextEncounter(board, c, counters(c, other), other), hostedOnId: host.instanceId }] : [];
-  });
-  const beside = others.length ? withPrograms(alone, [...alone.runner.rig.programs, ...others]) : alone;
-  const before = stopOrCost(beside, ice);
-  if (before <= 0) return 0;
-  const after = stopOrCost(withPrograms(beside, [...beside.runner.rig.programs, atNextEncounter(board, { ...card, hostedOnId: host.instanceId }, held, kind)]), ice);
-  if (host.isRezzed) return share * Math.max(0, before - after);
-  const bare = others.length ? stopOrCost(alone, ice) : before;
-  const most = iceCost(board, host);
-  return share * Math.max(0, Math.min(most, bare - after) - Math.min(most, bare - before));
-}
-
-/**
- * What an installed trojan's counters take off its rezzed host's price while it holds `held` of them (the Runner's view): a
- * run that spends counters gives back the difference, one that loses the card all of it. 0 off rezzed ice (the entry pays
- * there) and for any card that breaks no host's subroutines.
- */
-export function heldRelief(state: GameState, card: CardInstance, held: number): number {
-  if (!card.hostedOnId || !CARDS[card.cardCode]?.holdFacts?.breaksHostSubroutine) return 0;
-  const host = findInstalledCorpCard(state, card.hostedOnId)?.card;
-  return host?.isRezzed ? memo(state, `heldRelief:${card.instanceId}:${held}`, () => trojanRelief(state, card, host, held)) : 0;
-}
-
-/**
- * The board a standing price of ice reads: a later turn (laterTurns), the break cards spent at their first use gone
- * (spentAtFirstUse), and the grip at most the hand size (rule 1.7.2b: the rest is discarded as the turn ends), else drawing
- * to 7 cards halves what Empiricist's damage looks worth; as the damage clock reads it (damageClock lifeGrip).
- */
-function standingBoard(state: GameState): GameState {
-  const limit = state.runner.handSizeLimit;
-  const board = spentAtFirstUse(laterTurns(state));
-  return board.runner.grip.length > limit ? memo(board, 'gripAtLimit', () => ({ ...board, runner: { ...board.runner, grip: board.runner.grip.slice(0, limit) } })) : board;
-}
-
 /** Worth of one installed piece of ice, as `viewer` can judge it. Owner of installed ice (docs/ai-priced-quantities.md, valuation table). */
 export function iceWorth(state: GameState, ice: CardInstance, viewer: SideCode): number {
   return logValue('ice', 'iceWorth', state, guardLoop(state, `ice ${cardDef(ice).title} ${ice.instanceId}`, () => flatIceWorth(ice), () => iceWorthOf(state, ice, viewer)), ice, viewer);
 }
 
 function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): number {
+  // The grip cap (else drawing to 7 cards halves what Empiricist's damage looks worth): the grip the ice will face on later turns is at most the hand size (rule 1.7.2b:
+  // the rest is discarded at the end of the turn), as the damage clock reads it (damageClock lifeGrip)
+  const limit = state.runner.handSizeLimit;
   if (viewer === 'runner') state = stocked(state);
   // (What the ice protects doesn't depend on the grip: priced on the state as given, so its memo holds)
   const original = state;
-  // The ice protects on later turns, so its break price reads the board as they see it
-  state = standingBoard(state);
+  // The ice protects on later turns, so its break price reads the board as they see it, less the break cards spent at
+  // their first use (spentAtFirstUse)
+  state = spentAtFirstUse(laterTurns(state));
+  if (state.runner.grip.length > limit) state = { ...state, runner: { ...state.runner, grip: state.runner.grip.slice(0, limit) } };
   if (ice.isRezzed) {
-    const now = standingCost(state, ice);
+    const now = Math.min(iceStop(state), iceCost(state, ice));
     if (viewer !== 'corp') return P(K.ice) + now * protects(original, ice, viewer);
     return P(K.ice) + counteredCost(state, original, ice, now, (x, d) => x * protects(original, ice, viewer, d), 1, installedIn(original, ice));
   }
@@ -255,7 +158,7 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   // (No share, nothing to scale: ice in HQ skips protects' look over every server. The break cost
   // is still worked out: skipping it changed play with every switch off, so something it calls keeps state; audit item)
   const rezzed = asRezzed(state, ice);
-  const stop = standingCost(state, rezzed);
+  const stop = Math.min(iceStop(state), iceCost(state, rezzed));
   if (share <= 0) return P(K.ice);
   return P(K.ice) + counteredCost(state, original, rezzed, stop, (x, d) => share * x * protects(original, ice, viewer, d), share, installedIn(original, ice));
 }
@@ -272,7 +175,7 @@ export const counterThreshold = (ice: CardInstance): number => CARDS[ice.cardCod
 
 /** The ice's break cost as rezzed at `counters` hosted advancement counters, at most the stop. */
 export function breakCostAt(state: GameState, ice: CardInstance, counters: number): number {
-  return standingCost(state, asRezzed(state, ice, counters));
+  return Math.min(iceStop(state), iceCost(state, asRezzed(state, ice, counters)));
 }
 
 /**
@@ -394,7 +297,7 @@ function protectsIn(state: GameState, server: ServerState, extra?: CardInstance,
 function iceBreaks(state: GameState, server: ServerState, extra?: CardInstance): number {
   return memo(state, `iceBreaks:${server.id}:${extra?.cardCode ?? ''}:${unseenKey(state)}`, () => {
     const ice = extra ? [...server.ice, extra] : server.ice;
-    return ice.reduce((n, c) => n + standingCost(state, asRezzed(state, c)), 0);
+    return ice.reduce((n, c) => n + Math.min(iceStop(state), iceCost(state, asRezzed(state, c))), 0);
   });
 }
 
@@ -546,7 +449,7 @@ function countRezBudget(state: GameState, placed?: { ice: CardInstance; install:
     return shares;
   }
   for (const w of waiting) {
-    w.stop = standingCost(state, asRezzed(state, w.ice));
+    w.stop = Math.min(iceStop(state), iceCost(state, asRezzed(state, w.ice)));
   }
   waiting.sort((a, b) => b.stop / Math.max(1, b.cost) - a.stop / Math.max(1, a.cost));
   // As the Corp prices it, the ice of the owner's holding rezzes (rez money's

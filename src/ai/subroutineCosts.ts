@@ -1,4 +1,4 @@
-import { CardInstance, GameState, cardDef, getCardDefinition } from '../core';
+import { CardInstance, GameState, ServerState, cardDef, getCardDefinition } from '../core';
 import { breakBlocker, grantedBefore, iceScript, iceStrength, iceSubroutines, iceSubtypes, isBioroid, onlyIcebreakersBlocker } from '../core/engine/ice';
 import { activeIceScript, iceHushed } from '../core/engine/lostAbilities';
 import { BIOROID_PAID_LOCKED, encounterFlag, EncounterFlag } from '../core/engine/flags';
@@ -132,6 +132,8 @@ export const onceFree = (state: GameState, card: CardInstance, once: UseCost['on
 export function hostedTrojans(state: GameState, ice: CardInstance, code: string): CardInstance[] {
   return state.runner.rig.programs.filter(c => c.cardCode === code && c.hostedOnId === ice.instanceId);
 }
+/** A server the Runner has a reason to run now: a central, or a remote with a card in its root (where a trojan meets its host again). */
+export const runTargetNow = (server: ServerState): boolean => !server.isRemote || server.root.length > 0;
 /** The Runner's next turn has not formally begun (5.7.1d): the Corp's turn, or the window before the Runner's (5.7.1b). */
 export const runnerTurnToBegin = (state: GameState): boolean => state.activePlayer === 'corp' || state.turnStep?.kind === 'runner_turn_start';
 /**

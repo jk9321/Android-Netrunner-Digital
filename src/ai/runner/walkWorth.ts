@@ -42,7 +42,6 @@ import { offeredValueWin, serverValue } from '../breachWorth';
 import { accessTrash, arrangeLineWorth, breachAccesses } from '../accessPrices';
 import { corpRezzes, creditNeeds, unknownRoutePrice } from '../iceCosts';
 import { runBudget } from '../breakPlans';
-import { heldRelief } from '../iceValues';
 import { asRezzed, bouncedCardPrice, creditCost, knownSubroutineCost, runClick, spendCost, tagCost, trashedCardCost } from '../subroutineCosts';
 import { runPrices, type OffClock, type RunOptions } from '../runs';
 import type { BreachPurse } from '../accessPrices';
@@ -485,8 +484,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
   for (let i = 0; i < rig.length; i++) {
     const v = first.virus[i] - e.virus[i];
     const p = first.power[i] - e.power[i];
-    // A trojan's counters that break its host are priced by the ice, not by their count: what the host's price gets back
-    if (v > 0) counters += counterSteps(afterEncounter(state), rig[i], 'virus', e.virus[i], v) + heldRelief(state, rig[i], first.virus[i]) - heldRelief(state, rig[i], e.virus[i]);
+    if (v > 0) counters += counterSteps(afterEncounter(state), rig[i], 'virus', e.virus[i], v);
     if (p > 0) counters += counterSteps(afterEncounter(state), rig[i], 'power', e.power[i], p);
   }
   let lostCards = 0;
@@ -570,15 +568,14 @@ export function rezzedOn(state: GameState, up: string[]): GameState['corp']['ser
  * `runner` hook; with no hook, a card with a payout profile (Telework Contract, Open Market) is addRigCard's term
  * (evaluate.ts runnerRigValue: `RATES.rigCardScale * runnerCardValue` at its hosted credits, which count there and not
  * again as a counter); any other card with no hook (every icebreaker) is the rig-wide `trashedCardCost`
- * (not yet a known breaker lost at its coverage delta). A trojan its rezzed host's price carries (Botulus) adds what that
- * price gets back (iceValues.ts heldRelief). runLine.ts runnerReading's takePrice reads it as the take's
+ * (not yet a known breaker lost at its coverage delta). runLine.ts runnerReading's takePrice reads it as the take's
  * static price.
  */
 export function lostCardPrice(state: GameState, card: CardInstance, virus: number, power: number): number {
   const gone = { ...card, tokens: { ...card.tokens, virus, power } };
   const fx = runnerEffect(state, gone.cardCode, gone);
   const worth = fx ?? (profileOf(gone.cardCode) ? RATES.rigCardScale * runnerCardValue(gone.cardCode, state, gone, counters(gone, 'credit')) : trashedCardCost(state));
-  return worth + countersWorth(state, gone, 'virus') + countersWorth(state, gone, 'power') + heldRelief(state, card, virus);
+  return worth + countersWorth(state, gone, 'virus') + countersWorth(state, gone, 'power');
 }
 
 /** A flatline (10.4.4): the game lost. */
