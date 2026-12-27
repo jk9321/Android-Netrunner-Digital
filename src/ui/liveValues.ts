@@ -9,6 +9,8 @@ import { playableHostZones, runnerInstallCost } from '../core/engine/actions/ins
 import { playCost } from '../core/engine/actions/play';
 import { findCardAnywhere } from '../core/engine/helpers';
 import { RunFlag, runFlagOf } from '../core/engine/flags';
+import { abilityUsedKey } from '../core/engine/actions/ability';
+import { abilitiesLost } from '../core/engine/lostAbilities';
 
 /** Provides the live GameState to CardView, CardPopout, and ServerColumn without prop-drilling. */
 export const GameStateContext = createContext<GameState | null>(null);
@@ -368,4 +370,75 @@ export function liveScriptValue(state: GameState, card: CardInstance): string | 
   }
   return script.liveValue(state, liveCard) ?? null;
 }
+
+export type TurnLimitStatus = 'armed' | 'spent';
+
+const TURN_LIMIT_CARD_TYPES = new Set(['asset', 'upgrade', 'agenda', 'hardware', 'resource', 'program', 'ice']);
+
+/**
+ * Returns `'armed'` or `'spent'` for an active faceup board permanent that has a once-per-turn
+ * or "first time each turn" ability (`firstEachTurn` or `oncePerTurn`), or `null` otherwise.
+ * Matches Netrunner's per-turn reset rules (`state.turnFlags` clears on every turn transition).
+ */
+export function cardTurnLimitStatus(state: GameState, card: CardInstance): TurnLimitStatus | null {
+  const def = cardDef(card);
+  if (!TURN_LIMIT_CARD_TYPES.has(def.type_code)) return null;
+  const script = getCardScript(card.cardCode);
+  if (!script) return null;
+
+  let corpServerId: string | null = null;
+  let active = false;
+  if (def.side_code === 'corp') {
+    if (state.corp.scoreArea.some(c => c.instanceId === card.instanceId)) {
+      active = true;
+    } else {
+      for (const [serverId, server] of Object.entries(state.corp.servers)) {
+        if (server.root.some(c => c.instanceId === card.instanceId)) {
+          corpServerId = serverId;
+          active = card.isRezzed || Boolean(card.faceUp && script.installFaceUpOnly);
+          break;
+        }
+        if (server.ice.some(c => c.instanceId === card.instanceId)) {
+          corpServerId = serverId;
+          active = card.isRezzed || Boolean(card.faceUp && script.installFaceUpOnly);
+          break;
+        }
+      }
+    }
+  } else {
+    const { programs, hardware, resources } = state.runner.rig;
+    active =
+      programs.some(c => c.instanceId === card.instanceId) ||
+      hardware.some(c => c.instanceId === card.instanceId) ||
+      resources.some(c => c.instanceId === card.instanceId) ||
+      (state.runner.scoreArea.some(c => c.instanceId === card.instanceId) &&
+        Boolean(script.activeInRunnerScoreArea?.(state, card)));
+  }
+
+  if (!active || abilitiesLost(state, card)) return null;
+
+  let totalCaps = 0;
+  let armedCaps = 0;
+
+  if (script.firstEachTurn) {
+    totalCaps += 1;
+    const globalCount = state.turnFlags[`first:${card.cardCode}`] ?? 0;
+    const bucketCount = corpServerId ? (state.turnFlags[`first:${card.cardCode}@${corpServerId}`] ?? 0) : 0;
+    if (globalCount === 0 && bucketCount === 0) armedCaps += 1;
+  }
+
+  if (script.abilities) {
+    for (let i = 0; i < script.abilities.length; i++) {
+      const ability = script.abilities[i];
+      if (!ability.oncePerTurn) continue;
+      if (ability.fromArchives || ability.fromHQ || ability.fromRun || ability.runnerScoreAreaOnly) continue;
+      totalCaps += 1;
+      if ((state.turnFlags[abilityUsedKey(card.instanceId, i)] ?? 0) === 0) armedCaps += 1;
+    }
+  }
+
+  if (totalCaps === 0) return null;
+  return armedCaps > 0 ? 'armed' : 'spent';
+}
+
 

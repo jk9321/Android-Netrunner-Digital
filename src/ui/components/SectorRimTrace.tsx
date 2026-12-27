@@ -119,3 +119,124 @@ export const SectorRimTrace: React.FC<SectorRimTraceProps> = React.memo(({ side,
     </svg>
   );
 });
+
+interface CardSplitRimTraceProps {
+  side: SideCode;
+  cardId: string;
+}
+
+/**
+ * Split Rim Trace for passive/triggered board cards: two mirrored white-core neon arcs launch out of the
+ * Top Rail center, race down the left and right edges, and converge in a crisp base spark (matching SectorRimTrace).
+ * Mount with `key={seq}` so each trigger replays cleanly from frame 0.
+ */
+export const CardSplitRimTrace: React.FC<CardSplitRimTraceProps> = React.memo(({ side, cardId }) => {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const rightRef = useRef<SVGPathElement>(null);
+  const leftRef = useRef<SVGPathElement>(null);
+
+  useEffect(() => {
+    if (shouldReduceMotion()) return;
+    const svg = svgRef.current;
+    const rightPath = rightRef.current;
+    const leftPath = leftRef.current;
+    if (!svg || !rightPath || !leftPath) return;
+
+    const parent = svg.parentElement;
+    const w = Math.max(24, (parent?.offsetWidth ?? 96) + 2);
+    const h = Math.max(24, (parent?.offsetHeight ?? 134) + 2);
+    const r = Math.min(side === 'corp' ? 6 : 3, Math.floor(Math.min(w, h) / 4));
+    const cx = w / 2;
+
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+
+    const dRight = [
+      `M ${cx},1`,
+      `L ${w - r},1`,
+      `A ${r - 1},${r - 1} 0 0 1 ${w - 1},${r}`,
+      `L ${w - 1},${h - r}`,
+      `A ${r - 1},${r - 1} 0 0 1 ${w - r},${h - 1}`,
+      `L ${cx},${h - 1}`,
+    ].join(' ');
+    const dLeft = [
+      `M ${cx},1`,
+      `L ${r},1`,
+      `A ${r - 1},${r - 1} 0 0 0 1,${r}`,
+      `L 1,${h - r}`,
+      `A ${r - 1},${r - 1} 0 0 0 ${r},${h - 1}`,
+      `L ${cx},${h - 1}`,
+    ].join(' ');
+
+    rightPath.setAttribute('d', dRight);
+    leftPath.setAttribute('d', dLeft);
+
+    const dur = side === 'corp' ? 540 : 500;
+    const paths = [rightPath, leftPath];
+    for (const path of paths) {
+      const totalLen = typeof path.getTotalLength === 'function' ? path.getTotalLength() : w + h;
+      const pulseLen = Math.max(16, Math.round(totalLen * 0.44));
+      path.style.opacity = '1';
+      path.style.strokeDasharray = `${pulseLen} ${totalLen * 2}`;
+      path.style.strokeDashoffset = `${pulseLen}`;
+      path.style.transition = 'none';
+      void path.getBoundingClientRect();
+      path.style.transition = `stroke-dashoffset ${dur}ms cubic-bezier(0.18, 1, 0.34, 1), opacity ${Math.round(dur * 0.36)}ms linear ${Math.round(dur * 0.64)}ms`;
+      path.style.strokeDashoffset = `${-totalLen}`;
+      path.style.opacity = '0';
+    }
+  }, [side]);
+
+  const glow = side === 'corp' ? '#38bdf8' : '#ff0055';
+
+  return (
+    <div
+      data-testid={`card-trigger-fx-${cardId}`}
+      data-trigger-side={side}
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 rounded-[inherit] z-30 overflow-visible"
+    >
+      <div
+        className={`pointer-events-none absolute inset-0 rounded-[inherit] ${
+          side === 'corp' ? 'fx-trigger-wash-corp' : 'fx-trigger-wash-runner'
+        }`}
+      />
+      <svg
+        ref={svgRef}
+        className="pointer-events-none absolute -inset-[1px] w-[calc(100%+2px)] h-[calc(100%+2px)] overflow-visible"
+      >
+        <path
+          ref={rightRef}
+          fill="none"
+          stroke="#ffffff"
+          strokeWidth="2.3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          style={{
+            opacity: 0,
+            filter: `drop-shadow(0 0 5px ${glow}) drop-shadow(0 0 11px ${glow})`,
+          }}
+          vectorEffect="non-scaling-stroke"
+        />
+        <path
+          ref={leftRef}
+          fill="none"
+          stroke="#ffffff"
+          strokeWidth="2.3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          style={{
+            opacity: 0,
+            filter: `drop-shadow(0 0 5px ${glow}) drop-shadow(0 0 11px ${glow})`,
+          }}
+          vectorEffect="non-scaling-stroke"
+        />
+      </svg>
+      <div
+        className={`pointer-events-none absolute -bottom-[3px] left-1/2 w-3 h-[5px] rounded-full ${
+          side === 'corp' ? 'fx-trigger-spark-corp' : 'fx-trigger-spark-runner'
+        }`}
+      />
+    </div>
+  );
+});
+
