@@ -12,6 +12,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameState, cardDef, createCardInstance } from '../src/core';
+import { onceKey } from '../src/core/engine/cardEffects';
 import { installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 import { Walk, firstState, searchTarget, serverHold, walkBoard, walkIce, walkStart, type Hold } from '../src/ai/corp/hold';
 import { Traversal, type Reading, type TrashWhat, type WalkState } from '../src/ai/walk/traversal';
@@ -257,7 +258,7 @@ describe('R-72 (reading rule 6): a once-per-turn fact the walk reads, used this 
     expect(fresh.reaches, JSON.stringify({ w: fresh.worth, line: fresh.line, end: fresh.end })).toBe(true);
     expect(fresh.line.some(st => st.kind === 'bypass' && st.card === fresh.rig.indexOf(m))).toBe(true);
     const used = structuredClone(s);
-    used.turnFlags[`once:${m}:0`] = 1;
+    used.turnFlags[onceKey({ instanceId: m })] = 1;
     const again = honest(() => runLine(used, 'hq'));
     expect(again.line.some(st => st.kind === 'bypass')).toBe(false);
     expect(again.reaches).toBe(false);

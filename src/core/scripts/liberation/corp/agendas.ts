@@ -63,7 +63,7 @@ const stegodonFlow = prompts({
 });
 
 export const stegodon: CardScript = {
-  turnLimitSpent: (state, card) => turnFlag(state, onceKey(card)) > 0,
+  oncePerTurnSlots: 1,
   modifiers: {
     breakerStrength: (state, _self, breaker) => (runFlag(state, RunFlag.iceDerezzed) > 0 && isIcebreaker(breaker) ? -2 : 0),
   },
