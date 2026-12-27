@@ -129,6 +129,7 @@ interface ScorableAt {
 /**
  * Whether the Corp's turn the clock reads can take an agenda of `code` to its requirement `need`, installed from hand or on a
  * root card it could be (one the Runner can't see, or one known to be it): scoreOdds' reach (counterReach) with no chance on it.
+ * Named approximation: copies are not counted, so a Slash and Burn Agriculture in the root may be finished by the same copy from HQ.
  */
 export function scorable(state: GameState, code: string, need: number, { serverId, card, sure }: ScorableAt = {}): boolean {
   const reaches = scoreReaches(state, serverId);

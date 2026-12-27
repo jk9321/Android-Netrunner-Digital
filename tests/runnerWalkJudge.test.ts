@@ -102,6 +102,9 @@ describe('the engine as judge (reading rule 2, M7)', () => {
     const s = judgeBoard(r);
     // The run's price, not the clock, is the subject: no Neurospike to hit the 1-card grip after a score
     for (const c of [...s.corp.hq, ...s.corp.rd]) if (cardDef(c).title === 'Neurospike') c.cardCode = '30075';
+    // A tag must cost more than Lamplighter's payment: with a counter on the root card, advances alone reach Orbital Superiority's
+    // 4, a kill of the 1-card grip if the Runner is tagged (without it the Corp needs a Seamless Launch too, and the walk takes the tag)
+    s.corp.servers.remote1.root[0].advancementCounters = 1;
     expect(named(s, 'remote1')).toContain('Mycoweb');
     expect(named(s, 'remote1')).toContain('Lamplighter');
     for (const mode of ['line', 'reask'] as const) {
