@@ -1,0 +1,8 @@
+// Our Runner plays the whole of its turn from the board Jeff had at its first click (real hidden cards, both AIs answering), 4 seeds
+import { readFileSync } from 'node:fs';import { createInitialGameState, executeAction, cardDef, findCardAnywhere, activePrompt } from '../../src/core';import { deckGameSetup } from '../../src/data/decks';import { createAgent } from '../../src/ai';import { GameRunner } from '../../src/ai/playout';
+const r=JSON.parse(readFileSync(process.env.FILE!,'utf8'));let x:any=createInitialGameState(deckGameSetup(r.config.seed,r.config.corpDeck,r.config.runnerDeck));x={...x,stops:{corp:'ai',runner:'ai'}};const S:any={};let hs:any={};
+for(const m of r.moves){if(m.player==='runner'&&x.activePlayer==='runner'&&!S[x.turnNumber]&&x.runner.clicks===4)S[x.turnNumber]=x;try{x=executeAction(x,m);}catch{break;}}
+const T=(s:any,id:any)=>{const c=typeof id==='string'&&findCardAnywhere(s,id);return c?cardDef(c).title:'';};
+for(const t of (process.env.TURNS??'').split(',').map(Number))for(let k=0;k<4;k++){const st=structuredClone(S[t]);if(k)st.id+='-v'+k;const g:any=new GameRunner(st,{corp:createAgent('corp','normal'),runner:createAgent('runner','normal')});const did:string[]=[];let n=0,seen=g.state.log.length;const p0=st.runner.score;
+ while(!g.state.winner&&g.state.turnNumber===t&&g.state.activePlayer==='runner'&&n++<400){const b=g.state;if(!g.step())break;for(const l of g.state.log.slice(b.log.length))if(/install|run on|initiated|Initiat|stole|ended|used|played|trash|drew|gained 1|rez/i.test(l.message))did.push(l.message.replace(/^Runner /,'').slice(0,70));}
+ console.log(`T${t} seed ${k}: +${g.state.runner.score-p0} points, winner ${g.state.winner??'-'} cr ${g.state.runner.credits} | ${did.join(' / ')}`);}

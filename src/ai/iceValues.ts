@@ -2,7 +2,7 @@ import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinit
 import { counters, rezCost } from '../core/engine/cardEffects';
 import { isTrap } from './serverOdds';
 import { iceCost, rezzableAside } from './iceCosts';
-import { keptIce } from './keptInstall';
+import { openedIce } from './keptInstall';
 import { asRezzed } from './subroutineCosts';
 import { isAdvanceable } from '../core/engine/helpers';
 import { CARDS } from './cards';
@@ -148,8 +148,8 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   if (state.runner.grip.length > limit) state = { ...state, runner: { ...state.runner, grip: state.runner.grip.slice(0, limit) } };
   if (ice.isRezzed) {
     // A kept search card opens one ice, the one it saves most on (keptInstall.ts)
-    const kept = keptIce(state, iceStop(state));
-    const now = Math.min(iceStop(state), kept?.id === ice.instanceId ? kept.price : iceCost(state, ice));
+    const kept = openedIce(state, iceStop(state)).get(ice.instanceId);
+    const now = Math.min(iceStop(state), kept ?? iceCost(state, ice));
     if (viewer !== 'corp') return P(K.ice) + now * protects(original, ice, viewer);
     return P(K.ice) + counteredCost(state, original, ice, now, (x, d) => x * protects(original, ice, viewer, d), 1, installedIn(original, ice));
   }

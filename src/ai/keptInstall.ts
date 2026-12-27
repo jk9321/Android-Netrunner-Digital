@@ -7,6 +7,7 @@ import { CARDS, CARD_VALUES } from './cards';
 import type { KeptInstall } from './cards/types';
 import { breakerTypesNow, coverageLost } from './evaluate';
 import { iceCost, usedUpPrice } from './iceCosts';
+import { heldWorth } from './handValues';
 import { K } from './params';
 import { P, runnerFrame } from './pricing';
 import { memo, RATES } from './valueModel';
@@ -118,6 +119,46 @@ export function keptUse(state: GameState, ice: CardInstance, card: CardInstance)
  * The one rezzed ice the kept cards are read as opening, with the price of doing it: the ice they save most on, an ice
  * counted as at most `stop`. One for all of them, because a card opens one ice and is gone; undefined where they save nothing.
  */
+export function openedIce(state: GameState, stop: number): ReadonlyMap<string, number> {
+  const kept = keptCards(state).length > 0;
+  const hand = runnerFrame() ? handTrojans(state) : [];
+  if (!kept && !hand.length) return NONE;
+  return memo(state, 'openedIce', () => {
+    const out = new Map<string, number>();
+    const first = keptIce(state, stop);
+    if (first) out.set(first.id, first.price);
+    if (!hand.length) return out;
+    const all = Object.values(state.corp.servers).flatMap(v => v.ice).filter(i => i.isRezzed && !out.has(i.instanceId));
+    const pairs = hand.flatMap(c => all.map(ice => ({ c, ice, saves: Math.min(stop, iceCost(state, ice)) - trojanPrice(state, ice, c) }))).filter(x => x.saves > 0).sort((a, b) => b.saves - a.saves);
+    const used = new Set<string>();
+    // One a turn is installed during the run, without the click (Arissana)
+    const free = [state.runner.identity, ...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].some(c => CARDS[c.cardCode]?.runFacts?.installsInRun && !factOf(c)) ? 1 : 0;
+    for (const { c, ice, saves } of pairs) {
+      if (used.has(c.instanceId) || out.has(ice.instanceId) || used.size >= state.runner.clicks - 1 + free) continue;
+      out.set(ice.instanceId, Math.min(stop, iceCost(state, ice)) - saves - (used.size < free ? P(K.click) : 0));
+      used.add(c.instanceId);
+    }
+    return out;
+  });
+}
+const NONE: ReadonlyMap<string, number> = new Map();
+/** The trojans in hand while a breaker that works on the ice they are hosted on is installed (Umbrella). */
+export const handTrojans = (state: GameState): CardInstance[] => {
+  const words = state.runner.rig.programs.map(p => CARDS[p.cardCode]?.runFacts?.breaker?.worksOnIceHosting).filter(Boolean) as string[];
+  return words.length ? state.runner.grip.filter(c => cardDef(c).type_code === 'program' && words.some(w => hasKeyword(c, w))) : [];
+};
+export function trojanPrice(state: GameState, ice: CardInstance, card: CardInstance): number {
+  const { rig } = state.runner;
+  const cost = cardDef(card).cost ?? 0;
+  if (cost > state.runner.credits) return Infinity;
+  const short = memoryOf(card) - (memoryLimit(state) - state.runner.memoryUnitsUsed);
+  const helpers = rig.programs.filter(p => !CARDS[p.cardCode]?.runFacts?.breaker?.worksOnIceHosting && !p.hostedOnId);
+  const trash = short > 0 ? helpers.filter(p => memoryOf(p) >= short).sort((a, b) => trashPrice(state, a) - trashPrice(state, b))[0] : undefined;
+  if (short > 0 && !trash) return Infinity;
+  const down: CardInstance = { ...card, isRezzed: true, faceUp: true, hostedOnId: ice.instanceId };
+  const board: GameState = { ...state, runner: { ...state.runner, credits: state.runner.credits - cost, grip: state.runner.grip.filter(c => c !== card), rig: { ...rig, programs: [...rig.programs.filter(p => p !== trash), down] } } };
+  return cost + P(K.click) + heldWorth(state, card, 'runner') + (trash ? trashPrice(state, trash) : 0) + iceCost(board, ice);
+}
 export function keptIce(state: GameState, stop: number): { id: string; price: number } | undefined {
   const cards = keptCards(state);
   if (!cards.length) return undefined;

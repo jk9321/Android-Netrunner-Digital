@@ -1,0 +1,12 @@
+/** What the Runner picks on recorded boards: the searches (MODE=search) or every decision of the first N games. GAMES=.. SHARD=k/n */
+import { readFileSync } from 'node:fs';
+import { activePrompt, cardDef, createInitialGameState, executeAction, findCardAnywhere } from '../../src/core'; import { deckGameSetup } from '../../src/data/decks'; import { STANDARD_POOL_DECKS } from '../../src/data/testDecks/standardPool'; import { createAgent } from '../../src/ai';
+/* eslint-disable */
+const D = (id: string) => STANDARD_POOL_DECKS.find(x => x.id === id)!; const [k, of] = (process.env.SHARD ?? '0/1').split('/').map(Number); const N = Number(process.env.N ?? 999); const all = process.env.MODE !== 'search';
+const games = readFileSync(process.env.GAMES!, 'utf8').split('\n').filter(l => l.startsWith('{')).map(l => JSON.parse(l)).filter(g => g.moves).slice(0, N);
+games.forEach((g, gi) => { if (gi % of !== k) return; let s: any = { ...createInitialGameState(deckGameSetup(g.seed, D(g.corp), D(g.runner ?? 'std-umbrella-supremacy'))), stops: { corp: 'ai', runner: 'ai' } }; const ag: any = createAgent('runner', 'normal'); const T = (i: string) => { const c = findCardAnywhere(s, i); return c ? cardDef(c).title : i; };
+  g.moves.forEach((m: any, i: number) => { const p: any = activePrompt(s); const mine = p ? p.side === 'runner' : s.activePlayer === 'runner'; ag.runnerContext().remember(s);
+    const srch = p?.side === 'runner' && p.kind === 'effect_cards' && ['Muse', 'Self-modifying Code'].includes(cardDef({ cardCode: p.source?.cardCode } as any)?.title) && m.choice?.cardInstanceIds?.length;
+    if (m.player === 'runner' && (all ? mine : srch)) { const t0 = performance.now(); let a: any; try { a = ag.chooseAction(s); } catch (e: any) { a = { type: 'ERR ' + e.message }; } const f = (a: any) => [a.type, T(a.cardInstanceId ?? ''), a.hostInstanceId ? '@' + T(a.hostInstanceId) : '', a.targetServerId ?? '', (a.choice?.cardInstanceIds ?? []).map(T).join('+'), a.choice?.optionId ? T(a.choice.optionId) : '', (a.trashFirst ?? a.choice?.trashFirst ?? []).map((x: string) => '-' + T(x)).join('')].filter(Boolean).join(' ');
+      console.log(JSON.stringify({ g: gi, i, seed: g.seed, t: s.turnNumber, a: f(a), did: f(m), ms: Math.round(performance.now() - t0), u: s.runner.rig.programs.some((c: any) => c.cardCode === '34027'), tr: s.runner.grip.filter((c: any) => /trojan/i.test(cardDef(c).keywords ?? '')).length, can: srch ? p.candidateIds.some((x: string) => T(x) === 'Umbrella') : undefined })); }
+    s = executeAction(s, m); }); });
