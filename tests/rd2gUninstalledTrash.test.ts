@@ -13,7 +13,6 @@ import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
 import { GameAction, GameState, activePrompt, createCardInstance, findCardAnywhere } from '../src/core';
 import { seenInHand } from '../src/core/engine/helpers';
-import { TurnFlag } from '../src/core/engine/cardEffects';
 import { accessFires, accessTrash, breachedServer, type BreachPurse } from '../src/ai/accessPrices';
 import { creditCost } from '../src/ai/subroutineCosts';
 import { accessPurse } from '../src/ai/runner/walkWorth';
@@ -143,7 +142,7 @@ describe('R-225 pins: the boards the 2a lockstep moved (all trashed on the base)
     const s = fixture(name);
     // 1171 is a René "Loup" Arcemont board: the pin is the zone read, so his reward (1 credit and 1 card for the turn's
     // first access trash) is spent earlier in the turn; accessRewards.test.ts pins the same board with it live (trashed)
-    if (name === 'trash-1171-t1-urtica-rd') s.turnFlags[TurnFlag.accessTrashes] = 1;
+    if (name === 'trash-1171-t1-urtica-rd') s.turnFlags['first:30001'] = 1;
     expect(answer(s).choice).toEqual({ kind: 'access_trash', trash: false });
   });
 

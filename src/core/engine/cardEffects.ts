@@ -24,7 +24,6 @@ import { installedRunnerCards, trashInstalledRunnerCard, uninstallRunnerCard } f
 export const TurnFlag = {
   programsInstalled: 'programs_installed',
   basicDraws: 'basic_draws',
-  accessTrashes: 'access_trashes',
   hqBreaches: 'hq_breaches',
   agendaPointsScored: 'agenda_points_scored',
   cannotScore: 'cannot_score',

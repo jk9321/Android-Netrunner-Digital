@@ -17,6 +17,7 @@ import {
   onceKey,
   useOncePerTurn,
 } from '../engine/cardEffects';
+import { firstThisTurn } from '../engine/triggers';
 import { breakBlocker, encounteredIce, iceSubroutines, markSubroutinesBroken } from '../engine/ice';
 import { activeIceScript } from '../engine/lostAbilities';
 import { CardScript, EffectContext } from './types';
@@ -45,9 +46,10 @@ function virusGrowth(after?: (ctx: EffectContext) => void): CardScript['triggers
 // René "Loup" Arcemont: The first time each turn you trash a card you are
 // accessing, gain 1 credit and draw 1 card.
 const rene: CardScript = {
+  firstEachTurn: { trashed_on_access: () => true },
   triggers: {
-    trashed_on_access: ({ state }) => {
-      if (turnFlag(state, TurnFlag.accessTrashes) !== 1) return;
+    trashed_on_access: ({ state, card }) => {
+      if (!firstThisTurn(state, card)) return;
       gainCredits(state, 'runner', 1);
       drawForEffect(state, 'runner', 1, 'René Arcemont');
       addLog(state, 'runner', 'Runner gained 1 [credit] (René Arcemont).');
