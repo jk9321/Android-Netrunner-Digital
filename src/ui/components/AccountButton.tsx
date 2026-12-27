@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, Check, Cloud, CloudOff, Loader2, LogOut, Mail, RefreshCw, Trash2, X } from 'lucide-react';
-import { accountView, addDecksToThisAccount, deleteAccount, requestCode, signOut, subscribeAccount, syncNow, verifyCode } from '../../account/client';
+import { accountView, addDecksToThisAccount, clearReturn, deleteAccount, requestCode, signOut, subscribeAccount, syncNow, verifyCode } from '../../account/client';
 import type { AccountView } from '../../account/client';
-import { AccountError, MAX_DECKS } from '../../account/protocol';
+import { AccountError, MAX_DECKS, SignInReturn } from '../../account/protocol';
 import { useFocusTrap } from '../useFocusTrap';
 import { showConfirm } from './Dialog';
+import { ProviderButtons } from './ProviderButtons';
 import { TurnstileCheck } from './TurnstileCheck';
 
 const ERROR_TEXT: Partial<Record<AccountError | 'offline', string>> = {
@@ -31,6 +32,8 @@ const field = 'w-full bg-[#080d15] border border-slate-700 rounded-[2px] px-3 py
 export function AccountButton({ className = '' }: { className?: string }) {
   const view = useSyncExternalStore(subscribeAccount, accountView, accountView);
   const [open, setOpen] = useState(false);
+  // Back from Google or Discord: a plain sign-in needs no window, unless there is something to say or ask
+  const showReturn = view.back !== null && view.phase !== 'off' && (view.back !== 'in' || view.otherAccount || view.phase === 'out');
   if (view.phase === 'off') return null;
   const signedIn = view.phase === 'in';
   const trouble = signedIn && (view.sync === 'failed' || view.otherAccount || view.full > 0);
@@ -39,7 +42,10 @@ export function AccountButton({ className = '' }: { className?: string }) {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          clearReturn();
+          setOpen(true);
+        }}
         data-testid="account-button"
         title={signedIn ? label : 'Sign in to save your decks across devices'}
         className={`${className} inline-flex items-center gap-1.5`}
@@ -47,7 +53,17 @@ export function AccountButton({ className = '' }: { className?: string }) {
         {trouble ? <CloudOff className="w-3.5 h-3.5 text-amber-300" aria-hidden="true" /> : <Cloud className={`w-3.5 h-3.5 ${signedIn ? 'text-emerald-400' : ''}`} aria-hidden="true" />}
         <span className={signedIn ? 'max-sm:sr-only' : ''}>{label}</span>
       </button>
-      {open && createPortal(<AccountDialog view={view} onClose={() => setOpen(false)} />, document.body)}
+      {(open || showReturn) &&
+        createPortal(
+          <AccountDialog
+            view={view}
+            onClose={() => {
+              clearReturn();
+              setOpen(false);
+            }}
+          />,
+          document.body,
+        )}
     </>
   );
 }
@@ -81,7 +97,7 @@ function AccountDialog({ view, onClose }: { view: AccountView; onClose: () => vo
             <X className="w-4 h-4" />
           </button>
         </div>
-        <div className="px-5 py-4 space-y-4">{signedIn ? <Account view={view} onClose={onClose} /> : <SignIn turnstileKey={view.turnstileKey} onClose={onClose} />}</div>
+        <div className="px-5 py-4 space-y-4">{signedIn ? <Account view={view} onClose={onClose} /> : <SignIn view={view} onClose={onClose} />}</div>
       </div>
     </div>
   );
@@ -93,7 +109,11 @@ const Problem = ({ children }: { children: React.ReactNode }) => (
   </p>
 );
 
-function SignIn({ turnstileKey, onClose }: { turnstileKey?: string; onClose: () => void }) {
+/** What to say after a trip to Google or Discord that didn't sign in. */
+const returnProblem = (back: SignInReturn | null) => (back === 'cancelled' ? 'Nothing changed: you cancelled before it finished.' : back === 'failed' || back === 'in' ? "That didn't work. Please try again." : null);
+
+/** `add`: proves another address for the account signed in, instead of signing in. */
+function SignIn({ view: { turnstileKey, providers, back }, onClose, add = false }: { view: AccountView; onClose: () => void; add?: boolean }) {
   const [step, setStep] = useState<'email' | 'code'>('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -101,7 +121,7 @@ function SignIn({ turnstileKey, onClose }: { turnstileKey?: string; onClose: () 
   // A bot check answer works once: a new key asks for a new one
   const [check, setCheck] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(add ? null : returnProblem(back));
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => inputRef.current?.focus(), [step]);
 
@@ -124,10 +144,10 @@ function SignIn({ turnstileKey, onClose }: { turnstileKey?: string; onClose: () 
     if (busy) return;
     setBusy(true);
     setError(null);
-    const res = await verifyCode(code);
+    const res = await verifyCode(code, add);
     if (res.ok) {
       // Stays open only to ask about decks last synced with a different account
-      if (!accountView().otherAccount) onClose();
+      if (add || !accountView().otherAccount) onClose();
       return;
     }
     setBusy(false);
@@ -165,7 +185,7 @@ function SignIn({ turnstileKey, onClose }: { turnstileKey?: string; onClose: () 
             Back
           </button>
           <button type="submit" className={primary} disabled={busy || code.length < 6} data-testid="account-verify">
-            {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Check className="w-3.5 h-3.5" aria-hidden="true" />} Sign in
+            {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" /> : <Check className="w-3.5 h-3.5" aria-hidden="true" />} {add ? 'Add' : 'Sign in'}
           </button>
         </div>
       </form>
@@ -173,7 +193,17 @@ function SignIn({ turnstileKey, onClose }: { turnstileKey?: string; onClose: () 
   }
   return (
     <form onSubmit={send} className="space-y-3">
-      <p className="text-sm leading-relaxed">Sign in to save your decks across devices</p>
+      {!add && <p className="text-sm leading-relaxed">Sign in to save your decks across devices</p>}
+      {!add && providers.length > 0 && (
+        <>
+          <ProviderButtons providers={providers} onError={e => setError(errorText(e))} />
+          <div className="flex items-center gap-3 text-xs text-slate-400">
+            <span className="h-px flex-1 bg-slate-800" />
+            or use your email
+            <span className="h-px flex-1 bg-slate-800" />
+          </div>
+        </>
+      )}
       <label htmlFor="account-email" className="block text-xs text-slate-300">
         Your email address
       </label>
@@ -201,6 +231,7 @@ function Account({ view, onClose }: { view: AccountView; onClose: () => void }) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [removeDecks, setRemoveDecks] = useState(false);
+  const [addingEmail, setAddingEmail] = useState(false);
   const run = async (work: () => Promise<boolean>, failed: string) => {
     setBusy(true);
     setError(null);
@@ -218,8 +249,19 @@ function Account({ view, onClose }: { view: AccountView; onClose: () => void }) 
     if (sure) await run(deleteAccount, 'Your account could not be deleted. Please try again.');
   };
 
+  const missing = view.providers.filter(p => !view.methods.includes(p));
+  const said = view.back === 'joined' ? 'Your two accounts are now one, with the decks of both.' : view.back === 'added' ? 'Added. You can sign in with it from now on.' : null;
+  const problem = view.back === 'in' ? null : returnProblem(view.back);
+
+  if (addingEmail) return <SignIn view={view} add onClose={() => setAddingEmail(false)} />;
   return (
     <>
+      {said && (
+        <p className="text-sm text-emerald-300" role="status" data-testid="account-said">
+          {said}
+        </p>
+      )}
+      {problem && <Problem>{problem}</Problem>}
       <p className="text-sm">Signed in with {view.methods.map(m => METHOD_NAMES[m]).join(' and ')}.</p>
       {view.otherAccount ? (
         <div className="space-y-2 border border-amber-500/50 rounded-[2px] p-3">
@@ -256,6 +298,17 @@ function Account({ view, onClose }: { view: AccountView; onClose: () => void }) 
         </p>
       )}
       {error && <Problem>{error}</Problem>}
+      {(missing.length > 0 || !view.methods.includes('email')) && (
+        <div className="border-t border-slate-800 pt-4 space-y-2">
+          <p className="text-xs text-slate-300 leading-relaxed">Add another way to sign in, in case you lose this one. If it already has an account here, the two become one and you keep the decks of both.</p>
+          <ProviderButtons providers={missing} add onError={e => setError(errorText(e))} />
+          {!view.methods.includes('email') && (
+            <button type="button" className={`${secondary} w-full`} onClick={() => setAddingEmail(true)} data-testid="account-add-email">
+              <Mail className="w-3.5 h-3.5" aria-hidden="true" /> Add an email address
+            </button>
+          )}
+        </div>
+      )}
       <div className="border-t border-slate-800 pt-4 space-y-3">
         <label className="flex items-start gap-2 text-xs text-slate-300">
           <input type="checkbox" checked={removeDecks} onChange={e => setRemoveDecks(e.target.checked)} className="mt-0.5 accent-cyan-400" data-testid="account-remove-decks" />

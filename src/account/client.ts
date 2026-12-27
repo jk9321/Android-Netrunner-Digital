@@ -7,13 +7,16 @@
 import { newCustomDeckId, storedEntries, subscribeCustomDecks, writeEntries } from '../data/customDecks';
 import { loadFavoriteDecks, saveFavoriteDecks } from '../data/deckPrefs';
 import { applyResponse, freshState, needsFullPull, nextChanges, pendingChanges } from './merge';
-import { AccountError, AccountInfo, SignInMethod, SyncRequest, SyncResponse, toSyncDeck } from './protocol';
+import { AccountError, AccountInfo, SIGN_IN_RETURNS, SignInMethod, SignInReturn, SyncRequest, SyncResponse, toSyncDeck } from './protocol';
 import { clearSyncState, loadSyncState, saveSyncState } from './syncState';
+
+export type Provider = Exclude<SignInMethod, 'email'>;
 
 export interface AccountView {
   /** 'off': this site has no accounts, or hasn't answered yet. */
   phase: 'off' | 'out' | 'in';
   turnstileKey?: string;
+  providers: Provider[];
   id?: string;
   methods: SignInMethod[];
   sync: 'idle' | 'syncing' | 'failed';
@@ -25,9 +28,13 @@ export interface AccountView {
   full: number;
   /** Saved decks that can't be synced (far too large, or damaged). */
   unsyncable: number;
+  /** The page has just come back from Google or Discord: how it went, until the player has seen it. */
+  back: SignInReturn | null;
 }
 
-const START: AccountView = { phase: 'off', methods: [], sync: 'idle', syncedAt: null, otherAccount: false, full: 0, unsyncable: 0 };
+const START: AccountView = { phase: 'off', providers: [], methods: [], sync: 'idle', syncedAt: null, otherAccount: false, full: 0, unsyncable: 0, back: null };
+/** Signed out, on a site that has accounts. */
+const signedOut = (): AccountView => ({ ...START, phase: 'out', turnstileKey: view.turnstileKey, providers: view.providers, back: view.back });
 
 let view = START;
 const listeners = new Set<() => void>();
@@ -57,15 +64,18 @@ async function call<T>(action: string, body?: unknown): Promise<Answer<T>> {
 export async function refreshAccount(): Promise<void> {
   const res = await call<AccountInfo>('');
   if (!res.ok || res.value.enabled !== true) return;
-  const { account, turnstileKey } = res.value;
+  const { account, turnstileKey, providers = [] } = res.value;
+  update({ turnstileKey, providers });
   if (!account) {
-    update({ ...START, phase: 'out', turnstileKey });
+    update(signedOut());
     return;
   }
   const state = loadSyncState();
-  const otherAccount = !!state && state.account !== account.id && Object.keys(state.base).length > 0;
+  // This device's account became part of another: its decks are there already
+  const joined = !!state && account.joined.includes(state.account);
+  const otherAccount = !!state && !joined && state.account !== account.id && Object.keys(state.base).length > 0;
   if (!otherAccount && state?.account !== account.id) saveSyncState(freshState(account.id));
-  update({ phase: 'in', turnstileKey, id: account.id, methods: account.methods, otherAccount });
+  update({ phase: 'in', id: account.id, methods: account.methods, otherAccount });
   await syncNow();
 }
 
@@ -82,7 +92,7 @@ async function syncRounds(account: string): Promise<boolean> {
     const res = await call<SyncResponse>('sync', { account, since: needsFullPull(entries, state) ? 0 : Math.max(0, state.cursor), changes: sent } satisfies SyncRequest);
     if (!res.ok) {
       // Signed out elsewhere, or another tab signed in as someone else
-      if (res.error === 'signed-out' || res.error === 'account') update({ ...START, phase: 'out', turnstileKey: view.turnstileKey });
+      if (res.error === 'signed-out' || res.error === 'account') update(signedOut());
       return false;
     }
     res.value.full.forEach(id => full.add(id));
@@ -140,6 +150,20 @@ export function syncNow(): Promise<void> {
   return running;
 }
 
+/** Reads how a trip to Google or Discord ended off the address, once. */
+function takeReturn() {
+  const url = new URL(window.location.href);
+  const back = SIGN_IN_RETURNS.find(r => r === url.searchParams.get('account'));
+  if (!back) return;
+  url.searchParams.delete('account');
+  window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+  update({ back });
+}
+/** The player has seen how the trip ended. */
+export const clearReturn = () => {
+  if (view.back) update({ back: null });
+};
+
 /** Starts the account for this page: now, when a deck is saved or deleted, and when the player comes back to the tab. Returns a stop. */
 export function startAccount(): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -152,6 +176,7 @@ export function startAccount(): () => void {
     if (document.visibilityState === 'visible') void (view.phase === 'in' ? syncNow() : refreshAccount());
   };
   document.addEventListener('visibilitychange', onVisible);
+  takeReturn();
   void refreshAccount();
   return () => {
     clearTimeout(timer);
@@ -162,9 +187,19 @@ export function startAccount(): () => void {
 
 export const requestCode = (email: string, robot: string | null) => call<{ ok: true }>('code', { email, robot });
 
-export async function verifyCode(code: string): Promise<Answer<{ ok: true }>> {
-  const res = await call<{ ok: true }>('verify', { code });
-  if (res.ok) await refreshAccount();
+/** Leaves for Google or Discord; the page comes back to `/?account=...`. `add`: another way into the account signed in, not a new sign-in. */
+export async function leaveFor(provider: Provider, add: boolean): Promise<Answer<{ url: string }>> {
+  const res = await call<{ url: string }>('start', { provider, add });
+  if (res.ok) window.location.assign(res.value.url);
+  return res;
+}
+
+export async function verifyCode(code: string, add = false): Promise<Answer<{ ok: true; result?: SignInReturn }>> {
+  const res = await call<{ ok: true; result?: SignInReturn }>('verify', { code, add });
+  if (res.ok) {
+    await refreshAccount();
+    if (res.value.result) update({ back: res.value.result });
+  }
   return res;
 }
 
@@ -194,7 +229,7 @@ export async function signOut(removeDecks: boolean): Promise<boolean> {
     };
     if (writeQuietly(storedEntries().filter(e => !held(e)))) clearSyncState();
   }
-  update({ ...START, phase: 'out', turnstileKey: view.turnstileKey });
+  update(signedOut());
   return true;
 }
 
@@ -203,6 +238,6 @@ export async function deleteAccount(): Promise<boolean> {
   const res = await call('delete', { account: view.id });
   if (!res.ok) return false;
   clearSyncState();
-  update({ ...START, phase: 'out', turnstileKey: view.turnstileKey });
+  update(signedOut());
   return true;
 }

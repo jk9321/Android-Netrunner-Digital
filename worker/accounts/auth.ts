@@ -15,6 +15,7 @@ export const CODE_TRIES = 5;
 
 const SESSION_COOKIE = '__Host-session';
 const FLOW_COOKIE = '__Host-signin';
+const TRIP_COOKIE = '__Host-trip';
 
 const hex = (bytes: Uint8Array) => [...bytes].map(b => b.toString(16).padStart(2, '0')).join('');
 
@@ -60,6 +61,11 @@ export const endSessionCookie = () => cookie(SESSION_COOKIE, '', 0, 'Lax');
 const flowCookie = (token: string) => cookie(FLOW_COOKIE, token, CODE_MINUTES * 60, 'Strict');
 export const endFlowCookie = () => cookie(FLOW_COOKIE, '', 0, 'Strict');
 
+/** For a trip to Google or Discord. Lax: the way back starts on their site. */
+export const tripCookie = (token: string) => cookie(TRIP_COOKIE, token, CODE_MINUTES * 60, 'Lax');
+export const endTripCookie = () => cookie(TRIP_COOKIE, '', 0, 'Lax');
+export const readTrip = (request: Request) => readCookie(request, TRIP_COOKIE);
+
 /** Stores a code for this address and returns the code with the cookie that ties it to the browser asking. */
 export async function startCode(db: Database, secret: string, emailHash: string, now: number): Promise<{ code: string; flowHash: string; cookie: string }> {
   const flow = randomToken();
@@ -100,6 +106,78 @@ export async function accountFor(db: Database, provider: SignInMethod, subject: 
   const row = await db.prepare(`SELECT account_id FROM identities WHERE provider = ?1 AND subject = ?2`).bind(provider, subject).first<{ account_id: string }>();
   if (!row) throw new Error('identity missing after insert');
   return row.account_id;
+}
+
+const holderOf = async (db: Database, provider: SignInMethod, subject: string) =>
+  (await db.prepare(`SELECT account_id FROM identities WHERE provider = ?1 AND subject = ?2`).bind(provider, subject).first<{ account_id: string }>())?.account_id ?? null;
+
+/** Lets this identity open the account, unless it already opens one. */
+const addIdentity = (db: Database, provider: SignInMethod, subject: string, account: string, now: number) =>
+  db
+    .prepare(`INSERT INTO identities (provider, subject, account_id, created_at) SELECT ?1, ?2, id, ?4 FROM accounts WHERE id = ?3 ON CONFLICT DO NOTHING`)
+    .bind(provider, subject, account, now)
+    .run();
+
+/** A proven identity: a hash of the provider's id for the person, and of the address the provider has verified. */
+export interface Proof {
+  provider: SignInMethod;
+  subject: string;
+  emailHash: string | null;
+}
+
+/** The account someone signing in with Google or Discord gets: theirs already, else the one their address opens, else a new one. */
+export async function accountForPerson(db: Database, { provider, subject, emailHash }: Proof, now: number): Promise<string> {
+  const held = await holderOf(db, provider, subject);
+  if (held) return held;
+  const byEmail = emailHash && (await holderOf(db, 'email', emailHash));
+  if (byEmail) await addIdentity(db, provider, subject, byEmail, now);
+  const account = await accountFor(db, provider, subject, now);
+  // From now on a code sent to the same address, or the other provider with it, opens this account too
+  if (emailHash) await addIdentity(db, 'email', emailHash, account, now);
+  return account;
+}
+
+/** Adds a way to sign in to `account`. If it opened another account, that one becomes part of this one, decks and all. */
+export async function addToAccount(db: Database, account: string, { provider, subject, emailHash }: Proof, now: number): Promise<'added' | 'joined'> {
+  await addIdentity(db, provider, subject, account, now);
+  const holder = await holderOf(db, provider, subject);
+  const other = holder !== null && holder !== account;
+  if (other) await joinAccounts(db, holder, account);
+  if (emailHash) await addIdentity(db, 'email', emailHash, account, now);
+  return other ? 'joined' : 'added';
+}
+
+/** Moves everything of `from` into `into`. Decks both have exactly alike become one; the rest are all kept, even past MAX_DECKS. */
+async function joinAccounts(db: Database, from: string, into: string): Promise<void> {
+  const move = (sql: string) => db.prepare(sql).bind(from, into);
+  await db.batch([
+    move(`UPDATE accounts SET version = version + 1 WHERE id = ?2 AND EXISTS (SELECT 1 FROM accounts WHERE id = ?1)`),
+    // A deck id both accounts used gets a new one, inside the body as well
+    move(
+      `INSERT INTO decks (account_id, id, rev, base, body, deleted_at)
+       SELECT ?2, n.id, a.version, 0, json_set(n.body, '$.id', n.id), NULL
+       FROM accounts a, (
+         SELECT body, CASE WHEN EXISTS (SELECT 1 FROM decks t WHERE t.account_id = ?2 AND t.id = d.id) THEN substr(d.id, 1, 60) || '-' || substr(?1, 1, 12) ELSE d.id END AS id
+         FROM decks d
+         WHERE d.account_id = ?1 AND d.deleted_at IS NULL AND d.body IS NOT NULL
+           AND NOT EXISTS (SELECT 1 FROM decks s WHERE s.account_id = ?2 AND s.deleted_at IS NULL AND json_remove(s.body, '$.id') = json_remove(d.body, '$.id'))
+       ) n
+       WHERE a.id = ?2
+       ON CONFLICT (account_id, id) DO UPDATE SET rev = excluded.rev, base = excluded.base, body = excluded.body, deleted_at = NULL`,
+    ),
+    move(`UPDATE identities SET account_id = ?2 WHERE account_id = ?1`),
+    move(`UPDATE sessions SET account_id = ?2 WHERE account_id = ?1`),
+    move(`UPDATE joined SET account_id = ?2 WHERE account_id = ?1`),
+    move(`INSERT INTO joined (old_id, account_id) VALUES (?1, ?2) ON CONFLICT DO NOTHING`),
+    db.prepare(`DELETE FROM decks WHERE account_id = ?1`).bind(from),
+    db.prepare(`DELETE FROM accounts WHERE id = ?1`).bind(from),
+  ]);
+}
+
+/** Accounts that became part of this one. */
+export async function joinedInto(db: Database, account: string): Promise<string[]> {
+  const { results } = await db.prepare(`SELECT old_id FROM joined WHERE account_id = ?1`).bind(account).all<{ old_id: string }>();
+  return results.map(r => r.old_id);
 }
 
 /** Signs this browser in and returns the cookie's token. */
@@ -144,7 +222,7 @@ export async function methodsOf(db: Database, account: string): Promise<SignInMe
 /** Erases the account and everything under it. */
 export async function deleteAccount(db: Database, account: string): Promise<void> {
   await db.batch(
-    [`DELETE FROM decks WHERE account_id = ?1`, `DELETE FROM sessions WHERE account_id = ?1`, `DELETE FROM identities WHERE account_id = ?1`, `DELETE FROM accounts WHERE id = ?1`].map(sql =>
+    [`DELETE FROM decks WHERE account_id = ?1`, `DELETE FROM sessions WHERE account_id = ?1`, `DELETE FROM identities WHERE account_id = ?1`, `DELETE FROM joined WHERE account_id = ?1`, `DELETE FROM accounts WHERE id = ?1`].map(sql =>
       db.prepare(sql).bind(account),
     ),
   );

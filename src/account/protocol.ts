@@ -56,8 +56,15 @@ export interface AccountInfo {
   enabled: boolean;
   /** The public key of the bot check, when there is one. */
   turnstileKey?: string;
-  account?: { id: string; methods: SignInMethod[] };
+  /** The buttons to offer beside email. */
+  providers?: Exclude<SignInMethod, 'email'>[];
+  /** `joined`: earlier accounts that became part of this one. */
+  account?: { id: string; methods: SignInMethod[]; joined: string[] };
 }
+
+/** How a trip to Google or Discord ended, as `/?account=...`. */
+export const SIGN_IN_RETURNS = ['in', 'added', 'joined', 'cancelled', 'failed'] as const;
+export type SignInReturn = (typeof SIGN_IN_RETURNS)[number];
 
 export type AccountError =
   | 'email' // not an email address

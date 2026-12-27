@@ -36,6 +36,12 @@ async function syncedAfterSignIn(page: Page) {
   await page.getByTestId('account-button').click();
   await synced(page);
 }
+/** Google itself is out of reach here: the player cancels there at once. */
+const cancelAtGoogle = (page: Page) =>
+  page.route('https://accounts.google.com/**', route => {
+    const q = new URL(route.request().url()).searchParams;
+    return route.fulfill({ status: 302, headers: { Location: `${q.get('redirect_uri')}?error=access_denied&state=${q.get('state')}` } });
+  });
 const synced = (page: Page) => expect(page.getByTestId('account-sync')).toContainText('Decks synced');
 /** What coming back to the tab does. */
 const comeBack = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -90,6 +96,16 @@ test('another account is asked about, and deleting an account leaves the decks h
   await expect(page.getByTestId('account-other')).toBeVisible();
   await page.getByTestId('account-add-decks').click();
   await synced(page);
+
+  // Adding a way to sign in: the page leaves, and comes back to the account window
+  await cancelAtGoogle(page);
+  await page.getByTestId('account-google').click();
+  await expect(page.getByTestId('account-error')).toContainText('cancelled');
+  await page.goto('/?account=in');
+  await expect(page.getByTestId('account-button')).toHaveText('Decks synced');
+  await expect(page.getByTestId('account-dialog')).toBeHidden();
+  await page.goto('/?account=joined');
+  await expect(page.getByTestId('account-said')).toContainText('now one');
   await page.getByTestId('account-delete').click();
   await page.getByTestId('dialog-confirm').click();
   await expect(page.getByTestId('account-button')).toHaveText('Sign in');
@@ -104,4 +120,17 @@ test('a wrong code says so', async ({ browser }) => {
   await page.getByTestId('account-code').fill('000000');
   await page.getByTestId('account-verify').click();
   await expect(page.getByTestId('account-error')).toContainText("isn't right");
+});
+
+test('leaving for Google and cancelling comes back with a word about it', async ({ browser }) => {
+  const { page } = await device(browser);
+  await cancelAtGoogle(page);
+  await page.getByTestId('account-button').click();
+  await expect(page.getByTestId('account-discord')).toBeVisible();
+  await page.getByTestId('account-google').click();
+  await expect(page.getByTestId('account-error')).toContainText('cancelled');
+  await expect(page).toHaveURL('/');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('account-dialog')).toBeHidden();
+
 });

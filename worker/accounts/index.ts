@@ -7,20 +7,45 @@
  *
  *   GET  /api/account          who is signed in
  *   POST /api/account/code     { email, robot } sends a 6-digit code
- *   POST /api/account/verify   { code } signs in
+ *   POST /api/account/verify   { code, add } signs in; `add`: adds the address to the account signed in
+ *   POST /api/account/start    { provider, add } where to go to sign in with Google or Discord
+ *   GET  /api/account/<provider>/callback  the way back, to /?account=<SignInReturn>
  *   POST /api/account/sync     SyncRequest -> SyncResponse
  *   POST /api/account/sign-out
  *   POST /api/account/delete
  */
-import type { AccountError, AccountInfo } from '../../src/account/protocol';
+import type { AccountError, AccountInfo, SignInReturn } from '../../src/account/protocol';
 import { MAX_SYNC_BYTES } from '../../src/account/protocol';
 import { PRODUCTION_HOSTS } from '../../server/forward';
 import { json, readBody } from '../../server/http';
 import { sameOrigin } from '../bugReport';
 import type { RateLimiter } from '../../server/cf';
-import { accountFor, checkCode, cleanEmail, deleteAccount, endFlowCookie, endSession, endSessionCookie, forgetCode, keyedHash, methodsOf, readSession, sessionCookie, startCode, startSession } from './auth';
+import {
+  accountFor,
+  accountForPerson,
+  addToAccount,
+  checkCode,
+  cleanEmail,
+  deleteAccount,
+  endFlowCookie,
+  endSession,
+  endSessionCookie,
+  endTripCookie,
+  forgetCode,
+  joinedInto,
+  keyedHash,
+  methodsOf,
+  randomToken,
+  readSession,
+  readTrip,
+  sessionCookie,
+  startCode,
+  startSession,
+  tripCookie,
+} from './auth';
 import { Database, cleanUp, nextMidnight, withTables, withinLimit } from './db';
 import { parseSync, syncDecks } from './decks';
+import { Provider, ProviderKeys, authorizeUrl, fetchPerson, tripState } from './providers';
 
 export interface AccountsEnv {
   ACCOUNTS_DB?: Database;
@@ -34,6 +59,11 @@ export interface AccountsEnv {
   /** The bot check: its public key (a var) and its secret. */
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
+  /** Signing in with Google or Discord, each offered once both its public id (a var) and its secret exist. */
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  DISCORD_CLIENT_ID?: string;
+  DISCORD_CLIENT_SECRET?: string;
   ACCOUNT_RATE_LIMITER?: RateLimiter;
   /** Set only by `wrangler dev --var` for local tests: the code goes to the console, and there is no bot check. Ignored off localhost. */
   ACCOUNTS_LOCAL?: string;
@@ -57,6 +87,34 @@ const fail = (error: AccountError, status: number) => json({ error }, status);
 function withCookies(response: Response, ...cookies: (string | undefined)[]): Response {
   for (const c of cookies) if (c) response.headers.append('Set-Cookie', c);
   return response;
+}
+
+function providerKeys(env: AccountsEnv, provider: Provider): ProviderKeys | null {
+  const [id, secret] = provider === 'google' ? [env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET] : [env.DISCORD_CLIENT_ID, env.DISCORD_CLIENT_SECRET];
+  return id && secret ? { id, secret } : null;
+}
+const providersOf = (env: AccountsEnv) => (['google', 'discord'] as const).filter(p => providerKeys(env, p));
+
+/** The way back from Google or Discord. A page load, so every ending is a redirect to the site. */
+async function finishTrip(request: Request, env: AccountsEnv, db: Database, key: string, provider: Provider, now: number): Promise<Response> {
+  const { origin, searchParams } = new URL(request.url);
+  const end = (result: SignInReturn, ...cookies: string[]) =>
+    withCookies(new Response(null, { status: 303, headers: { Location: `/?account=${result}`, 'Cache-Control': 'no-store' } }), endTripCookie(), ...cookies);
+  const keys = providerKeys(env, provider);
+  const trip = readTrip(request);
+  const state = searchParams.get('state');
+  if (!keys || !trip || !state) return end('failed');
+  const signingIn = state === (await tripState(key, provider, trip, null));
+  const session = signingIn ? null : await readSession(db, key, request, now);
+  if (!signingIn && (!session || state !== (await tripState(key, provider, trip, session.account)))) return end('failed');
+  if (searchParams.get('error') === 'access_denied') return end('cancelled');
+  const code = searchParams.get('code');
+  const person = code ? await fetchPerson(key, provider, keys, origin, trip, code, now) : null;
+  if (!person) return end('failed');
+  const proof = { provider, subject: await keyedHash(key, provider, person.subject), emailHash: person.email && (await keyedHash(key, 'email', person.email)) };
+  if (session) return end(await addToAccount(db, session.account, proof, now), ...(session.renewed ? [session.renewed] : []));
+  const account = await accountForPerson(db, proof, now);
+  return end('in', sessionCookie(await startSession(db, key, account, now)));
 }
 
 async function passesBotCheck(env: AccountsEnv, token: unknown, ip: string): Promise<boolean> {
@@ -118,16 +176,32 @@ async function route(request: Request, env: AccountsEnv, db: Database, key: stri
     if (!/^\d{6}$/.test(code)) return fail('code', 400);
     const checked = await checkCode(db, key, request, code, now);
     if (typeof checked === 'string') return fail(checked, 400);
+    if (body.add === true) {
+      const current = await readSession(db, key, request, now);
+      if (!current) return fail('signed-out', 401);
+      const result = await addToAccount(db, current.account, { provider: 'email', subject: checked.emailHash, emailHash: null }, now);
+      return withCookies(json({ ok: true, result }), endFlowCookie());
+    }
     const account = await accountFor(db, 'email', checked.emailHash, now);
     return withCookies(json({ ok: true }), sessionCookie(await startSession(db, key, account, now)), endFlowCookie());
   }
 
   const session = await readSession(db, key, request, now);
+  if (action === 'start') {
+    const provider = providersOf(env).find(p => p === body.provider);
+    if (!provider) return fail('bad-request', 400);
+    if (body.add === true && !session) return fail('signed-out', 401);
+    const trip = randomToken();
+    const account = body.add === true && session ? session.account : null;
+    const url = await authorizeUrl(key, provider, providerKeys(env, provider)!, new URL(request.url).origin, trip, account);
+    return withCookies(json({ url }), tripCookie(trip));
+  }
   if (action === '') {
     const info: AccountInfo = {
       enabled: true,
       turnstileKey: env.TURNSTILE_SITE_KEY,
-      account: session ? { id: session.account, methods: await methodsOf(db, session.account) } : undefined,
+      providers: providersOf(env),
+      account: session ? { id: session.account, methods: await methodsOf(db, session.account), joined: await joinedInto(db, session.account) } : undefined,
     };
     return withCookies(json(info), session?.renewed);
   }
@@ -149,13 +223,14 @@ async function route(request: Request, env: AccountsEnv, db: Database, key: stri
   return withCookies(json(await syncDecks(db, session.account, sync, now)), session.renewed);
 }
 
-const POSTS = ['code', 'verify', 'sync', 'sign-out', 'delete'];
+const POSTS = ['code', 'verify', 'start', 'sync', 'sign-out', 'delete'];
 
 export async function handleAccounts(request: Request, env: AccountsEnv, now = Date.now()): Promise<Response> {
   const { pathname, host } = new URL(request.url);
   const action = pathname.slice(PATH.length + 1);
-  if (action !== '' && !POSTS.includes(action)) return fail('bad-request', 404);
-  if (request.method !== (action === '' ? 'GET' : 'POST')) return fail('bad-request', 405);
+  const back = /^(google|discord)\/callback$/.exec(action)?.[1] as Provider | undefined;
+  if (action !== '' && !back && !POSTS.includes(action)) return fail('bad-request', 404);
+  if (request.method !== (action === '' || back ? 'GET' : 'POST')) return fail('bad-request', 405);
 
   const db = isLive(host) ? env.ACCOUNTS_DB : env.ACCOUNTS_DB_STAGING;
   const key = env.ACCOUNT_KEY;
@@ -170,9 +245,12 @@ export async function handleAccounts(request: Request, env: AccountsEnv, now = D
     body = read.value as Record<string, unknown>;
   }
   try {
+    // The code from Google or Discord works once, so the tables are there before it is used
+    if (back) return await withTables(db, () => joinedInto(db, '')).then(() => finishTrip(request, env, db, key, back, now));
     return await withTables(db, () => route(request, env, db, key, action, body, now));
   } catch (error) {
     console.error('Accounts failed', action, error);
+    if (back) return withCookies(new Response(null, { status: 303, headers: { Location: '/?account=failed', 'Cache-Control': 'no-store' } }), endTripCookie());
     return fail('server', 500);
   }
 }

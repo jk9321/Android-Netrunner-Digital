@@ -10,6 +10,9 @@ const DAY = 86_400_000;
 const START = Date.UTC(2027, 0, 5, 12);
 
 let env: AccountsEnv & { ACCOUNTS_DB: ReturnType<typeof fakeD1>; ACCOUNTS_DB_STAGING: ReturnType<typeof fakeD1> };
+/** Who Google and Discord say is there, by one-time code. */
+let people: Record<string, { id: string; email?: string; verified?: boolean }>;
+let traded: URLSearchParams[];
 let sent: { to: string; code: string; body: string }[];
 let robotOk: boolean;
 let mailOk: boolean;
@@ -24,12 +27,28 @@ beforeEach(() => {
     ACCOUNT_EMAIL_FROM: 'Stack Heap <login@example.test>',
     TURNSTILE_SITE_KEY: 'site-key',
     TURNSTILE_SECRET_KEY: 'robot-key',
+    GOOGLE_CLIENT_ID: 'google-id',
+    GOOGLE_CLIENT_SECRET: 'google-secret',
+    DISCORD_CLIENT_ID: 'discord-id',
+    DISCORD_CLIENT_SECRET: 'discord-secret',
   };
+  people = {};
+  traded = [];
   sent = [];
   robotOk = mailOk = true;
   now = START;
   vi.spyOn(console, 'error').mockImplementation(() => {});
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+    if (url === 'https://discord.com/api/users/@me') return Response.json(people[new Headers(init.headers).get('Authorization')!.slice(7)]);
+    if (/oauth2(\.googleapis\.com)?\/token$|googleapis\.com\/token$/.test(url)) {
+      const form = new URLSearchParams(String(init.body));
+      traded.push(form);
+      const person = people[form.get('code')!];
+      if (!person || !/^\w+-secret$/.test(form.get('client_secret') ?? '')) return new Response('no', { status: 400 });
+      if (url.includes('discord')) return Response.json({ access_token: form.get('code') });
+      const claims = { iss: 'https://accounts.google.com', aud: person.id === 'wrong-app' ? 'someone-else' : 'google-id', exp: now / 1000 + 60, sub: person.id, email: person.email, email_verified: person.verified };
+      return Response.json({ id_token: `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.x` });
+    }
     const body = JSON.parse(String(init.body));
     if (url.includes('turnstile')) return Response.json({ success: robotOk && body.secret === 'robot-key' && body.response === 'human' });
     if (!mailOk) return new Response('no', { status: 422 });
@@ -46,6 +65,7 @@ afterEach(() => {
 class Browser {
   cookies = new Map<string, string>();
   setCookies: string[] = [];
+  location: string | null = null;
   constructor(
     public site = LIVE,
     public ip = '203.0.113.9',
@@ -66,9 +86,20 @@ class Browser {
       if (/Max-Age=0/.test(c)) this.cookies.delete(name);
       else this.cookies.set(name, value);
     }
-    return { status: res.status, body: (await res.json()) as Record<string, never> & { error?: string; account?: { id: string; methods: string[] } } };
+    this.location = res.headers.get('Location');
+    return { status: res.status, body: (res.status === 303 ? {} : await res.json()) as Record<string, never> & { error?: string; account?: { id: string; methods: string[]; joined: string[] } } };
   }
   ask = (email: string) => this.call('code', { email, robot: 'human' });
+  /** Goes to the provider and comes back as this person; returns how the page is told it went. */
+  async visit(provider: 'google' | 'discord', person: { id: string; email?: string; verified?: boolean } | null, add = false) {
+    const { url } = (await this.call('start', { provider, add })).body as unknown as { url: string };
+    const code = `code${Object.keys(people).length}`;
+    if (person) people[code] = person;
+    const state = new URL(url).searchParams.get('state')!;
+    await this.call(`${provider}/callback?${new URLSearchParams(person ? { code, state } : { error: 'access_denied', state })}`);
+    return this.location!.replace('/?account=', '');
+  }
+  me = async () => (await this.call('')).body.account;
   async signIn(email: string) {
     expect((await this.ask(email)).status).toBe(200);
     expect((await this.call('verify', { code: sent.at(-1)!.code })).status).toBe(200);
@@ -142,6 +173,155 @@ describe('signing in by email', () => {
     expect(cleanEmail(' A.b+c@Mail.example.co ')).toBe('a.b+c@mail.example.co');
     for (const bad of ['', 'a', 'a@b', 'a b@c.de', 'a@b.de, c@d.ef', 'a@b.de\nBcc: x@y.zz', '<a@b.de>', 5, null, `${'a'.repeat(250)}@b.de`]) expect(cleanEmail(bad)).toBeNull();
     for (let i = 0; i < 200; i++) expect(randomCode()).toMatch(/^\d{6}$/);
+  });
+});
+
+describe('signing in with Google or Discord', () => {
+  const ann = { id: 'g-1', email: 'Ann@example.com', verified: true };
+
+  it('opens the same account every time, whatever happens to the address', async () => {
+    const [a, b] = [new Browser(), new Browser()];
+    expect(await a.visit('google', ann)).toBe('in');
+    expect(await b.visit('google', { ...ann, email: 'new@example.com' })).toBe('in');
+    expect((await a.me())!.id).toBe((await b.me())!.id);
+    expect(await new Browser().visit('discord', { id: 'g-1' })).toBe('in');
+    expect(env.ACCOUNTS_DB.raw.prepare(`SELECT COUNT(*) AS n FROM accounts`).get()).toEqual({ n: 2 });
+  });
+
+  it('opens one account for one verified address, in any order', async () => {
+    const [byMail, google, discord] = [new Browser(), new Browser(), new Browser()];
+    await google.visit('google', ann);
+    const id = await byMail.signIn('ann@example.com');
+    await discord.visit('discord', { id: 'd-1', email: 'ann@example.com', verified: true });
+    expect((await google.me())!.id).toBe(id);
+    expect(await discord.me()).toMatchObject({ id, methods: ['google', 'email', 'discord'] });
+  });
+
+  it('ignores an address the provider has not verified', async () => {
+    const id = await new Browser().signIn('ann@example.com');
+    for (const provider of ['google', 'discord'] as const) {
+      const b = new Browser();
+      expect(await b.visit(provider, { id: 'x', email: 'ann@example.com', verified: false })).toBe('in');
+      expect((await b.me())!.id).not.toBe(id);
+      expect((await b.me())!.methods).toEqual([provider]);
+    }
+  });
+
+  it('asks for little, and proves the trip with PKCE', async () => {
+    const b = new Browser();
+    const { url } = (await b.call('start', { provider: 'google' })).body as unknown as { url: string };
+    const q = new URL(url).searchParams;
+    expect(url).toMatch(/^https:\/\/accounts\.google\.com\//);
+    expect([q.get('scope'), q.get('redirect_uri'), q.get('client_id')]).toEqual(['openid email', `${LIVE}/api/account/google/callback`, 'google-id']);
+    expect(b.setCookies[0]).toMatch(/^__Host-trip=\w{64}; .*HttpOnly; Secure; SameSite=Lax$/);
+    expect(url).not.toContain(b.cookies.get('__Host-trip')!);
+    people.c = ann;
+    await b.call(`google/callback?code=c&state=${q.get('state')}`);
+    const digest = Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(traded[0].get('code_verifier')!))).toString('base64url');
+    expect(digest).toBe(q.get('code_challenge'));
+  });
+
+  it('refuses a trip this browser did not begin, one for another provider, and a token for another app', async () => {
+    const attacker = new Browser();
+    const { url } = (await attacker.call('start', { provider: 'google' })).body as unknown as { url: string };
+    const state = new URL(url).searchParams.get('state');
+    people.c = ann;
+    const victim = new Browser();
+    await victim.call(`google/callback?code=c&state=${state}`);
+    expect(victim.location).toBe('/?account=failed');
+    await victim.call('start', { provider: 'google' });
+    await victim.call(`google/callback?code=c&state=${state}`);
+    expect(victim.location).toBe('/?account=failed');
+    await attacker.call(`discord/callback?code=c&state=${state}`);
+    expect(attacker.location).toBe('/?account=failed');
+    expect(traded).toEqual([]);
+    expect(await new Browser().visit('google', { ...ann, id: 'wrong-app' })).toBe('failed');
+    expect(env.ACCOUNTS_DB.raw.prepare(`SELECT * FROM accounts`).all()).toEqual([]);
+  });
+
+  it('says so when the player cancels or the provider fails, and stores nothing readable', async () => {
+    const b = new Browser();
+    expect(await b.visit('discord', null)).toBe('cancelled');
+    vi.stubGlobal('fetch', async () => Promise.reject(new Error('down')));
+    expect(await b.visit('discord', { id: 'd-9' })).toBe('failed');
+    expect(b.cookies.has('__Host-trip')).toBe(false);
+    vi.unstubAllGlobals();
+    vi.stubGlobal('fetch', async () => Response.json({ access_token: 't', id: 'discord-person-77', email: 'ann@example.com', verified: true }));
+    expect(await b.visit('discord', { id: 'x' })).toBe('in');
+    const all = JSON.stringify(['identities', 'sessions', 'accounts'].map(t => env.ACCOUNTS_DB.raw.prepare(`SELECT * FROM ${t}`).all()));
+    for (const s of ['discord-person-77', 'ann@', 'access_token']) expect(all).not.toContain(s);
+  });
+
+  it('is offered only with both of its keys', async () => {
+    expect((await new Browser().call('')).body.providers).toEqual(['google', 'discord']);
+    env = { ...env, GOOGLE_CLIENT_SECRET: undefined, DISCORD_CLIENT_ID: '' } as typeof env;
+    expect((await new Browser().call('')).body.providers).toEqual([]);
+    expect((await new Browser().call('start', { provider: 'google' })).status).toBe(400);
+  });
+});
+
+describe('adding a way to sign in', () => {
+  const deck = (id: string, name: string, copies = 3) => ({ id, name, side: 'corp', identity: 'X', cards: { 'Hedge Fund': copies } });
+  const push = (b: Browser, account: string, ...decks: ReturnType<typeof deck>[]) => b.call('sync', { account, since: 0, changes: decks.map(d => ({ id: d.id, base: 0, deck: d })) });
+  const decksOf = async (b: Browser, account: string) =>
+    ((await b.call('sync', { account, since: 0, changes: [] })).body.records as unknown as { id: string; deck: ReturnType<typeof deck> | null }[]).map(r => {
+      if (r.deck) expect(r.deck.id).toBe(r.id);
+      return r.deck && `${r.deck.name}:${r.deck.cards['Hedge Fund']}`;
+    });
+
+  it('opens the account by the new way too', async () => {
+    const b = new Browser();
+    const id = await b.signIn('ann@example.com');
+    expect(await b.visit('discord', { id: 'd-1', email: 'other@example.com', verified: true }, true)).toBe('added');
+    expect(await b.visit('discord', { id: 'd-1' }, true)).toBe('added');
+    for (const sign of [(x: Browser) => x.visit('discord', { id: 'd-1' }), (x: Browser) => x.signIn('other@example.com')]) {
+      const x = new Browser();
+      await sign(x);
+      expect((await x.me())!.id).toBe(id);
+    }
+  });
+
+  it('joins two accounts, keeping every deck of both and one of exact copies', async () => {
+    const [mail, disc] = [new Browser(), new Browser()];
+    const into = await mail.signIn('ann@example.com');
+    await disc.visit('discord', { id: 'd-1' });
+    const from = (await disc.me())!.id;
+    await push(mail, into, deck('a', 'Same'), deck('b', 'Clash', 1), deck('gone', 'Deleted here'));
+    await mail.call('sync', { account: into, since: 0, changes: [{ id: 'gone', base: 1, deck: null }] });
+    const { version } = (await push(disc, from, deck('a2', 'Same'), deck('b', 'Clash', 2), deck('gone', 'Deleted here'), deck('c', 'Only there'))).body as unknown as { version: number };
+    expect(version).toBe(1);
+    const before = ((await mail.call('sync', { account: into, since: 0, changes: [] })).body as unknown as { version: number }).version;
+
+    expect(await mail.visit('discord', { id: 'd-1' }, true)).toBe('joined');
+    expect((await decksOf(mail, into)).filter(Boolean).sort()).toEqual(['Clash:1', 'Clash:2', 'Deleted here:3', 'Only there:3', 'Same:3']);
+    // A device in step with the kept account hears of exactly the new ones
+    expect((await mail.call('sync', { account: into, since: before, changes: [] })).body.records).toHaveLength(3);
+    // The other device is still signed in, and told its account is now this one
+    expect(await disc.me()).toEqual({ id: into, methods: ['email', 'discord'], joined: [from] });
+    expect((await push(disc, from, deck('z', 'Late'))).body.error).toBe('account');
+    expect(env.ACCOUNTS_DB.raw.prepare(`SELECT COUNT(*) AS n FROM accounts`).get()).toEqual({ n: 1 });
+
+    // Joined again into a third
+    const third = new Browser();
+    await third.visit('google', { id: 'g-3' });
+    now += 61_000;
+    await third.ask('ann@example.com');
+    expect((await third.call('verify', { code: sent.at(-1)!.code, add: true })).body.result).toBe('joined');
+    expect((await disc.me())!.joined.sort()).toEqual([from, into].sort());
+    await disc.call('delete', { account: (await disc.me())!.id });
+    for (const t of ['accounts', 'identities', 'sessions', 'decks', 'joined']) expect(env.ACCOUNTS_DB.raw.prepare(`SELECT * FROM ${t}`).all()).toEqual([]);
+  });
+
+  it('adds only to the account that asked', async () => {
+    const b = new Browser();
+    expect((await b.call('start', { provider: 'google', add: true })).body.error).toBe('signed-out');
+    await b.signIn('ann@example.com');
+    const { url } = (await b.call('start', { provider: 'google', add: true })).body as unknown as { url: string };
+    await b.signIn('bob@example.com');
+    people.c = { id: 'g-1' };
+    await b.call(`google/callback?code=c&state=${new URL(url).searchParams.get('state')}`);
+    expect(b.location).toBe('/?account=failed');
+    expect((await b.me())!.methods).toEqual(['email']);
   });
 });
 

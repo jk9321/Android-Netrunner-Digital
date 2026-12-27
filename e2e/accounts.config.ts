@@ -18,7 +18,7 @@ export default defineConfig({
   workers: 1,
   use: { baseURL: 'http://localhost:8788', viewport: { width: 1280, height: 850 }, actionTimeout: 10_000 },
   webServer: {
-    command: `npm run build && rm -rf .wrangler/accounts-test && ${wrangler} dev -c wrangler.jsonc -c wrangler.games.staging.jsonc --port 8788 --persist-to .wrangler/accounts-test --var ACCOUNTS_LOCAL:1 --var ACCOUNT_KEY:local-test-key --var TURNSTILE_SITE_KEY: > ${LOG} 2>&1`,
+    command: `npm run build && rm -rf .wrangler/accounts-test && ${wrangler} dev -c wrangler.jsonc -c wrangler.games.staging.jsonc --port 8788 --persist-to .wrangler/accounts-test --var ACCOUNTS_LOCAL:1 --var ACCOUNT_KEY:local-test-key --var TURNSTILE_SITE_KEY: --var GOOGLE_CLIENT_ID:test --var GOOGLE_CLIENT_SECRET:test --var DISCORD_CLIENT_ID:test --var DISCORD_CLIENT_SECRET:test > ${LOG} 2>&1`,
     cwd: '..',
     url: 'http://localhost:8788/',
     timeout: 240_000,

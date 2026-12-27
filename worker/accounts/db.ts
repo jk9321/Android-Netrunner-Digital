@@ -20,7 +20,8 @@ export interface Database {
  * accounts.version counts deck writes; a deck's rev is the version that wrote
  * it. decks.base is the revision that write replaced (the sync upsert reads it).
  * A deleted deck keeps its row for as long as the account, and its body for
- * DELETED_BODY_DAYS. No email address, name or IP address is stored: subjects
+ * DELETED_BODY_DAYS. `joined` remembers accounts that became part of another, so
+ * their devices carry on with it. No email address, name or IP address is stored: subjects
  * and counter keys are keyed hashes (auth.ts).
  */
 const SCHEMA = [
@@ -32,6 +33,8 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS codes (flow_hash TEXT PRIMARY KEY, email_hash TEXT NOT NULL, code_hash TEXT NOT NULL, tries INTEGER NOT NULL DEFAULT 0, expires_at INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS decks (account_id TEXT NOT NULL, id TEXT NOT NULL, rev INTEGER NOT NULL, base INTEGER NOT NULL, body TEXT, deleted_at INTEGER, PRIMARY KEY (account_id, id))`,
   `CREATE INDEX IF NOT EXISTS decks_rev ON decks (account_id, rev)`,
+  `CREATE TABLE IF NOT EXISTS joined (old_id TEXT PRIMARY KEY, account_id TEXT NOT NULL)`,
+  `CREATE INDEX IF NOT EXISTS joined_account ON joined (account_id)`,
   `CREATE TABLE IF NOT EXISTS counters (key TEXT PRIMARY KEY, n INTEGER NOT NULL, expires_at INTEGER NOT NULL)`,
 ];
 
