@@ -10,6 +10,7 @@ import { boardPlansWorth, hasBoardPlan } from './cardPlans';
 import { breakerTypeWorth, hqRunStake, iceTypeCounts, iceTypeOdds, iceWorth } from './iceValues';
 import { inIcedServer, payoutWait, payoutWorth, profileOf } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
+import { withHostedInstalled } from '../core/engine/actions/install';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
 import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops, turnsLeft } from './valueModel';
 import { PACE, rootSlot, runSuccess, turnStartPlacerWorth } from './effectValues';
@@ -209,13 +210,15 @@ export function coverageWorth(state: GameState, programs: CardInstance[]): numbe
 }
 
 /**
- * The coverage the rig loses with `card` (coverageWorth with and without it, `coverage` = with): 0 for hardware, a
- * resource and a program whose ice types another breaker still covers. Read by rigCardLost and the subroutines'
+ * The coverage the rig loses with `card` and the cards hosted on it, which are trashed with it (rules 1.13.13: a breaker on
+ * Muse) (coverageWorth with and without them, `coverage` = with): 0 where they hold no breaker or another still covers its
+ * ice types. Read by rigCardLost and the subroutines'
  * trashed-card price (subroutineCosts.ts trashedCardCost).
  */
 export function coverageLost(state: GameState, card: CardInstance, coverage = coverageWorth(state, state.runner.rig.programs)): number {
   const programs = state.runner.rig.programs;
-  return programs.includes(card) ? coverage - coverageWorth(state, programs.filter(x => x !== card)) : 0;
+  const gone = withHostedInstalled(state, [card]);
+  return programs.some(x => gone.includes(x)) ? coverage - coverageWorth(state, programs.filter(x => !gone.includes(x))) : 0;
 }
 
 /** What the Runner's rig is worth on `viewer`'s board (addRigCard: the one term that differs). */
@@ -230,7 +233,7 @@ export function runnerRigValue(state: GameState, viewer: SideCode = 'runner'): n
 
 /**
  * What trashing the best of `cards` (installed Runner cards) costs the Runner: runnerRigValue's terms that move when the
- * card goes (the coverage without it, its own term and hosted cards, the board plans without it), the most of them; 0 with
+ * card goes (the coverage without it and the installed cards hosted on it, their own terms, the board plans without them), the most of them; 0 with
  * none. The other cards' own terms are read as staying (each is priced on the board, not on its neighbours). The Corp's
  * card plans read it for a rig card they trash (cardPlans.ts Retribution, Trust Operation), the owner the tag clock's
  * resource trash reads too (addRigCard, inside runnerRigValue).
@@ -242,8 +245,10 @@ export function rigCardLost(state: GameState, cards: readonly CardInstance[]): n
     const coverage = coverageWorth(state, rig.programs);
     const plans = hasBoardPlan(state, 'runner') ? boardPlansWorth(state, 'runner') : undefined;
     const lost = (c: CardInstance) => {
-      const without: GameState = { ...state, runner: { ...state.runner, rig: { ...rig, programs: rig.programs.filter(x => x !== c), hardware: rig.hardware.filter(x => x !== c), resources: rig.resources.filter(x => x !== c) } } };
-      return coverageLost(state, c, coverage) + addRigCard(state, c, 0) + (plans === undefined ? 0 : plans - boardPlansWorth(without, 'runner'));
+      const gone = withHostedInstalled(state, [c]);
+      const stays = (x: CardInstance) => !gone.includes(x);
+      const without: GameState = { ...state, runner: { ...state.runner, rig: { ...rig, programs: rig.programs.filter(stays), hardware: rig.hardware.filter(stays), resources: rig.resources.filter(stays) } } };
+      return coverageLost(state, c, coverage) + gone.reduce((n, x) => addRigCard(state, x, n), 0) + (plans === undefined ? 0 : plans - boardPlansWorth(without, 'runner'));
     };
     return Math.max(0, ...cards.map(lost));
   });
