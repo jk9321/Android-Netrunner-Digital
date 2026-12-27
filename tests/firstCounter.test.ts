@@ -12,7 +12,7 @@ import { bestBreakPlan, planCost } from '../src/ai/breakPlans';
 import { counterSteps, countersWorth } from '../src/ai/counterValues';
 import { evaluate } from '../src/ai/evaluate';
 import { runSuccess, stealOdds } from '../src/ai/effectValues';
-import { iceStop, iceWorth, placedIceWorth } from '../src/ai/iceValues';
+import { iceStop, iceWorth, placedIceWorth, trojanRelief } from '../src/ai/iceValues';
 import { runLine } from '../src/ai/runner/runLine';
 import { runOutcome, runRow } from '../src/ai/runner/read';
 import { breachMemoKey, endParts, outsidePrice, steppedCards, type BreachMemo } from '../src/ai/runner/walkWorth';
@@ -21,7 +21,7 @@ import { installCorpForTest, installIceForTest, installProgramForTest, newGame, 
 import { inDecision } from './helpers/pricing';
 
 const AUDREY = '34004'; // "Hosted virus counter: Break up to 2 subroutines." "Whenever you trash a card you are accessing, place 1 virus counter on this program."
-const BOTULUS = '30005'; // a trojan: hosted virus counters break subroutines of its host
+const BOTULUS = '30004'; // a trojan: hosted virus counters break subroutines of its host
 const FRONT_COMPANY = '34041'; // asset, worth trashing with no counter earned
 const TUCANA = '34064'; // upgrade, the same
 const PALISADE = '30072'; // barrier, 1 subroutine
@@ -201,14 +201,14 @@ describe('held: no standing price of ice moves with the count', () => {
     expect(value(1) - value(0)).toBeLessThan(FIRST + 6);
     expect(value(2)).toBeCloseTo(value(1), 9);
   });
-  it('Botulus is worth the same whatever she holds: what it saves is her counters', () => {
+  it('Botulus saves the same on its host whatever she holds: her counters are priced on her card', () => {
     const value = (n: number) => {
       const s = board(n);
       const host = installIceForTest(s, PALISADE, 'hq');
       const b = findCardAnywhere(s, installProgramForTest(s, BOTULUS))!;
       b.hostedOnId = host;
       b.tokens = { ...b.tokens, virus: 1 };
-      return asRunner(s, () => countersWorth(s, b, 'virus'));
+      return asRunner(s, () => trojanRelief(s, b, findCardAnywhere(s, host)!, 1));
     };
     expect(value(0)).toBeGreaterThan(0);
     expect([1, 2, 3].map(value)).toEqual([value(0), value(0), value(0)]);
