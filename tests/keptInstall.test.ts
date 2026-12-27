@@ -108,6 +108,17 @@ describe('a kept search card is the answer to one piece of ice', () => {
     expect(asked(s, () => walkRunAction(s, legal, undefined))?.type).toBe('BOOST_BREAKER');
   });
 
+  it('spends one card on one ice: the second stays when the first one\'s program breaks it', () => {
+    const { s: s0, runner } = boards(48280624);
+    const s = withCard(withCard(s0, 'hardware', { cardCode: SIMULCHIP }), 'hardware', { cardCode: SIMULCHIP, instanceId: 'inst-99002' });
+    const go = getLegalActions(s, 'runner').find(a => a.type === 'INITIATE_RUN' && a.targetServerId === 'remote-10')!;
+    const g = new GameRunner(executeAction(s, go), { corp: createAgent('corp', 'normal'), runner });
+    while (!g.state.winner && g.state.activeRun && g.step());
+    const log = g.state.log.slice(s.log.length).map(l => l.message);
+    expect(log.some(m => m.startsWith('Run successful'))).toBe(true);
+    expect(g.state.runner.rig.hardware.filter(c => c.cardCode === SIMULCHIP)).toHaveLength(1);
+  });
+
   it('counts the credits: nothing it can pay for opens nothing', () => {
     const { s } = boards(48280625);
     const smc = withCard({ ...s, runner: { ...s.runner, credits: 1 } }, 'programs', { cardCode: SMC });
