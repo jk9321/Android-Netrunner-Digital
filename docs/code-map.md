@@ -48,7 +48,7 @@ goes in the shared files.
 | What a card's printed text says (steal damage, one-use, run-timed, printed gain, install loads, damage at once, usable from HQ/Archives, reaches R&D, mulligan keep) | facts on its entry in `src/ai/cards/<set>.ts` (`cards/types.ts` CardAI; AI code never reads card text, `tests/cardTextFacts.test.ts` checks them against the text); printed gain by code: `printedGains.ts` |
 | Exchange rates (credit, click, card, point, tag) | `valueModel.ts` |
 | Board evaluation | `evaluate.ts` |
-| Which ice subtypes a Runner breaker covers now (every type: script, `alsoBreaks`, counter break; a one-ice breaker, Slap Vandal: its host's) | `evaluate.ts` `breakerTypesNow`, `oneIceShares` (its share of the ice of a type to expect, `iceValues.ts` `iceTypeCounts`) |
+| Which ice subtypes a Runner breaker covers now (every type: script, `alsoBreaks`, counter break; a one-ice breaker, Slap Vandal: its host's) | `evaluate.ts` `breakerTypesNow`, `oneIceShares` (its share of the ice of a type to expect, `iceValues.ts` `iceTypeCounts`); `hostedShares` (a breaker that needs another program on the ice, Umbrella: the share its trojans can open); `runsOnCounters`, `openingsLeft` (a breaker that opens nothing without a hosted counter, Propeller: the ice its counters still open, over `iceToOpen`) |
 | Learnable numbers (`K.<id>`) and switches | `params.ts`; switches `tuning.plan` in `synergy.ts` |
 | A run walked step by step (both sides' reading) | `walk/traversal.ts`; tolls `walk/tolls.ts`, stoppers `walk/stoppers.ts` |
 | The Corp agent: rules propose, the look-ahead judges | `simpleCorp.ts` (`SimpleCorpAI`) |
@@ -62,6 +62,7 @@ goes in the shared files.
 | The Corp's legal list as its layers read it (no action that decks it) | `corp/legal.ts` (`corpLegal`, `keptActions`, `kept`) |
 | An AI prompt answer (the entry, the self-deck guard's seam, the generic scored answer, tie rules) | `prompts.ts` `answerPrompt`, `scoredAnswer` |
 | An answer's outcome score (one side's view, the walk's terms in a run, the hand terms: seen arrivals, chosen and chance departures), the free rez's saving | `promptOutcome.ts` `scoreOutcome`, `seenArrivals`, `freeRezSaving` |
+| Installing a program at the ice encountered, during a run (Arissana, Self-modifying Code, Simulchip: `runFacts.installsInRun`) | `runner/runInstall.ts` `runInstall` (asked by `runner/inRun.ts` `walkRunAction`; its answers held on the `LineHolder`) |
 | An answer followed through its card's next questions under one budget; the Corp's run term on its prompts during a run (where the run stands after each answer, its price less the access) | `promptChain.ts` `scoreAnswer`, `followChain`, `CHAIN_BUDGET`, `refuseOverrun`, `runAnswer`, `settledStand` |
 | A card's own prompt answer (mulligan, trace, Méliès, sabotage and Untaian picks, the turn-start draw, the Archives shuffle, the extracted per-card picks) | `promptCards.ts` `mulligan`, `traceAnswer`, `sabotagePick`, `turnStartDraw` |
 | A Psi Game bid, either side: every pair of bids played out and priced, the mix that holds up best against the worst reply | `psiBid.ts` `psiBid`, `psiMix`, `bestMix` |

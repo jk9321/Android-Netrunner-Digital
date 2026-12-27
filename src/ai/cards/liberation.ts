@@ -201,7 +201,7 @@ export const LIBERATION: Record<string, CardAI> = {
     run: (state?: GameState): RunOptions => ({ bonusCredits: state?.runner.rig.resources.find(c => c.cardCode === '34019')?.tokens.credit ?? 0 }),
   },
   // Arissana Rocha Nahu: Street Artist
-  '34020': { synergy: { gives: { install: 1.5, breakers: 0.5 } } },
+  '34020': { synergy: { gives: { install: 1.5, breakers: 0.5 } }, runFacts: { installsInRun: true } },
   // Joy Ride
   '34021': {
     takesFromRd: true,
@@ -242,7 +242,7 @@ export const LIBERATION: Record<string, CardAI> = {
   // "Break 1 subroutine on host ice. Use this ability only once per encounter."
   '34026': { synergy: { gives: { breakers: 1 } }, runFacts: { breaker: { breaksPerEncounter: 1 } } },
   // Umbrella
-  '34027': { takesFromRd: true, synergy: { gives: { breakers: 1, draw: 0.5 } } },
+  '34027': { takesFromRd: true, synergy: { gives: { breakers: 1, draw: 0.5 } }, runFacts: { breaker: { worksOnIceHosting: 'trojan' } } },
   // Beatriz Friere Gonzalez
   '34028': {
     takesFromRd: true,
