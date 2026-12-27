@@ -236,11 +236,7 @@ function countersAnIce(state: GameState, card: CardInstance): number {
  * Nothing with none at hand (helperAtHand). So the pair is not paid twice: installing the program moves this share by the ice it goes on, and only where the
  * programs are short; what the opened ice then costs is iceWorth's.
  */
-function hostedShares(state: GameState, card: CardInstance, covered: ReadonlySet<string>): ReadonlyMap<string, number> {
-  if (!helperAtHand(state, card)) return new Map();
-  return memo(state, `hostedShares:${card.cardCode}:${ICE_TYPES.filter(t => covered.has(t))}`, () => hostedSharesNow(state, card, covered));
-}
-function hostedSharesNow(state: GameState, card: CardInstance, covered: ReadonlySet<string>): Map<string, number> {
+function hostedShares(state: GameState, card: CardInstance, covered: ReadonlySet<string>): Map<string, number> {
   const own = breakerScript(card)!.breaks;
   const { rig, grip, stack } = state.runner;
   const keyword = worksOnIceHosting(card)!;
@@ -267,6 +263,9 @@ function hostedSharesNow(state: GameState, card: CardInstance, covered: Readonly
   }
   return shares;
 }
+/** hostedShares, once per board and set of types already covered. */
+const hostedSharesOnce = (state: GameState, card: CardInstance, covered: ReadonlySet<string>): ReadonlyMap<string, number> =>
+  helperAtHand(state, card) ? memo(state, `hostedShares:${card.cardCode}:${ICE_TYPES.filter(t => covered.has(t))}`, () => hostedShares(state, card, covered)) : new Map();
 
 /**
  * The rezzed ice a one-ice breaker works on: its host once installed. Else, of the rezzed ice that hosts none yet (it is
@@ -332,7 +331,7 @@ export function rigCoverage(state: GameState, cards: CardInstance[], grip: CardI
   }
   // One such breaker is enough: a second copy opens the same ice
   const hosted = cards.find(worksOnIceHosting);
-  if (hosted) for (const [t, n] of hostedShares(state, hosted, covered)) shares.set(t, Math.max(n, shares.get(t) ?? 0));
+  if (hosted) for (const [t, n] of hostedSharesOnce(state, hosted, covered)) shares.set(t, Math.max(n, shares.get(t) ?? 0));
   return { covered, anyBreakers, shares };
 }
 
