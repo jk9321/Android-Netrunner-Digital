@@ -461,7 +461,7 @@ export const BEAT2_HAZARD_DELAY_MS = 700;
 export const BEAT2_RESOURCE_DELAY_MS = 450;
 const LOCKDOWN_PULSE_MS = 820;
 const IDENTITY_FLIP_MS = 1500;
-const TRIGGER_FX_MS = 760;
+const TRIGGER_FX_MS = 900;
 const FLATLINE_VIGNETTE_MS = 1350;
 const GAME_OVER_TAIL_OVERLAP_MS = 240;
 const GAME_OVER_MIN_HOLD_MS = 760;
@@ -2204,6 +2204,27 @@ export function detectTableFx(
         side: sg.side,
         ...(sg.cardCode !== undefined && { cardCode: sg.cardCode }),
       });
+    }
+    // Also flash a board permanent when it opens a new prompt to the local viewer (e.g. LilyPAD / Umbrella draw prompt).
+    // Computed purely from the viewer's own pendingPrompts so it never mutates engine signals or leaks hidden prompts.
+    const nextPrompt = next.pendingPrompts[0];
+    const prevPrompt = prev.pendingPrompts[0];
+    if (
+      nextPrompt &&
+      nextPrompt.id !== prevPrompt?.id &&
+      'source' in nextPrompt &&
+      nextPrompt.source?.instanceId &&
+      !seenPassiveTrigger.has(nextPrompt.source.instanceId)
+    ) {
+      const srcId = nextPrompt.source.instanceId;
+      const onBoard = nextCorpCards.get(srcId)?.card ?? nextRunnerCards.get(srcId)?.card;
+      if (onBoard) {
+        const def = cardDef(onBoard);
+        if (def.type_code !== 'identity') {
+          seenPassiveTrigger.add(srcId);
+          passiveTriggers.push({ cardId: srcId, side: def.side_code, cardCode: onBoard.cardCode });
+        }
+      }
     }
   }
 

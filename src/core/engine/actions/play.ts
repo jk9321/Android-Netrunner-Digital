@@ -10,7 +10,7 @@ import { runnerHandZone } from './install';
 import { availableCredits, bumpTurnFlag, spendCredits, TurnFlag, whenSettled } from '../cardEffects';
 import { activeCards, fireTrigger } from '../triggers';
 import { effectResolved, effectResolving } from '../uncommitted';
-import { emitSignal, pushRemovedFromGame, withSource } from '../signals';
+import { emitSignal, pushRemovedFromGame, signalCardFired, withSource } from '../signals';
 
 /**
  * Basic action: spend a click and the play cost, move the card to the
@@ -101,8 +101,13 @@ export function playCardFrom(state: GameState, side: SideCode, card: CardInstanc
   const script = getCardScript(card.cardCode)!;
   const cost = playCost(state, card);
   // Additional costs are paid with the regular cost (rules 1.16.10b)
+  const clickDiscounters =
+    !options.byPlayAction && (script.extraClicks ?? 0) > 0
+      ? activeCards(state, side).filter(c => (getCardScript(c.cardCode)?.modifiers?.playClickDiscount?.(state, c, card) ?? 0) > 0)
+      : [];
   const extra = options.byPlayAction ? 0 : playExtraClicks(state, side, card);
   state[side].clicks -= extra;
+  for (const c of clickDiscounters) signalCardFired(state, c);
   spendCredits(state, side, cost, { kind: 'play', card });
   removeCard(zone, card);
   card.isRezzed = true;

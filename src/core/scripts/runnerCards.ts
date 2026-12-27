@@ -137,6 +137,7 @@ const carnivoreFlow = prompts({
 
 const carnivore: CardScript = {
   modifiers: { memory: 1 },
+  turnLimitSpent: (state, card) => turnFlag(state, `once:${card.instanceId}`) > 0,
   accessAbility: {
     label: 'trash 2 cards from your grip to trash this card',
     canUse: ({ state, card }) => state.runner.grip.length >= 2 && turnFlag(state, `once:${card.instanceId}`) === 0,
@@ -152,6 +153,7 @@ const carnivore: CardScript = {
 
 // Docklands Pass: The first time each turn you breach HQ, access 1 additional card.
 const docklandsPass: CardScript = {
+  turnLimitSpent: state => turnFlag(state, TurnFlag.hqBreaches) > 0,
   modifiers: {
     breachAccesses: (state, _self, serverId) => (serverId === 'hq' && turnFlag(state, TurnFlag.hqBreaches) === 0 ? 1 : 0),
   },
@@ -176,6 +178,7 @@ const pennyshaver: CardScript = {
 
 // DZMZ Optimizer: +1 MU. The first program you install each turn costs 1 credit less to install.
 const dzmzOptimizer: CardScript = {
+  turnLimitSpent: state => turnFlag(state, TurnFlag.programsInstalled) > 0,
   modifiers: {
     memory: 1,
     runnerInstallCost: (state, _self, installing) =>
@@ -400,7 +403,10 @@ const smartwareDistributor: CardScript = {
 
 // Verbal Plasticity: The first time each turn you take the basic action to
 // draw 1 card, instead draw 2 cards.
-const verbalPlasticity: CardScript = { modifiers: { firstBasicDraw: 2 } };
+const verbalPlasticity: CardScript = {
+  turnLimitSpent: state => turnFlag(state, TurnFlag.basicDraws) > 0,
+  modifiers: { firstBasicDraw: 2 },
+};
 
 export const runnerCardScripts: Record<string, CardScript> = {
   '30001': rene,
