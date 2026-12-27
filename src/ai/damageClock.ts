@@ -825,7 +825,11 @@ export function coreSlotWorth(state: GameState): number {
   return handSlotTurn(state) * turnsLeft(pricing().anchor?.root ?? state);
 }
 
-/** The maximum hand size the Runner starts at (rule 5.5.3a). */
+/**
+ * The maximum hand size the Runner starts at (rule 5.5.3a). handSlots and handSlotGain ask which slots are the starting
+ * hand's, less core damage: not runner.handSizeLimit (valueModel.ts), which holds the slots cards add too, the priced
+ * card's own among them once it is installed.
+ */
 const START_HAND = 5;
 
 /**
