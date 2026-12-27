@@ -20,7 +20,8 @@ import { runnerPorts } from './runnerPorts';
 import { chainStats, installChainAudit, installPlayStats, noteSwallowed, runTermStats, runnerOtherKinds } from './stepCounts';
 import { answerNames, deckLevel, freeRezSaving, guardPass, hand, settled, simulate } from './promptOutcome';
 import { ChainAt, refuseOverrun, runAfters, runAnswer, scoreAnswer, stopperPaidScore, withChainWork } from './promptChain';
-import { COHORT, PEER_REVIEW, SYNAPSE, archivesShufflePick, balancedCoverageType, holoManMove, ipEnforcementAgenda, meliesSide, mulligan, peerReviewHide, psiBid, sabotagePick, shufflesArchivesIntoRD, traceAnswer, turnStartDraw, untaianPick } from './promptCards';
+import { COHORT, PEER_REVIEW, SYNAPSE, archivesShufflePick, balancedCoverageType, holoManMove, ipEnforcementAgenda, meliesSide, mulligan, peerReviewHide, sabotagePick, shufflesArchivesIntoRD, traceAnswer, turnStartDraw, untaianPick } from './promptCards';
+import { psiBid } from './psiBid';
 export { chainStats, installChainAudit, installPlayStats, runTermStats, runnerOtherKinds };
 
 /**
@@ -268,9 +269,9 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   if (prompt.kind === 'effect_choice' && isTraceStep(prompt.source.step)) {
     return { ...base, choice: { kind: 'effect_choice', optionId: traceAnswer(state, side, prompt, memory) } };
   }
-  // Psi Game (Liberation): a secret bid from a mixed strategy, never from the other side's bid
+  // A Psi Game's secret bid (10.14): drawn from the mix the stakes call for, never from the other side's bid (psiBid.ts)
   if (prompt.kind === 'effect_choice' && isPsiStep(prompt.source.step)) {
-    return { ...base, choice: { kind: 'effect_choice', optionId: psiBid(state, side, prompt.options.map(o => o.id)) } };
+    return { ...base, choice: { kind: 'effect_choice', optionId: psiBid(state, side, prompt, memory) } };
   }
   // Balanced Coverage: name the commonest non-agenda type left in R&D (the Corp knows its deck, not the order);
   // reveal it for the 2 credits (an agenda would never be named, so revealing tells the Runner little)

@@ -1,6 +1,6 @@
 /**
  * The per-card answers of the prompt answers (prompts.ts todayAnswer dispatches to them): the mulligan, a trace's
- * credits, a Psi Game bid, Méliès U's secret side, the sabotage pick, PT Untaian's counter, the Corp's turn-start draw
+ * credits, Méliès U's secret side, the sabotage pick, PT Untaian's counter, the Corp's turn-start draw
  * option, the Archives shuffle, and the picks of Balanced Coverage, The Holo Man, Peer Review and IP Enforcement.
  */
 import { CardInstance, GameState, Prompt, SideCode, activePrompt, advancementRequirement, cardDef, findCardAnywhere } from '../core';
@@ -75,29 +75,6 @@ function traceEnd(after: GameState | null, memory: RunnerMemory | undefined): Ga
     after = simulate(after, answerPrompt(after, next.side, next.side === 'runner' ? memory : undefined));
   }
   return after;
-}
-
-/**
- * Psi Game bid (rules 10.14): neither side may see the
- * other's bid, so the AI mixes. The Corp wants the bids to differ and the
- * Runner wants them to match; with both paying their bid, cheap bids come up
- * more often (0: 45%, 1: 35%, 2: 20%), spread by the game, turn and side so
- * a human can't read it, and never more than the side can pay.
- */
-export function psiBid(state: GameState, side: SideCode, options: string[]): string {
-  const weights: [string, number][] = (
-    [['0', 0.45], ['1', 0.35], ['2', 0.2]] as [string, number][]
-  ).filter(([id]) => options.includes(id));
-  if (weights.length === 0) return options[0];
-  const total = weights.reduce((n, [, w]) => n + w, 0);
-  let h = 2166136261;
-  for (const ch of `${state.id}:${state.turnNumber}:${side}:${state.log.length}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
-  let roll = (((h >>> 0) % 10000) / 10000) * total;
-  for (const [id, w] of weights) {
-    if (roll < w) return id;
-    roll -= w;
-  }
-  return weights[0][0];
 }
 
 /**

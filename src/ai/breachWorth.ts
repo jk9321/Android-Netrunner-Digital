@@ -1,6 +1,6 @@
 import { CardInstance, GameState, activePrompt, cardDef, findCardAnywhere, getCardDefinition } from '../core';
 import type { PromptChoice } from '../core/types/prompts';
-import { STEAL_COST_STEP, cardBreachAccesses, stealCost } from '../core/engine/actions/run';
+import { STEAL_COST_STEP, cardBreachAccesses, mayAccess, stealCost } from '../core/engine/actions/run';
 import { certainInArchives, hiddenFromRunner, isAdvanceable } from '../core/engine/helpers';
 import { firstsThisTurn } from '../core/engine/triggers';
 import { archivesAgendaShare, hqMix, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
@@ -209,14 +209,18 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   const tolls = !noSteal && freshStealTolls(state, tolled).length > 0;
   const centralAt = (k: number) => (k === 0 ? central : unseenSteal(state, serverId, P(K.denyCentral), purse, grip, { tolled, prior: k }));
   let value = 0;
-  if (serverId === 'rd') {
+  // This run may only access named root cards (the engine's accessOnlyIds: Adrian Seis's psi game): the zone is out of reach
+  const run = state.activeRun;
+  const barring = !!run && breachedServer(run) === serverId;
+  const zone = barring && run.accessOnlyIds ? 'shut' : serverId;
+  if (zone === 'rd') {
     // In a breach: the cards left to the random access limit, from below the ones already chosen (a count only)
     const traps = centralTraps(state, 'rd', grip, purse);
     const c = tolls ? centralAt : central;
     value = under ? rdWorth(state, under.zoneLeft, odds, c, state.corp.rd.filter(c => under.chosen.has(c.instanceId)).length, grip, traps, purse, noSteal, tolled) : rdWorth(state, 1 + extraAccesses, odds, c, 0, grip, traps, purse, noSteal, tolled);
     if (!noSteal) miss = 1 - rdWin(state, under ? under.zoneLeft : 1 + extraAccesses, odds * fw, under ? state.corp.rd.filter(c => under.chosen.has(c.instanceId)).length : 0, purse);
   }
-  else if (serverId === 'hq') {
+  else if (zone === 'hq') {
     const unchosen = under ? state.corp.hq.filter(c => !under.chosen.has(c.instanceId)).length : state.corp.hq.length;
     const accesses = under ? under.zoneLeft : 1 + extraAccesses;
     // Each access less what a trap there would do (centralTraps), outside the hqRepeat debt's factor
@@ -235,7 +239,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       miss = (1 - Math.min(1, win)) ** Math.min(accesses, unchosen);
     }
   }
-  else if (serverId === 'archives') {
+  else if (zone === 'archives') {
     if (repeat > 0 || noSteal) return 0;
     const faceUp = state.corp.archives.faceUp.filter(c => cardDef(c).type_code === 'agenda' && !under?.chosen.has(c.instanceId));
     // Facedown cards are ones the Corp chose to put there (discards, Hansei Review): each one the Runner can't name
@@ -298,6 +302,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
   };
   for (const card of server.root) {
     if (under && !under.root.has(card.instanceId)) continue;
+    if (barring && !mayAccess(state, card.instanceId)) continue;
     if (card.faceUp && cardDef(card).type_code === 'agenda') {
       // A faceup agenda: a sure steal, public to both sides. Under BANGUN it costs 2 meat damage and a tag;
       // installed faceup by its own text (Sacrifice Zone Expansion, rules 3.2.3a) it costs nothing extra

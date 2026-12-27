@@ -1,6 +1,7 @@
 import { DeckList, deckCodes, identitySide } from './decks';
 import { isFormatId } from '../core/formats';
 import { readStorageJson, writeStorageJson } from '../ui/storage';
+import { noteDeckDeleted, noteDecksSaved } from '../account/syncState';
 
 /**
  * Player-built decks, saved in this browser's localStorage. Storage can be
@@ -9,6 +10,20 @@ import { readStorageJson, writeStorageJson } from '../ui/storage';
  */
 
 const STORAGE_KEY = 'netrunner.customDecks.v1';
+
+const listeners = new Set<() => void>();
+/** Hears about every change to the saved decks: this tab's own, another tab's, and what syncing brings in. */
+export function subscribeCustomDecks(listener: () => void): () => void {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY || e.key === null) listener();
+  };
+  listeners.add(listener);
+  window.addEventListener('storage', onStorage);
+  return () => {
+    listeners.delete(listener);
+    window.removeEventListener('storage', onStorage);
+  };
+}
 
 function isDeckList(value: unknown): value is DeckList {
   const d = value as DeckList;
@@ -26,9 +41,16 @@ function isDeckList(value: unknown): value is DeckList {
 }
 
 /** Everything saved, including entries this version can't read (a deck with a card it doesn't know). */
-function storedEntries(): unknown[] {
+export function storedEntries(): unknown[] {
   const parsed = readStorageJson<unknown>(STORAGE_KEY);
   return Array.isArray(parsed) ? parsed : [];
+}
+
+/** Replaces everything saved (syncing, which works from storedEntries). Returns false when the browser would not store it. */
+export function writeEntries(entries: unknown[]): boolean {
+  if (!writeStorageJson(STORAGE_KEY, entries)) return false;
+  listeners.forEach(l => l());
+  return true;
 }
 
 const entryId = (entry: unknown) => (entry as { id?: unknown } | null)?.id;
@@ -63,14 +85,20 @@ export function withDecks<T>(decks: T[], changed: T[]): T[] {
  * read must survive. Returns false when the browser would not store them.
  */
 export function storeCustomDecks(changed: DeckList[]): boolean {
-  if (!writeStorageJson(STORAGE_KEY, withDecks<unknown>(storedEntries(), changed))) return false;
+  noteDecksSaved(changed.map(d => d.id));
+  if (!writeEntries(withDecks<unknown>(storedEntries(), changed))) return false;
   requestPersistentStorage();
   return true;
 }
 
 /** Deletes one saved deck and nothing else. Returns false when the browser would not store the change. */
 export function removeCustomDeck(id: string): boolean {
-  return writeStorageJson(STORAGE_KEY, storedEntries().filter(e => entryId(e) !== id));
+  const kept = storedEntries().filter(e => entryId(e) !== id);
+  // Noted before anything hears of the change; a deck the browser failed to remove is still there, so not deleted
+  noteDeckDeleted(id);
+  if (writeEntries(kept)) return true;
+  noteDecksSaved([id]);
+  return false;
 }
 
 /**

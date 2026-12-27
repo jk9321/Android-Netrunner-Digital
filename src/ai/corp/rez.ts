@@ -1,4 +1,5 @@
 import { CardInstance, GameAction, GameState, ServerState, activePrompt, cardDef, copyBoard, findCardAnywhere, getLegalActions } from '../../core';
+import { mayAccess } from '../../core/engine/actions/run';
 import { RunFlag, runFlagOf } from '../../core/engine/flags';
 import { CARDS, stolenPointsOf } from '../cards';
 import type { StopperCost, StopperEffect, StopperFacts } from '../cards/types';
@@ -148,7 +149,8 @@ function canStealOnReturn(after: GameState, server: string): boolean {
 // The Runner out of clicks: the board handed to the Corp's turn about to begin (the engine's corp_turn_start marker: its
 // allotted clicks still to come, evaluate.ts runnerTurnsUntil, and that turn before the next run, remoteAgendasExposure),
 // not a Corp turn already spent
-const next = (st: GameState): GameState => (st.runner.clicks > 0 ? st : { ...st, activePlayer: 'corp', turnStep: { kind: 'corp_turn_start' } });
+const next = (st: GameState): GameState => (st.runner.clicks > 0 ? st : handedOn(st));
+const handedOn = (st: GameState): GameState => ({ ...st, activePlayer: 'corp', turnStep: { kind: 'corp_turn_start' } });
 
 /**
  * The let-in owner (RULE-ONE-OWNER): the Corp's value of letting the run under way on `state` in,
@@ -156,9 +158,10 @@ const next = (st: GameState): GameState => (st.runner.clicks > 0 ? st : { ...st,
  * ones accessPrices' stealSet takes: a steal whose additional cost it can't pay is not made (1.16.10b), nor one it would
  * decline (1.16.10a), and that agenda stays on the board valued here. Root agendas stolen (the turn handed on by `next`);
  * else the board with the run over and the turn handed on less the run's loss (runLoss, the centrals by the odds).
- * Read by every stopper use (stopGain). undefined: the run breaches nothing (Burner).
+ * Read by every stopper use (stopGain). undefined: the run breaches nothing (Burner). `after`: how the board after the run
+ * hands the turn on (runWorth's always does).
  */
-export function letInValue(state: GameState): number | undefined {
+export function letInValue(state: GameState, after = next): number | undefined {
   const run = state.activeRun;
   const at = run ? stakeServer(run) : null;
   const server = at ? state.corp.servers[at] : undefined;
@@ -168,7 +171,9 @@ export function letInValue(state: GameState): number | undefined {
   const blocked = runFlagOf(run, RunFlag.cannotStealOrTrash) > 0;
   // Perfect Recall's revealed titles: their copies can't be stolen this run (rules text; the engine's run flag)
   const titles = new Set(run.protectedTitles ?? []);
-  const open = blocked ? [] : fixedAgendas(state, server.id).filter(c => !titles.has(cardDef(c).title));
+  // Cards this run may not access (the engine's mayAccess: Adrian Seis's psi game) are not reached
+  const barred = (c: CardInstance) => titles.has(cardDef(c).title) || !mayAccess(state, c.instanceId);
+  const open = blocked ? [] : fixedAgendas(state, server.id).filter(c => !barred(c));
   const set = stealSet(state, server.id, open, undefined, state.runner.grip.length);
   const taken = new Set(set.steps.map(step => step.card.instanceId));
   const agendas = server.root.filter(c => taken.has(c.instanceId));
@@ -184,16 +189,28 @@ export function letInValue(state: GameState): number | undefined {
     stolen.activeRun = null;
     // A certain winning root set ends the game (10.3.1c): evaluate's sentinel
     if (stealWins(state, rootPoints)) stolen.winner = 'runner';
-    return evaluate(next(stolen), 'corp');
+    return evaluate(after(stolen), 'corp');
   }
-  // What this breach can't take: a protected title, a sure agenda the set leaves, and in the pool (HQ, R&D) one whose
+  // What this breach can't take: a protected title, a card it may not access, a sure agenda the set leaves, and in the pool (HQ, R&D) one whose
   // steal the Runner can't pay on the purse the set left
   const sure = new Set(open.map(c => c.instanceId));
-  const kept = (c: CardInstance) => titles.has(cardDef(c).title) || (sure.has(c.instanceId) ? !taken.has(c.instanceId) : !canPaySteal(state, server.id, c, set.purse));
+  const kept = (c: CardInstance) => barred(c) || (sure.has(c.instanceId) ? !taken.has(c.instanceId) : !canPaySteal(state, server.id, c, set.purse));
   // runLoss reads the breached server itself (stakeServer), with the kept agendas out of its pool (shielded).
   // The board is valued with the run over and the turn handed on as a stop's after-board is (`next`), so both sides
   // of a stop's compare hand over the turn the same way
-  return evaluate(next({ ...state, activeRun: null }), 'corp') - (blocked ? 0 : runLoss(shielded(state, kept)));
+  // With only named cards left to access (accessOnlyIds), HQ and R&D are out of reach whole, their pools with them
+  return evaluate(after({ ...state, activeRun: null }), 'corp') - (blocked || state.activeRun?.accessOnlyIds ? 0 : runLoss(shielded(state, kept)));
+}
+
+/**
+ * The Corp's value of a board whose run is at its breach (letInValue) or over (ended before it, or breaching nothing), the
+ * Runner's turn over on both. With clicks left the board would price an agenda the run was just kept from as open to the
+ * next one, and keeping the Runner out as worth nothing; but the card that asks this (a Psi Game's, psiBid.ts) asks again
+ * on that run.
+ */
+export function runWorth(state: GameState): number {
+  const over = (st: GameState): GameState => handedOn({ ...st, runner: { ...st.runner, clicks: 0 } });
+  return letInValue(state, over) ?? evaluate(over({ ...state, activeRun: null }), 'corp');
 }
 
 /** A non-agenda card (Hedge Fund, an operation) in place of an agenda the run can't take, so runLoss's pool keeps its size. */

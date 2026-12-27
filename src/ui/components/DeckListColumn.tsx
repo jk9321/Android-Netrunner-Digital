@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Copy, Eye, EyeOff, Pencil, Plus, Search, SlidersHorizontal, Star, X } from 'lucide-react';
+import { AlertTriangle, Copy, Eye, EyeOff, Pencil, Plus, Search, SlidersHorizontal, Star, Trash2, X } from 'lucide-react';
 import { FormatId, SideCode, getFormat } from '../../core';
 import { getCardImageUrl } from '../../data/cards';
 import { DeckList } from '../../data/decks';
@@ -30,6 +30,7 @@ interface DeckListColumnProps {
   onViewDeck: (deck: DeckList) => void;
   onCopyDeck: (deck: DeckList) => void;
   onEditDeck: (deck: DeckList) => void;
+  onDeleteDeck: (deck: DeckList) => void;
   onNewDeck: (side: SideCode) => void;
   onScrollList: (side: SideCode, scrollTop: number) => void;
 }
@@ -57,6 +58,7 @@ export const DeckListColumn: React.FC<DeckListColumnProps> = ({
   onViewDeck,
   onCopyDeck,
   onEditDeck,
+  onDeleteDeck,
   onNewDeck,
   onScrollList,
 }) => {
@@ -315,7 +317,7 @@ export const DeckListColumn: React.FC<DeckListColumnProps> = ({
                     {isHidden && <span className="block text-[12px] text-slate-400">Hidden</span>}
                   </span>
                 </button>
-                {/* With a mouse: view, copy and edit any deck without choosing it first. They lie over the end of the name
+                {/* With a mouse: view or copy any deck, and edit or delete your own, without choosing it first. They lie over the end of the name
                     while the row is hovered or has keyboard focus. */}
                 <div
                   className="hidden [@media(hover:hover)]:flex absolute right-11 inset-y-0 items-center pl-1 bg-[#0b111a]/95 opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-has-[:focus-visible]:opacity-100 group-has-[:focus-visible]:pointer-events-auto transition-opacity"
@@ -324,6 +326,7 @@ export const DeckListColumn: React.FC<DeckListColumnProps> = ({
                   {iconButton('View decklist', <Eye className="w-4 h-4" />, () => onViewDeck(s.deck), `row-view-${s.deck.id}`)}
                   {iconButton('Copy into a new deck', <Copy className="w-4 h-4" />, () => onCopyDeck(s.deck), `row-copy-${s.deck.id}`)}
                   {s.deck.source === 'custom' && iconButton('Edit deck', <Pencil className="w-4 h-4" />, () => onEditDeck(s.deck), `row-edit-${s.deck.id}`)}
+                  {s.deck.source === 'custom' && iconButton('Delete deck', <Trash2 className="w-4 h-4" />, () => onDeleteDeck(s.deck), `row-delete-${s.deck.id}`)}
                 </div>
                 {/* On touch, a deck is chosen first and its actions sit under it above the list; one that can't be picked shows its decklist from here */}
                 {blocked && (
