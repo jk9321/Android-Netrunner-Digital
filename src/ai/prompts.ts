@@ -8,6 +8,7 @@ import { breachedServer } from './accessPrices';
 import { weakestIce } from './iceCosts';
 import { corpPorts } from './corpPorts';
 import { isPsiStep, isTraceStep } from '../core/scripts/effects';
+import { withHostedInstalled } from '../core/engine/actions/install';
 import { findInstalledCorpCard, hiddenFromRunner } from '../core/engine/helpers';
 import { frameChecks, modelling, P, plan, pricing, runnerFrame } from './pricing';
 import { K } from './params';
@@ -592,10 +593,10 @@ function installStages(state: GameState, options: GameAction[], plays: NonNullab
  * The FILTER of a Runner install answer, never a worth: it only chooses which look-ahead plays the
  * full scorer sees (installStages). What the board gains by the played-worth owner (handValues.ts playedWorth): the
  * card on the board with the trashed programs gone, with the click playedWorth charges given back (an effect's install
- * takes none), less each trashed program's playedWorth on the board without it with its printed cost and that click
+ * takes none), less the playedWorth of each program trashed, or trashed with its host, on the board without it with its printed cost and that click
  * given back (what it adds). No other reader may use it as a price (docs/ai-priced-quantities.md, V3's readers).
  */
-function installFilter(state: GameState, action: GameAction): number {
+export function installFilter(state: GameState, action: GameAction): number {
   if (action.type !== 'RESOLVE_PROMPT' || action.choice.kind !== 'effect_cards') return 0;
   const card = action.choice.cardInstanceIds[0] ? findCardAnywhere(state, action.choice.cardInstanceIds[0]) : undefined;
   if (!card) return 0;
@@ -612,10 +613,9 @@ function installFilter(state: GameState, action: GameAction): number {
     };
   };
   const trash = action.choice.trashFirst ?? [];
-  const lost = trash.reduce((n, id) => {
-    const program = state.runner.rig.programs.find(c => c.instanceId === id);
-    return program ? n + playedWorth(without([id]), program) + (cardDef(program).cost ?? 0) + click : n;
-  }, 0);
+  // What goes with them too (rules 1.13.13: a breaker on Muse), each card once
+  const gone = withHostedInstalled(state, state.runner.rig.programs.filter(c => trash.includes(c.instanceId)));
+  const lost = gone.filter(c => state.runner.rig.programs.includes(c)).reduce((n, program) => n + playedWorth(without([program.instanceId]), program) + (cardDef(program).cost ?? 0) + click, 0);
   return playedWorth(without(trash, card.instanceId), card) + click - lost;
 }
 
