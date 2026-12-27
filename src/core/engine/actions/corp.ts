@@ -1,4 +1,4 @@
-import { withSource } from '../signals';
+import { resolveFrom } from '../signals';
 import { AdvanceCardAction, RezCardAction, ScoreAgendaAction } from '../../types/actions';
 import { GameState } from '../../types/state';
 import { CardInstance } from '../../types/card';
@@ -194,6 +194,6 @@ export function rezForFree(state: GameState, card: CardInstance): void {
   fireTrigger(state, { type: 'rezzed', card });
   const server = findInstalledCorpCard(state, card.instanceId)?.server;
   if (server && state.activeRun?.server === server.id) {
-    withSource(card, () => activeIceScript(state, card)?.onRezDuringRunOnServer?.({ state, card, side: 'corp' }));
+    resolveFrom(state, card, () => activeIceScript(state, card)?.onRezDuringRunOnServer?.({ state, card, side: 'corp' }));
   }
 }

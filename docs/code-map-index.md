@@ -349,6 +349,7 @@ set's `index.ts` and `helpers.ts`. Where things live and which helper to reach f
 - `newSignals(prev, next)` Signals `next` has that `prev` had not (none across games, or going back to an earlier state).
 - `withSource(card, fn)` Runs `fn` with `card` as the source of the effects it causes.
 - `currentSource()` The card whose script is resolving now, if any.
+- `signalCardFired(state, card)` Signals card_fired for a publicly active board permanent (used by passive modifiers like DZMZ Optimizer).
 - `resolveFrom(state, card, fn)` Runs a card's script as withSource does.
 - `signalIdentity(state, card, logAt)` Signals id_fired if `card` is an identity and a log line both sides see was added after `logAt`.
 - `signalReveal(state, side, cards)` Signals cards revealed to both players (rules 1.21.3); `side` is their owner.
