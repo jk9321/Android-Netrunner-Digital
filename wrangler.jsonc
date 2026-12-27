@@ -53,9 +53,9 @@
   ],
   // Accounts and their decks: the live site uses ACCOUNTS_DB, beta and every preview ACCOUNTS_DB_STAGING.
   // Created by hand in the Cloudflare dashboard (an upload fails if one doesn't exist); the Worker
-  // makes the tables itself (worker/accounts/db.ts). Without ACCOUNTS_DB the live site shows no
-  // sign-in; it is added when accounts go live.
+  // makes the tables itself (worker/accounts/db.ts). Without its database a site shows no sign-in.
   "d1_databases": [
+    { "binding": "ACCOUNTS_DB", "database_name": "stackheap-accounts", "database_id": "604fbbc3-bea4-4621-9ffe-491326cb144f" },
     { "binding": "ACCOUNTS_DB_STAGING", "database_name": "stackheap-accounts-beta", "database_id": "cb4e83c8-f5d0-437d-aafc-1081b476abac" }
   ],
   // The accounts' daily clean-up (runs from the production deploy, for both databases)

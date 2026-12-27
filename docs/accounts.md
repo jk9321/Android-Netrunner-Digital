@@ -12,7 +12,7 @@ Signing in backs up a player's saved decks and keeps them the same on every devi
 ## Settings
 The site shows no sign-in until all of these exist.
 - `wrangler.jsonc`: D1 binding `ACCOUNTS_DB_STAGING` (beta and previews), `ACCOUNTS_DB` (live site); vars `ACCOUNT_EMAIL_FROM`, `TURNSTILE_SITE_KEY`.
-- Google and Discord are each offered once both the public id (`GOOGLE_CLIENT_ID`, `DISCORD_CLIENT_ID`, vars) and the secret (`GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET`) exist. Each address of the site needs its callback registered with them: `https://<host>/api/account/<provider>/callback` (check www.stackheap.run before going live).
+- Google and Discord are each offered once both the public id (`GOOGLE_CLIENT_ID`, `DISCORD_CLIENT_ID`, vars) and the secret (`GOOGLE_CLIENT_SECRET`, `DISCORD_CLIENT_SECRET`) exist. Each address of the site needs its callback registered with them: `https://<host>/api/account/<provider>/callback`.
 - Secrets, added in the Cloudflare dashboard: `RESEND_API_KEY`, `TURNSTILE_SECRET_KEY`, `ACCOUNT_KEY`. Changing `ACCOUNT_KEY` locks everyone out of their account, so Jeff keeps a copy.
 - Saving a secret in the dashboard puts the newest uploaded version live, even when it is a beta or branch preview (seen 2026-12-26). Run Deploy for `main` just before, with no other upload in between, and check the live site after.
 - Limits (`worker/accounts/index.ts`, `decks.ts`): emails, codes and saved decks per day, and a burst limit on every request. D1's free 100,000 rows written a day are shared by all our databases, and going over stops them all until midnight UTC.
