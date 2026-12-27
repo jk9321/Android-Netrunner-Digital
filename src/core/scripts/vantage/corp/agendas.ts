@@ -97,6 +97,7 @@ const sacrificeFlow = prompts({
 
 const sacrificeZone: CardScript = {
   installFaceUpOnly: true,
+  turnLimitSpent: (state, card) => turnFlag(state, onceKey(card, 0)) > 0 && turnFlag(state, onceKey(card, 1)) > 0,
   triggers: {
     advanced: (ctx, e) => {
       if (!isSelf(ctx, e.card) || !useOncePerTurn(ctx.state, onceKey(ctx.card, 0))) return;
