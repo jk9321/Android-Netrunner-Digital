@@ -62,6 +62,7 @@ goes in the shared files.
 | The Corp's legal list as its layers read it (no action that decks it) | `corp/legal.ts` (`corpLegal`, `keptActions`, `kept`) |
 | An AI prompt answer (the entry, the self-deck guard's seam, the generic scored answer, tie rules) | `prompts.ts` `answerPrompt`, `scoredAnswer` |
 | An answer's outcome score (one side's view, the walk's terms in a run, the hand terms: seen arrivals, chosen and chance departures), the free rez's saving | `promptOutcome.ts` `scoreOutcome`, `seenArrivals`, `freeRezSaving` |
+| Installing a program at the ice encountered, during a run (Arissana, Self-modifying Code, Simulchip: `runFacts.installsInRun`) | `runner/runInstall.ts` `runInstall` (asked by `runner/inRun.ts` `walkRunAction`; its answers held on the `LineHolder`) |
 | An answer followed through its card's next questions under one budget; the Corp's run term on its prompts during a run (where the run stands after each answer, its price less the access) | `promptChain.ts` `scoreAnswer`, `followChain`, `CHAIN_BUDGET`, `refuseOverrun`, `runAnswer`, `settledStand` |
 | A card's own prompt answer (mulligan, trace, Méliès, sabotage and Untaian picks, the turn-start draw, the Archives shuffle, the extracted per-card picks) | `promptCards.ts` `mulligan`, `traceAnswer`, `sabotagePick`, `turnStartDraw` |
 | A Psi Game bid, either side: every pair of bids played out and priced, the mix that holds up best against the worst reply | `psiBid.ts` `psiBid`, `psiMix`, `bestMix` |
