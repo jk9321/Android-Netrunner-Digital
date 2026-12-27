@@ -559,6 +559,8 @@ export type GameSignal =
    */
   | { type: 'reveal'; side: SideCode; cards: { id?: string; code: string }[] }
   /** An identity's ability resolved and did something the log shows both sides (identities are faceup, 1.12). */
-  | { type: 'id_fired'; side: SideCode; cardId?: string; cardCode: string };
+  | { type: 'id_fired'; side: SideCode; cardId?: string; cardCode: string }
+  /** A passive / triggered ability on a publicly active board permanent resolved (id & code stripped if viewer cannot see the card). */
+  | { type: 'card_fired'; side: SideCode; cardId?: string; cardCode?: string };
 
 export type SignalEntry = GameSignal & { seq: number };

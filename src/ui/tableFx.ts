@@ -421,6 +421,13 @@ interface DetectedTableFx {
   challenge: DistributiveOmit<ChallengeFx, 'id'> | null;
   /** Sabotage resolved this step: the HQ / R&D split and where the charges come from. */
   sabotage: Omit<SabotageFxEvent, 'id'> | null;
+  /** Publicly active board permanents whose passive/triggered ability resolved this step. */
+  passiveTriggers: { cardId: string; side: SideCode; cardCode?: string }[];
+}
+
+export interface CardTriggeredFx {
+  seq: number;
+  side: SideCode;
 }
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
@@ -454,6 +461,7 @@ export const BEAT2_HAZARD_DELAY_MS = 700;
 export const BEAT2_RESOURCE_DELAY_MS = 450;
 const LOCKDOWN_PULSE_MS = 820;
 const IDENTITY_FLIP_MS = 1500;
+const TRIGGER_FX_MS = 760;
 const FLATLINE_VIGNETTE_MS = 1350;
 const GAME_OVER_TAIL_OVERLAP_MS = 240;
 const GAME_OVER_MIN_HOLD_MS = 760;
@@ -2185,6 +2193,20 @@ export function detectTableFx(
     }
   }
 
+  const seenPassiveTrigger = new Set<string>();
+  const passiveTriggers: { cardId: string; side: SideCode; cardCode?: string }[] = [];
+  if (!isSetup) {
+    for (const sg of signals) {
+      if (sg.type !== 'card_fired' || !sg.cardId || seenPassiveTrigger.has(sg.cardId)) continue;
+      seenPassiveTrigger.add(sg.cardId);
+      passiveTriggers.push({
+        cardId: sg.cardId,
+        side: sg.side,
+        ...(sg.cardCode !== undefined && { cardCode: sg.cardCode }),
+      });
+    }
+  }
+
   return {
     hooks,
     callouts,
@@ -2218,6 +2240,7 @@ export function detectTableFx(
     finalPlay,
     sabotage,
     challenge,
+    passiveTriggers,
   };
 }
 
@@ -2425,6 +2448,7 @@ const cardReveals = fxList<RevealFxEvent>(3);
 const cardMoves = fxList<CardMoveEvent>(6);
 const counterDeltas = fxKeyed<string, readonly CounterDeltaEvent[]>();
 const cardCharges = fxKeyed<string, number>();
+const triggeredCards = fxKeyed<string, CardTriggeredFx>();
 const hostTethers = fxList<HostTetherEvent>(4);
 const subroutineDeltas = fxKeyed<string, SubroutineDeltaEvent>();
 const muPulse = fxSlot(0);
@@ -2955,6 +2979,10 @@ export function emitTableFx(
     identityPulses.show(fired.side, nextId++, IDENTITY_PULSE_MS);
   }
 
+  for (const trig of fx.passiveTriggers) {
+    triggeredCards.show(trig.cardId, { seq: nextId++, side: trig.side }, TRIGGER_FX_MS);
+  }
+
   for (const flip of fx.identityFlips) {
     identityFlips.show(flip.side, { id: nextId++, ...flip }, IDENTITY_FLIP_MS);
   }
@@ -3200,6 +3228,7 @@ export function clearTableFx(opts?: { preserveFinale?: boolean }): void {
     cardMoves,
     counterDeltas,
     cardCharges,
+    triggeredCards,
     hostTethers,
     subroutineDeltas,
     muPulse,
@@ -3260,6 +3289,7 @@ export const useCardReveals = (): readonly RevealFxEvent[] => useFx(cardReveals)
 export const useCardMoves = (): readonly CardMoveEvent[] => useFx(cardMoves);
 export const useCounterDeltas = (cardId: string | null): readonly CounterDeltaEvent[] | null => useFxKey(counterDeltas, cardId) ?? null;
 export const useCardCharged = (cardId: string | null): number => useFxKey(cardCharges, cardId) ?? 0;
+export const useCardTriggered = (cardId: string | null): CardTriggeredFx | null => useFxKey(triggeredCards, cardId) ?? null;
 export const useHostTethers = (): readonly HostTetherEvent[] => useFx(hostTethers);
 export const useSubroutineDelta = (iceId: string | null): SubroutineDeltaEvent | null => useFxKey(subroutineDeltas, iceId) ?? null;
 export const useMuPulse = (): number => useFx(muPulse);

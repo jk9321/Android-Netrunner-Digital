@@ -17,11 +17,13 @@ import { IceTypeIcons, breakerTypes } from './IceTypeIcons';
 import { iceSubtypes } from '../../core/engine/ice';
 import type { IceSubtype } from '../../core/scripts/types';
 import { shouldReduceMotion } from '../animations';
-import { liveCardModifiers, useLiveGameState } from '../liveValues';
+import { cardTurnLimitStatus, liveCardModifiers, TurnLimitStatus, useLiveGameState } from '../liveValues';
+import { CardSplitRimTrace } from './SectorRimTrace';
 import {
   useBreakerBoosted,
   useCardCharged,
   useCardDerezzed,
+  useCardTriggered,
   useCounterDeltas,
   useIceBroken,
   useIncomingCard,
@@ -315,6 +317,16 @@ const CardOverlays: React.FC<{
   const gameState = useLiveGameState();
   const mods = gameState && !hidden && status !== 'seen' ? liveCardModifiers(gameState, card) : undefined;
   const def = !hidden ? cardDef(card) : null;
+  const turnLimit =
+    gameState && !hidden && !notInstalled && status !== 'seen' ? cardTurnLimitStatus(gameState, card) : null;
+  const prevTurnLimitRef = useRef<TurnLimitStatus | null>(turnLimit);
+  const [rearmSeq, setRearmSeq] = useState(0);
+  useEffect(() => {
+    if (prevTurnLimitRef.current === 'spent' && turnLimit === 'armed' && !shouldReduceMotion()) {
+      setRearmSeq(n => n + 1);
+    }
+    prevTurnLimitRef.current = turnLimit;
+  }, [turnLimit]);
   const baseStrength =
     !mods?.strength &&
     !notInstalled &&
@@ -341,6 +353,31 @@ const CardOverlays: React.FC<{
         ...(coveredBottom > 0 ? { paddingBottom: `calc(${coveredBottom * 100}cqw + 0.2em)` } : {}),
       }}
     >
+      {turnLimit && def && (
+        <div
+          data-testid={`turn-rail-${card.instanceId}`}
+          data-turn-rail={turnLimit}
+          title={
+            turnLimit === 'armed'
+              ? 'Once-per-turn ability ready'
+              : 'Once-per-turn ability used this turn'
+          }
+          className={`pointer-events-none absolute top-[3px] left-1/2 -translate-x-1/2 z-20 w-[38cqw] min-w-[24px] max-w-[42px] h-[4px] bg-[#050910]/90 border border-slate-400/30 p-[0.5px] overflow-hidden ${
+            def.side_code === 'corp' ? 'rounded-full' : 'rounded-[1px]'
+          }`}
+        >
+          <div
+            key={rearmSeq > 0 ? `rearm-${rearmSeq}` : 'rail'}
+            className={`w-full h-full rounded-[inherit] fx-turn-rail-fill ${
+              turnLimit === 'spent'
+                ? 'fx-turn-rail-spent'
+                : def.side_code === 'corp'
+                  ? 'fx-turn-rail-armed-corp'
+                  : 'fx-turn-rail-armed-runner'
+            } ${rearmSeq > 0 && turnLimit === 'armed' ? 'fx-rail-rearm' : ''}`}
+          />
+        </div>
+      )}
       {top && (
         <div className="flex items-start gap-[0.2em] min-w-0">
           <div className="flex-1 min-w-0 flex flex-col items-start gap-[0.2em]">
@@ -507,6 +544,7 @@ const FlippingCard: React.FC<CardViewProps> = props => {
   const isIncoming = useIncomingCard(isInstalledOnTable ? props.card.instanceId : null);
   const derezSeq = useCardDerezzed(isInstalledOnTable ? props.card.instanceId : null);
   const chargeSeq = useCardCharged(isInstalledOnTable ? props.card.instanceId : null);
+  const triggerFx = useCardTriggered(isInstalledOnTable ? props.card.instanceId : null);
   const counterDeltas = useCounterDeltas(onTable ? props.card.instanceId : null);
   const lastActedRing =
     !markClass && lastActed
@@ -518,6 +556,7 @@ const FlippingCard: React.FC<CardViewProps> = props => {
   const controls = useAnimationControls();
   const prevFace = useRef(face);
   const prevDerezSeq = useRef(derezSeq);
+  const prevTriggerSeq = useRef(triggerFx?.seq ?? 0);
   const [rezFlashSeq, setRezFlashSeq] = useState(0);
   const prefersReduced = shouldReduceMotion();
 
@@ -536,6 +575,18 @@ const FlippingCard: React.FC<CardViewProps> = props => {
       transition: { duration: 0.18, ease: [0.16, 1, 0.3, 1] },
     });
   }, [isIncoming, isInstalledOnTable, prefersReduced, controls]);
+
+  // Tactile micro-pop accompanying the Split Rim Trace when a passive/triggered ability fires.
+  useEffect(() => {
+    const seq = triggerFx?.seq ?? 0;
+    if (seq === 0 || seq === prevTriggerSeq.current) return;
+    prevTriggerSeq.current = seq;
+    if (prefersReduced || isIncoming) return;
+    void controls.start({
+      scale: [1, 1.035, 1],
+      transition: { duration: 0.4, ease: [0.16, 1, 0.3, 1] },
+    });
+  }, [triggerFx?.seq, prefersReduced, isIncoming, controls]);
 
   // Face flip (rez / derez / reveal / double-sided identity): 2D horizontal snap without remounting CardFace / <img>.
   // Uses scaleX instead of 3D perspective rotateY so the near edge never projects outside the card's height
@@ -586,6 +637,9 @@ const FlippingCard: React.FC<CardViewProps> = props => {
         setShowTooltip={setShowTooltip}
         chargeSeq={prefersReduced ? 0 : chargeSeq}
       />
+      {triggerFx && !prefersReduced && (
+        <CardSplitRimTrace key={`trig-${triggerFx.seq}`} side={triggerFx.side} cardId={props.card.instanceId} />
+      )}
       {chargeSeq > 0 && !prefersReduced && (
         <div
           key={`charge-${chargeSeq}`}
