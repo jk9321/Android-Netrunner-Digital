@@ -104,10 +104,14 @@ function psiEnd(state: GameState, action: GameAction, source: string): GameState
 }
 
 /**
- * A run already successful at position 0: all its ice is behind it (rules 6.9.5). The engine leaves such a run's position
- * empty, as it is before the first ice, and the Runner's run owner (runs.ts runRestWorth) would charge that ice again.
+ * A run past all its ice (approaching the server, 6.9.4, or successful) at position 0. The engine leaves its position empty
+ * there, as before the first ice, and the Runner's run owner (runs.ts runRestWorth) reads empty as all the ice still
+ * ahead: with that read right in the owner this has nothing to do.
  */
-const icePassed = (state: GameState): GameState => (state.activeRun?.isSuccessful ? { ...state, activeRun: { ...state.activeRun, icePosition: 0 } } : state);
+function icePassed(state: GameState): GameState {
+  const run = state.activeRun;
+  return run && (run.isSuccessful || run.phase === 'approach_server') ? { ...state, activeRun: { ...run, icePosition: 0 } } : state;
+}
 
 /**
  * What an end is worth to `side`, by the owner that sees what the bids decide: the Runner's by scoreOutcome (with the
@@ -119,7 +123,7 @@ function bidWorth(before: GameState, end: GameState, side: SideCode, memory?: Ru
   if (side === 'runner') return scoreOutcome(before, icePassed(end), 'runner', memory);
   if (!before.activeRun) return evaluate(end, 'corp');
   if (before.activeRun.isSuccessful) return corpPorts.runWorth(end);
-  return -modelling('runner', () => scoreOutcome(before, end, 'runner'));
+  return -modelling('runner', () => scoreOutcome(before, icePassed(end), 'runner'));
 }
 
 /**

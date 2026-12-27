@@ -109,6 +109,20 @@ describe('Psi Game bids (rules 10.14)', () => {
     mixOf(open, 'runner').forEach((p, i) => expect(mix[i]).toBeCloseTo(p, 1));
   });
 
+  it('so too on the approach to the server, before success (Letheia Nisei)', () => {
+    const s = newGame();
+    installCorpForTest(s, CARD.letheia, 'remote-1', true);
+    installCorpForTest(s, CARD.offworld, 'remote-1');
+    purses(s, 9, 9);
+    const open = cont(run(s, 'remote-1'));
+    expect(open.activeRun).toMatchObject({ phase: 'approach_server', isSuccessful: false });
+    const iced = copyBoard(open);
+    installIceForTest(iced, CARD.palisade, 'remote-1', true);
+    expect(Math.max(...mixOf(open, 'corp'))).toBeLessThan(1);
+    mixOf(open, 'corp').forEach((p, i) => expect(mixOf(iced, 'corp')[i]).toBeCloseTo(p, 1));
+    mixOf(corpBids(open, 0), 'runner').forEach((p, i) => expect(mixOf(corpBids(iced, 0), 'runner')[i]).toBeCloseTo(p, 1));
+  });
+
   it("the Runner's bid never reads the Corp's sealed bid (10.14.2) or the hidden cards", () => {
     // The agent's own answer: on its view of the board, the hidden cards dealt again (runnerAI.ts promptAnswer)
     const played = (t: GameState) => JSON.stringify(createAgent('runner', 'normal').chooseAction(t));
