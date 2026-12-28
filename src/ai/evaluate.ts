@@ -400,7 +400,7 @@ export function rigCardLost(state: GameState, cards: readonly CardInstance[]): n
  * On the Corp's board (`viewer`) the counters of a breaker whose first counter has its own price (Audrey v2) are not a term:
  * its ice carries them, a stop while the breaker is empty (iceValues.ts iceWorthOf).
  */
-function addRigCard(state: GameState, card: CardInstance, value: number, viewer: SideCode = 'runner'): number {
+export function addRigCard(state: GameState, card: CardInstance, value: number, viewer: SideCode = 'runner'): number {
   // A breaker is worth its coverage above (no flat extra for having one). A card that pays out money
   // (a profile) is worth what it will still pay, its hosted credits inside the owner's payout
   const profiled = !!profileOf(card.cardCode);

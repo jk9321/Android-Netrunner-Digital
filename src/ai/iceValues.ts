@@ -147,10 +147,10 @@ function without(state: GameState, gone: (c: CardInstance) => boolean): GameStat
 }
 
 /** The ice's break cost, at most the stop. */
-const stopOrCost = (state: GameState, ice: CardInstance): number => Math.min(iceStop(state), iceCost(state, ice));
+export const stopOrCost = (state: GameState, ice: CardInstance): number => Math.min(iceStop(state), iceCost(state, ice));
 
 /** The share of what a trojan's counters take off this ice's price that counts (accessRisk.ts encounterShare); 0 for ice not installed. */
-function hostShare(state: GameState, iceId: string): number {
+export function hostShare(state: GameState, iceId: string): number {
   const server = findInstalledCorpCard(state, iceId)?.server;
   return server ? encounterShare(state, server.id) : 0;
 }
@@ -225,7 +225,7 @@ export function heldRelief(state: GameState, card: CardInstance, held: number): 
  * (spentAtFirstUse), and the grip at most the hand size (rule 1.7.2b: the rest is discarded as the turn ends), else drawing
  * to 7 cards halves what Empiricist's damage looks worth; as the damage clock reads it (damageClock lifeGrip).
  */
-function standingBoard(state: GameState): GameState {
+export function standingBoard(state: GameState): GameState {
   const limit = state.runner.handSizeLimit;
   const board = spentAtFirstUse(laterTurns(state));
   return board.runner.grip.length > limit ? memo(board, 'gripAtLimit', () => ({ ...board, runner: { ...board.runner, grip: board.runner.grip.slice(0, limit) } })) : board;
