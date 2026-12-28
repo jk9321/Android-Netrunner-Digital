@@ -8,6 +8,7 @@
 const arg = (k: string, d: string): string => (process.env.ARGS ?? '').match(new RegExp(`(?:^|\\s)${k}=(\\S+)`))?.[1] ?? d;
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const from = Number(arg('from', '50300000')), per = Number(arg('per', '16')), max = Number(arg('max', '1000000')), heldOnly = arg('held', '') === '1';
+const only = new Set(arg('only', '').split(',').filter(Boolean).map(Number)); // deals by number, those a job's time limit cut off
 const arms = arg('arms', 'runner,corp').split(',') as ('runner' | 'corp')[];
 async function load(at: string): Promise<any> {
   const [core, ai, playout, decks, pool, value] = await Promise.all(['core', 'ai', 'ai/playout', 'data/decks', 'data/testDecks/standardPool', 'ai/valueModel'].map(m => import(`../../${at}/${m}`)));
@@ -59,7 +60,7 @@ function play(which: 'base' | 'runner' | 'corp', seed: number, corp: any, runner
   return { moves, out: { win: s.winner === 'runner' ? 1 : 0, dead: /flatline/i.test(s.winReason ?? '') ? 1 : 0, done: s.winner ? 1 : 0, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, runs, into, steals, stow, cms: Math.round(ms.corp), rms: Math.round(ms.runner), slow } };
 }
 
-for (const i of order.filter((_, k) => k % shards === shard).slice(0, max)) {
+for (const i of order.filter(i => !only.size || only.has(i)).filter((_, k) => k % shards === shard).slice(0, max)) {
   const { corp, runner } = deals[i], seed = from + i;
   // The arms take turns going first, so a warm-up falls on each
   const list = ['base', ...arms] as ('base' | 'runner' | 'corp')[];
