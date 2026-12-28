@@ -16,6 +16,8 @@ import { decisionSeedFor, decisionWork, overWorkCap, PLANNER, playout, positionK
  * An own line that runs keeps its answer, also where another answer's line would win the game at once: on 2,681 prompts
  * of played games no such line was found.
  *
+ * The playout is the planner's greedy one: a turn that would draw first and then run on what it finds counts as no run.
+ *
  * It reads the honest view of the prompt (runner/prompt.ts honestPromptView, rule 10.2.2a) only. The planner's work cap
  * holds for the prompt as for a click (overWorkCap): over it, the own answer stands.
  */
