@@ -7032,6 +7032,10 @@
       "player": "corp"
     },
     {
+      "type": "PASS",
+      "player": "runner"
+    },
+    {
       "type": "DRAW_CARD",
       "player": "runner"
     },
@@ -7159,6 +7163,10 @@
     {
       "type": "END_TURN",
       "player": "corp"
+    },
+    {
+      "type": "PASS",
+      "player": "runner"
     },
     {
       "type": "RESOLVE_PROMPT",
@@ -7490,6 +7498,10 @@
       "player": "corp"
     },
     {
+      "type": "PASS",
+      "player": "runner"
+    },
+    {
       "type": "RESOLVE_PROMPT",
       "player": "corp",
       "promptId": "prompt-121",
@@ -7702,6 +7714,10 @@
       "player": "corp"
     },
     {
+      "type": "PASS",
+      "player": "runner"
+    },
+    {
       "type": "RESOLVE_PROMPT",
       "player": "corp",
       "promptId": "prompt-138",
@@ -7907,6 +7923,10 @@
     {
       "type": "END_TURN",
       "player": "corp"
+    },
+    {
+      "type": "PASS",
+      "player": "runner"
     },
     {
       "type": "RESOLVE_PROMPT",
@@ -8153,6 +8173,10 @@
     {
       "type": "END_TURN",
       "player": "corp"
+    },
+    {
+      "type": "PASS",
+      "player": "runner"
     },
     {
       "type": "RESOLVE_PROMPT",
@@ -8491,6 +8515,10 @@
       "player": "corp"
     },
     {
+      "type": "PASS",
+      "player": "runner"
+    },
+    {
       "type": "DRAW_CARD",
       "player": "runner"
     },
@@ -8688,6 +8716,10 @@
     {
       "type": "END_TURN",
       "player": "corp"
+    },
+    {
+      "type": "PASS",
+      "player": "runner"
     },
     {
       "type": "RESOLVE_PROMPT",
