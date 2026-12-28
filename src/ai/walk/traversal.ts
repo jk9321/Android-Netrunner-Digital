@@ -105,11 +105,12 @@ export const WALK_BUDGET = 25_000;
 
 /**
  * A coarser walk, each a lower bound on the Runner's worth (only the Runner's options are cut; every Corp choice
- * stays), so it can turn a run into no run, never the reverse. 'noRerun': no rerun after a stopper's end (the stopped
+ * stays), so it can turn a run into no run, never the reverse. 'noGrip': no install from the grip (WalkBoard.fromGrip),
+ * asked only of a board that has one; the grains after it leave it out too. 'noRerun': no rerun after a stopper's end (the stopped
  * line ends as the stop leaves it). 'jack': no rerun, and after the first ice it meets the Runner jacks out at the
  * Movement Phase (6.9.4c), so the walk meets at most one ice before the server: bounded on any board, a legal line.
  */
-export type WalkGrain = 'noRerun' | 'jack';
+export type WalkGrain = 'noGrip' | 'noRerun' | 'jack';
 
 /** The walk work a cross-question memo's answer cost: the counters when it began (workMark) against now. */
 export interface WalkWork { q: number; w: number }
@@ -1408,8 +1409,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
       const out = this.r.end(this.runEnds(ws), 'out');
       // After a stopper's end the Runner may run the same target again, once, the stopper spent (`stop`): a bait run's
       // worth is the run it opens. The rerun reads the server without a card a subroutine may have installed there
-      // No rerun at a coarse grain (WalkGrain)
-      if (!ws.reopen || ws.clicks < 1 || this.r.grain) return out;
+      // No rerun at the coarser grains (WalkGrain)
+      if (!ws.reopen || ws.clicks < 1 || (this.r.grain && this.r.grain !== 'noGrip')) return out;
       if (letIn !== undefined && !f && this.r.value && this.r.value(out) > this.r.value(letIn)) return out;
       const again = this.beforeRun({ ...ws, reopen: false, reran: true, fund: 0, gone: this.taken(ws.gone, ws.mayfly), mayfly: [], dest: undefined }, j);
       return this.r.runner(out, this.st ? this.r.step!({ kind: 'rerun', server: this.targets[j].server }, again) : again);
@@ -1784,7 +1785,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
       const v = this.pay({ ...ws, gone }, use.credits, w => this.resolve(w, ice, types, [], 0, next, at));
       best = this.r.runner(best, this.st ? this.r.step!({ kind: 'fetch', ice: ice.id, card: c.idx, program: use.program, ...(use.trash === undefined ? {} : { trash: use.trash }) }, v) : v);
     }
-    const g = this.board.fromGrip?.[ice.id];
+    const g = this.r.grain ? undefined : this.board.fromGrip?.[ice.id];
     if (g && ws.gripAt === undefined && ws.grip >= this.board.grip && !(g.trash !== undefined && ws.gone.includes(g.trash)) && !this.atFloor(best)) {
       const w = { ...ws, gripAt: ice.id, grip: ws.grip - 1, ...(g.trash === undefined ? {} : { gone: this.taken(ws.gone, [g.trash]) }) };
       const v = this.pay(w, g.credits, x => this.resolve(x, ice, types, [], 0, next, at));
