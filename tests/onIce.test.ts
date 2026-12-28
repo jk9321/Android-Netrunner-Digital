@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { runnerCardValue } from '../src/ai/cardValues';
-import { evaluate, rigCardLost } from '../src/ai/evaluate';
+import { corpCardValue, evaluate, rigCardLost } from '../src/ai/evaluate';
 import { inDecision } from '../src/ai/handValues';
 import { heldRelief, iceWorth, paidOnIce } from '../src/ai/iceValues';
 import { K } from '../src/ai/params';
@@ -118,5 +118,50 @@ describe('a card that acts on ice is paid once, at the larger of its entry and w
     const paid = asked(on, 'runner', () => paidOnIce(on, 'runner'));
     expect(paid).toBeGreaterThan(0);
     expect(asked(on, 'runner', () => walkBoardTerms(on) - evaluate(on, 'runner'))).toBeCloseTo(iceSum(on, 'runner') + paid, 6);
+  });
+});
+
+/**
+ * The Corp's own such cards: "Each advanced piece of ice protecting this server gets +2 strength" (Isaac Liberdade), "The
+ * rez cost of each piece of ice protecting this server is lowered by 2" (Vovô Ozetti).
+ */
+describe('a Corp card that acts on ice is paid once too', () => {
+  const LIBERDADE = '34129', VOVO = '34038';
+  const forCorp = (s: GameState, side: SideCode) => -forRunner(s, side);
+  /** The board with the upgrade in the root of `server`, its ice advanced twice. */
+  function at(s: GameState, server: string, codes: string[], rezzed = true): { s: GameState; cards: CardInstance[] } {
+    const z = structuredClone(s);
+    z.corp.servers[server].ice.forEach(i => (i.advancementCounters = Math.max(2, i.advancementCounters)));
+    const cards = codes.map(code => ({ ...createCardInstance(z, code), isRezzed: rezzed, runnerKnows: rezzed }));
+    z.corp.servers[server].root.push(...cards);
+    return { s: z, cards };
+  }
+
+  it('the board with it, less the board without it', () => {
+    const moved = new Set<string>();
+    for (const game of [136, 137, 141, 142, 147]) {
+      const s = midGame(game);
+      for (const [server, { ice: iced, root }] of Object.entries(s.corp.servers)) {
+        // Beside an agenda the ice also keeps it from being stolen, which the agenda's own price reads
+        if (!iced.length || root.some(c => cardDef(c).type_code === 'agenda')) continue;
+        for (const code of [LIBERDADE, VOVO]) {
+          const bare = at(s, server, []).s;
+          const { s: on, cards: [card] } = at(s, server, [code]);
+          for (const side of ['corp', 'runner'] as const) {
+            const own = asked(on, side, () => corpCardValue(card, on, side));
+            const ice = iceSum(on, side) - iceSum(bare, side);
+            if (ice > 0.1) moved.add(code);
+            const adds = forCorp(on, side) - forCorp(bare, side);
+            expect(Math.abs(adds - Math.max(own, ice)), `#${game} ${cardDef(card).title} ${server} ${side}: adds ${adds}, own ${own}, ice ${ice}`).toBeLessThan(P(K.click));
+          }
+        }
+      }
+    }
+    expect([...moved].sort()).toEqual([VOVO, LIBERDADE].sort());
+  });
+
+  it('facedown it does nothing to the ice, so nothing is taken back', () => {
+    const { s: on } = at(midGame(142), 'hq', [LIBERDADE], false);
+    expect(asked(on, 'corp', () => paidOnIce(on, 'corp'))).toBe(0);
   });
 });

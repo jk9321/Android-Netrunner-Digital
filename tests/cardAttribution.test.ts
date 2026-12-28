@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { CARDS } from '../src/ai/cards';
 import { getCardDefinition } from '../src/core';
-import { auditCards, flagKeys } from '../scripts/card-attribution/attribution';
+import { auditCards, flagKeys, iceCreditedTwice } from '../scripts/card-attribution/attribution';
 import type { Row } from '../scripts/card-attribution/attribution';
 
 /**
@@ -10,7 +10,8 @@ import type { Row } from '../scripts/card-attribution/attribution';
  * (scripts/card-attribution/attribution.ts) and every mechanic it declares is driven: damage, tags, access, memory, counters
  * and income. Coverage is in the audit's report only (an icebreaker's own term is 0, so no double can show there). A flag
  * is a card whose own term and the mechanic's generic owner both move toward the same side: the mechanic priced twice
- * (income: the card's term moving with its credits at all).
+ * (income: the card's term moving with its credits at all). A card that acts on the installed ice (its strength, its rez cost,
+ * a trojan on it) has a check of its own: no driver moves it, its effect is there once the ice is.
  */
 
 /**
@@ -44,6 +45,16 @@ const SLIDE_READERS: Record<string, string> = {
   // so its keep's damage rate (damageEachTurn, the damage clock) is 1 at the audit's 0 credits and 0.3 above 4
   '33041 income (corp)': 'Bladderwort: its damage condition on the Corp credits (bladderwortFires), priced by damageEachTurn',
 };
+
+describe('a card that acts on the installed ice is credited for it once', () => {
+  it('its own entry and what the ice loses or gains: the board counts the larger, not both', () => {
+    const { moved, twice } = iceCreditedTwice();
+    // The Tungsten Tailor, K2CP Turbine, Monkeywrench, Fransofia Ward, Vovô Ozetti, Isaac Liberdade: the boards show the
+    // effect, so a clean list of doubles means something
+    expect(moved.map(m => m.code)).toEqual(expect.arrayContaining(['36003', '33090', '34006', '35021', '34038', '34129']));
+    expect(twice.map(t => `${t.title} (${t.view}): own ${t.own.toFixed(2)}, ice ${t.ice.toFixed(2)}, counted ${t.credit.toFixed(2)}`)).toEqual([]);
+  });
+});
 
 describe('card entries do not price what a generic owner prices (attribution audit)', () => {
   let rows: Row[] = [];

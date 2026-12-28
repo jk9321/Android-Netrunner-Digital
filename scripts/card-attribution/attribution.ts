@@ -35,19 +35,23 @@
  *    without the card. Both moving = the mechanic is credited twice, once by the entry's formula and once by the owner,
  *    unless one of the two is a reader the owner feeds (the report then says which). Either view counts.
  *
+ * 5. Cards acting on ice (iceCreditedTwice): a card that makes the installed ice cheaper or dearer, on a board with breakers
+ *    and more ice, must be worth the larger of its own term and what the ice's price moves by, not both.
+ *
  * Output: <outDir>/attribution.json (every card: per placement and view, the bucket deltas against the empty board, and
  * each mechanic's own and owner responses) and <outDir>/report.md (flags first, then multi-bucket cards).
  */
 // The whole AI first: it registers the ports (corpPortOwners.ts) the valuation layer reads
 import '../../src/ai';
 import { cardDef, createCardInstance, createInitialGameState, executeAction, getCardDefinition, getCardScript } from '../../src/core';
-import { isIcebreaker } from '../../src/core/engine/ice';
+import { rezCost } from '../../src/core/engine/cardEffects';
+import { breakerStrength, iceStrength, isIcebreaker } from '../../src/core/engine/ice';
 import type { GameState, SideCode } from '../../src/core';
 import { deckGameSetup } from '../../src/data/decks';
 import { CARDS } from '../../src/ai/cards';
 import type { CardAI, CounterType } from '../../src/ai/cards';
 import { SYNERGY } from '../../src/ai/cards';
-import { coverageWorth, corpBoardValue, evaluate, handAndClicks, hqAgendasExposure, runnerRigValue, sideStrength, tagsWorth, damageClock } from '../../src/ai/evaluate';
+import { coverageWorth, corpBoardValue, corpCardValue, evaluate, handAndClicks, hqAgendasExposure, runnerRigValue, sideStrength, tagsWorth, damageClock } from '../../src/ai/evaluate';
 import { iceWorth } from '../../src/ai/iceValues';
 import { boardPlansWorth } from '../../src/ai/cardPlans';
 import { countersWorth } from '../../src/ai/counterValues';
@@ -480,6 +484,80 @@ export function auditCards(opts: { codes?: string[]; grips?: number[] } = {}): A
   }
   const seconds = Math.round((Date.now() - started) / 1000);
   return { rows, seconds, grips: [GRIP_HIGH, ...GRIP_LOWS] };
+}
+
+// ---- cards acting on the installed ice ----
+
+/** The boards such a card needs: a full set of breakers and a lone decoder, a rezzed host on HQ (a code gate, then a barrier), a remote with advanced rezzed ice and a facedown one. */
+const BUSY = { rigs: [{ breakers: ['30005', '30006', '30015'], host: '30074' }, { breakers: ['30005'], host: '30072' }], runnerCredits: 10, advanced: '30072', facedown: '30038', corpCredits: [1, 2, 3, 4, 5, 6, 8] };
+
+function busyBoard(corpCredits: number, { breakers, host }: (typeof BUSY.rigs)[number]): GameState {
+  const s = baseBoard(corpCredits);
+  const add = (list: GameState['corp']['hq'], code: string, rezzed: boolean, advanced = 0) => {
+    const card = createCardInstance(s, code);
+    card.isRezzed = rezzed;
+    card.advancementCounters = advanced;
+    list.push(card);
+  };
+  for (const breaker of breakers) add(s.runner.rig.programs, breaker, true);
+  s.runner.credits = BUSY.runnerCredits;
+  add(s.corp.servers.hq.ice, host, true);
+  add(s.corp.servers['remote-2'].ice, BUSY.advanced, true, 2);
+  add(s.corp.servers['remote-2'].ice, BUSY.facedown, false);
+  return s;
+}
+
+/** What the engine says of the installed ice and the breakers that meet it: strengths and rez costs. */
+const iceFacts = (s: GameState): string =>
+  JSON.stringify([...Object.values(s.corp.servers).flatMap(v => v.ice.map(c => [iceStrength(s, c), rezCost(s, c)])), ...s.runner.rig.programs.filter(isIcebreaker).map(c => breakerStrength(s, c))]);
+
+export interface IceCredit { code: string; title: string; view: SideCode; own: number; ice: number; credit: number }
+
+/**
+ * Installed cards the board credits twice for what they do to the installed ice: the ice's price moves with the card, its
+ * own term pays as well, and the board counts more than the larger of the two. Every asset, upgrade, resource, hardware and
+ * program with an AI entry is put on the busy boards, a trojan on HQ's outer ice (with a virus counter if it uses them), a Corp card rezzed behind the advanced
+ * ice; read are those that act on ice by the engine (iceFacts) or sit on it, but for the icebreakers (own term 0; their
+ * cover is priced beside the ice). An asset the ice only protects raises its price too: that is not the asset's effect.
+ */
+export function iceCreditedTwice(codes: string[] = Object.keys(CARDS)): { moved: IceCredit[]; twice: IceCredit[] } {
+  const moved = new Map<string, IceCredit>();
+  const twice = new Map<string, IceCredit>();
+  for (const base of BUSY.rigs.flatMap(rig => BUSY.corpCredits.map(credits => busyBoard(credits, rig)))) {
+    const host = base.corp.servers.hq.ice.at(-1)!.instanceId;
+    const facts = iceFacts(base);
+    const bare = { corp: breakdown(base, 'corp'), runner: breakdown(base, 'runner') };
+    for (const code of codes) {
+      let def;
+      try {
+        def = getCardDefinition(code);
+      } catch {
+        continue;
+      }
+      if (!['asset', 'upgrade', 'program', 'hardware', 'resource'].includes(def.type_code)) continue;
+      const s = placed(base, code, 'installed')!;
+      const card = [...s.corp.servers['remote-2'].root, ...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources].find(c => c.cardCode === code)!;
+      if (isIcebreaker(card)) continue;
+      if (getCardScript(code)?.installsOnIce) {
+        card.hostedOnId = host;
+        if (CARDS[code].counters?.virus) card.tokens.virus = 1;
+      }
+      else if (iceFacts(s) === facts) continue;
+      for (const view of ['corp', 'runner'] as SideCode[]) {
+        const d = minus(breakdown(s, view), bare[view]);
+        const board = d['corp.board.ice'] + d['corp.board.roots'];
+        const corp = def.side_code === 'corp';
+        const own = corp ? inView(s, view, () => corpCardValue(card, s, view)) : d['runner.rig.cards'];
+        const ice = corp ? d['corp.board.ice'] : -d['corp.board.ice'];
+        const credit = corp ? board : d['runner.rig.cards'] - board;
+        if (own <= EPS || ice <= EPS) continue;
+        const row = { code, title: def.title, view, own, ice, credit };
+        moved.set(code, row);
+        if (credit > Math.max(own, ice) + EPS) twice.set(code, row);
+      }
+    }
+  }
+  return { moved: [...moved.values()], twice: [...twice.values()] };
 }
 
 /** A card's mechanics credited twice (own and owner bucket toward the same side), as `code mechanic` keys. */

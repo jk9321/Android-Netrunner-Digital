@@ -327,6 +327,7 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Vovô Ozetti
   '34038': {
+    onIce: true,
     movesItself: true, // moves itself to the root of another server
     synergy: { gives: { econ: 1 }, wants: { ice: 1 }, when: ['threat'] },
     value: { keep: 2, upgrade: [2, 2] },
@@ -978,6 +979,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34128': { placesOn: 'advanceable', synergy: { gives: { advance: 1 }, when: ['threat'] }, placesCounters: () => 2 },
   // Isaac Liberdade
   '34129': {
+    onIce: true,
     placesOn: 'ice',
     movesItself: true, // moves itself to the root of another server
     synergy: { gives: { ice: 0.5 }, wants: { advance: 1 } },
