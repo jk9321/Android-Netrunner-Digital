@@ -492,14 +492,17 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     if (p > 0) counters += counterSteps(afterEncounter(state), rig[i], 'power', e.power[i], p);
   }
   let lostCards = 0;
+  const placed = e.gripAt === undefined ? undefined : q.board.fromGrip?.[e.gripAt];
   for (const i of e.gone) {
+    // The program trashed for the install is in the install's worth
+    if (i === placed?.trash) continue;
     if (e.bounced.includes(i)) lostCards += bouncedCardPrice(state);
     // The card as it leaves, its counters the end board's (AirbladeX "when it is empty, trash it": its spent counters
     // are priced above, so the card's own worth, which is its counters, is not priced again; RULE-ONE-OWNER). Its
     // rig worth as the board loses it, the hook plus the counters it holds (countersWorth, as addRigCard sums)
     else lostCards += memo(state, `walkLostCard:${rig[i].instanceId}|${e.virus[i]}|${e.power[i]}`, () => lostCardPrice(state, rig[i], e.virus[i], e.power[i]));
   }
-  if (e.gripAt !== undefined) lostCards -= q.board.fromGrip?.[e.gripAt]?.worth ?? 0;
+  if (placed) lostCards -= placed.worth;
   let labels = 0;
   for (const l of e.labels) labels += labelPrice(state, l);
   const moved = first.corp - e.corp;

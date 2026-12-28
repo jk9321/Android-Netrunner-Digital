@@ -160,10 +160,10 @@ export const gripUseSpent = (state: GameState, card: CardInstance): GameState =>
 /** The clicks left once the run is over: one fewer where it hasn't begun. */
 const clicksAfter = (state: GameState): number => Math.max(0, state.runner.clicks - (state.activeRun ? 0 : 1));
 /** The board as it is once the run is over, so a worth read on it is the same planned before the run and at the ice (a draw for each click left is counted only outside a run, damageClock.ts lifeGrip). */
-const ended = (state: GameState): GameState => (globalThis as any).oldWorth ? state : ({ ...state, activeRun: null, runner: { ...state.runner, clicks: clicksAfter(state) } });
+const ended = (state: GameState): GameState => ({ ...state, activeRun: null, runner: { ...state.runner, clicks: clicksAfter(state) } });
 
 /** What the turn's first program install draws (RunFacts.firstInstallDraws, LilyPAD), with one card of the grip installed and the run begun; nothing once a program was installed this turn. */
-function installDraws(state: GameState): number {
+export function installDraws(state: GameState): number {
   const { rig, grip } = state.runner;
   const cards = rig.hardware.reduce((n, h) => n + (firstsThisTurn(state, h.cardCode) ? 0 : CARDS[h.cardCode]?.runFacts?.firstInstallDraws ?? 0), 0);
   return effectDrawWorth(state, cards, grip.length - 1, clicksAfter(state));
@@ -172,12 +172,27 @@ function installDraws(state: GameState): number {
 /** A program of the grip installed at an ice met in a run. */
 export interface GripUse extends KeptUse {
   /**
-   * What the board after the run is worth more by it: the program on its ice and out of the hand (one that isn't a trojan
-   * is trashed as the run ends), and installDraws. The lower price of the ice, the program's own entry and the cover it
-   * adds are all in that one evaluate difference; the credits of the install and of this run's breaks are not: the walk
-   * pays those. A program trashed for memory is in neither: the walk's `gone` prices it.
+   * What the board after the run is worth more by it (gripLeft), and installDraws. The lower price of the ice, the
+   * program's own entry, the cover it adds and what the program trashed for its memory was worth are all in that one
+   * evaluate difference; the credits of the install and of this run's breaks are not: the walk pays those.
    */
   worth: number;
+}
+/** The program of the grip a run's step names (GripUse, WalkBoard.fromGrip). */
+export const gripCard = (state: GameState, code: string): CardInstance | undefined => state.runner.grip.find(c => c.cardCode === code);
+/** The board as a program of the grip installed at the ice `iceId` leaves it once the run is over: out of the hand, a trojan on its ice (any other is trashed as the run ends), `trash` in the heap, the turn's use spent. */
+export function gripLeft(state: GameState, iceId: string, program: CardInstance, trash?: CardInstance): GameState {
+  const { rig, grip, heap } = state.runner;
+  const load = CARDS[program.cardCode]?.installLoads;
+  const stays = hasKeyword(program, 'trojan') && !!findInstalledCorpCard(state, iceId);
+  const down = stays ? [{ ...program, isRezzed: true, faceUp: true, tokens: load ? { [load.counter]: load.n } : {}, hostedOnId: iceId }] : [];
+  const gone = [...(stays ? [] : [program]), ...(trash && rig.programs.includes(trash) ? [trash] : [])];
+  const left: GameState = {
+    ...state,
+    runner: { ...state.runner, grip: grip.filter(c => c.instanceId !== program.instanceId), heap: [...heap, ...gone], rig: { ...rig, programs: [...rig.programs.filter(p => p !== trash), ...down] } },
+  };
+  const card = installsFromGrip(state);
+  return card ? gripUseSpent(left, card) : left;
 }
 /** The program of the grip that gets past the rezzed `ice` for the least, its worth after the run counted, with gripInstaller's use; undefined: none it can pay for. */
 export function gripUse(state: GameState, ice: CardInstance): GripUse | undefined {
@@ -191,13 +206,11 @@ export function gripUse(state: GameState, ice: CardInstance): GripUse | undefine
       if (cardDef(card).type_code !== 'program' || names.has(card.cardCode) || !names.add(card.cardCode) || !changesIce(state, ice, card)) continue;
       const use = handUse(state, ice, card);
       if (!use) continue;
-      const { rig } = state.runner;
-      const load = CARDS[card.cardCode]?.installLoads;
-      const down = hasKeyword(card, 'trojan') ? [{ ...card, isRezzed: true, faceUp: true, tokens: load ? { [load.counter]: load.n } : {}, hostedOnId: ice.instanceId }] : [];
-      const after: GameState = { ...state, runner: { ...state.runner, grip: state.runner.grip.filter(c => c !== card), rig: { ...rig, programs: [...rig.programs, ...down] } } };
-      const worth = evaluate(ended(after), 'runner') - evaluate(ended(state), 'runner') + installDraws(state);
-      if (alone && use.credits >= alone.credits && use.price - worth >= alone.credits + alone.value) continue;
-      if (!best || use.price - worth < best.price - best.worth) best = { ...use, worth };
+      const worth = evaluate(ended(gripLeft(state, ice.instanceId, card, use.trash)), 'runner') - evaluate(ended(state), 'runner') + installDraws(state);
+      // The loss of what is trashed is in the worth
+      const price = use.price - (use.trash ? trashPrice(state, use.trash) : 0);
+      if (alone && use.credits >= alone.credits && price - worth >= alone.credits + alone.value) continue;
+      if (!best || price - worth < best.price - best.worth) best = { ...use, price, worth };
     }
     return best;
   });
