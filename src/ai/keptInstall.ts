@@ -6,13 +6,14 @@ import { firstsThisTurn } from '../core/engine/triggers';
 import { bestBreakPlan } from './breakPlans';
 import { CARDS, CARD_VALUES } from './cards';
 import type { KeptInstall } from './cards/types';
+import { effectDrawWorth } from './effectDraw';
 import { breakerTypesNow, coverageLost, evaluate } from './evaluate';
 import { heldWorth } from './handValues';
 import { usedUpPrice } from './iceCosts';
 import { loweringFlag, loweringSpent } from './iceTrash';
 import { K } from './params';
 import { P, runnerFrame } from './pricing';
-import { cardRate, memo, RATES } from './valueModel';
+import { memo, RATES } from './valueModel';
 import { plannedSubroutines } from './subroutineCosts';
 
 /**
@@ -156,10 +157,11 @@ export function gripInstaller(state: GameState): CardInstance | undefined {
 /** The board with the turn's use of `card` spent. */
 export const gripUseSpent = (state: GameState, card: CardInstance): GameState => ({ ...state, turnFlags: { ...state.turnFlags, [loweringFlag(card)]: 1 } });
 
-/** What the turn's first program install draws, in cards' worth: nothing once a program was installed this turn (LilyPAD). */
+/** What the turn's first program install draws (RunFacts.firstInstallDraws, LilyPAD), with one card of the grip installed and the run begun; nothing once a program was installed this turn. */
 function installDraws(state: GameState): number {
-  const cards = state.runner.rig.hardware.reduce((n, h) => n + (firstsThisTurn(state, h.cardCode) ? 0 : CARDS[h.cardCode]?.runFacts?.firstInstallDraws ?? 0), 0);
-  return cards && cards * cardRate(state, 'runner', 'now');
+  const { rig, grip, clicks } = state.runner;
+  const cards = rig.hardware.reduce((n, h) => n + (firstsThisTurn(state, h.cardCode) ? 0 : CARDS[h.cardCode]?.runFacts?.firstInstallDraws ?? 0), 0);
+  return effectDrawWorth(state, cards, grip.length - 1, clicks - (state.activeRun ? 0 : 1));
 }
 
 /** A program of the grip installed at an ice met in a run. */

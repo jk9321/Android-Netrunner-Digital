@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
+import { effectDrawWorth } from '../src/ai/effectDraw';
 import { evaluate } from '../src/ai/evaluate';
 import { inDecision } from '../src/ai/handValues';
 import { iceWorth } from '../src/ai/iceValues';
@@ -10,7 +11,6 @@ import { GameRunner } from '../src/ai/playout';
 import { P, asSide } from '../src/ai/pricing';
 import { runLine } from '../src/ai/runner/runLine';
 import { plannedFetch } from '../src/ai/runner/runInstall';
-import { cardRate } from '../src/ai/valueModel';
 import { GameAction, GameState, activePrompt, cardDef, createInitialGameState, executeAction, findCardAnywhere, getLegalActions, hasKeyword } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 
@@ -144,7 +144,8 @@ describe('a program of the grip installed during a run', () => {
     const { s, ice, use } = met.find(m => m.b.runner.stack.length < m.s.runner.stack.length)!;
     const later = structuredClone({ ...s, turnFlags: { ...s.turnFlags, 'first:34023': 1 } });
     const without = asked(later, 'runner', () => gripUse(later, ice)!);
-    expect(use.worth - without.worth).toBeCloseTo(asked(s, 'runner', () => cardRate(s, 'runner', 'now')), 5);
+    expect(use.worth - without.worth).toBeCloseTo(asked(s, 'runner', () => effectDrawWorth(s, 1, s.runner.grip.length - 1, s.runner.clicks)), 5);
+    expect(use.worth).toBeGreaterThan(without.worth);
   });
 
   it("is not offered again once used, in this run or the turn's next", () => {
