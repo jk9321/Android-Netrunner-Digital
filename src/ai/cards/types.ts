@@ -308,9 +308,10 @@ export interface TrashIce {
 /**
  * RunFacts.keptInstall: an installed card trashed to install one program `from` the stack or the heap, for `credits` and
  * `less` off the program's own cost; `trashProgram`: another installed program trashed as well, unless one was this turn.
+ * From the grip (Arissana), the card stays and does it once a turn.
  */
 export interface KeptInstall {
-  from: 'stack' | 'heap';
+  from: 'stack' | 'heap' | 'grip';
   credits: number;
   less: number;
   trashProgram?: true;

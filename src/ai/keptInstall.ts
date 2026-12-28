@@ -6,6 +6,7 @@ import { bestBreakPlan } from './breakPlans';
 import { CARDS, CARD_VALUES } from './cards';
 import type { KeptInstall } from './cards/types';
 import { breakerTypesNow, coverageLost } from './evaluate';
+import { heldWorth } from './handValues';
 import { usedUpPrice } from './iceCosts';
 import { K } from './params';
 import { P, runnerFrame } from './pricing';
@@ -16,7 +17,8 @@ import { plannedSubroutines } from './subroutineCosts';
  * An installed card kept to fetch a program once the ice is known (RunFacts.keptInstall: Self-modifying Code, Simulchip).
  * This file owns what such a card opens: the program it would fetch for one rezzed ice, and what the fetch and the break
  * after it take. Read by
- *  - the standing ice price (iceValues.ts iceWorthOf), for the ONE ice the kept cards save most on (keptIce), and
+ *  - the standing ice price (iceValues.ts iceWorthOf), for the ONE ice the kept cards save most on (keptIce), beside one
+ *    for each trojan in the grip that a breaker on the table needs on the ice (openedIce), and
  *  - the walk (WalkBoard.kept), as a way past an ice whose credits are paid and whose card is gone after it.
  * The run then plays the planned fetch at that ice (runner/runInstall.ts).
  *
@@ -49,7 +51,7 @@ export function changesIce(state: GameState, ice: CardInstance, card: CardInstan
  * Runner's to know as a set; in the Corp's decision the grip's are among them, so its read is the same whichever of the
  * two holds a card.
  */
-const reach = (state: GameState, from: KeptInstall['from']): CardInstance[] =>
+const reach = (state: GameState, from: 'stack' | 'heap'): CardInstance[] =>
   memo(state, `keptReach:${from}`, () => {
     const { heap, stack, grip } = state.runner;
     const pool = from === 'heap' ? heap : runnerFrame() ? stack : [...stack, ...grip];
@@ -66,60 +68,126 @@ const trashPrice = (state: GameState, card: CardInstance): number => coverageLos
 
 const memoryOf = (card: CardInstance): number => cardDef(card).memory_cost ?? 0;
 
+/** The installed programs that may be trashed for an install at `ice`, the cheapest to lose first: none on this server's ice. */
+function losable(state: GameState, ice: CardInstance): CardInstance[] {
+  const route = new Set(findInstalledCorpCard(state, ice.instanceId)?.server.ice.map(i => i.instanceId));
+  return state.runner.rig.programs.filter(p => !route.has(p.hostedOnId ?? '')).sort((a, b) => trashPrice(state, a) - trashPrice(state, b));
+}
+
+/**
+ * Getting past `ice` with `found` installed at it for `fetch` credits, or undefined: it doesn't, or can't be paid for.
+ * `spent`: the installed card that fetches it, gone with it; `trashes`: what may be trashed for it, cheapest first: the
+ * first that leaves the memory and a way through is taken. Nothing dearer than `most`.
+ */
+function useOf(state: GameState, ice: CardInstance, found: CardInstance, fetch: number, trashes: (CardInstance | undefined)[], spent?: CardInstance, most = Infinity): KeptUse | undefined {
+  const { rig } = state.runner;
+  if (fetch > state.runner.credits) return undefined;
+  const free = memoryLimit(state) - state.runner.memoryUnitsUsed + (spent && rig.programs.includes(spent) ? memoryOf(spent) : 0);
+  const load = CARDS[found.cardCode]?.installLoads;
+  const hosted = CARDS[found.cardCode]?.holdFacts?.breaksHostSubroutine;
+  const down: CardInstance = { ...found, isRezzed: true, faceUp: true, tokens: load ? { [load.counter]: load.n } : {}, hostedOnId: hasKeyword(found, 'trojan') ? ice.instanceId : undefined };
+  const left = Math.max(0, plannedSubroutines(state, ice).length - (hosted ? counters(down, hosted.counter) : 0));
+  for (const trash of trashes) {
+    if (free + (trash ? memoryOf(trash) : 0) < memoryOf(found) || (rig.programs.includes(found) && trash !== found)) continue;
+    const paid = fetch + (trash ? trashPrice(state, trash) : 0);
+    if (paid >= most) return undefined;
+    const board: GameState = {
+      ...state,
+      runner: {
+        ...state.runner,
+        credits: state.runner.credits - fetch,
+        rig: { ...rig, programs: [...rig.programs.filter(p => p !== spent && p !== trash), down], hardware: rig.hardware.filter(h => h !== spent) },
+      },
+    };
+    const plan = left ? bestBreakPlan(board, ice, left) : { credits: 0, value: 0 };
+    if (!plan || plan.credits > board.runner.credits) continue;
+    return { program: found, ...(trash ? { trash } : {}), credits: fetch + plan.credits, price: paid + plan.credits + plan.value };
+  }
+  return undefined;
+}
+
 /** The cheapest use of `card` that gets past `ice`, or undefined: none it can pay for. Once per board, card name and ice. */
 export function keptUse(state: GameState, ice: CardInstance, card: CardInstance): KeptUse | undefined {
   const fact = factOf(card);
-  if (!fact || !ice.isRezzed) return undefined;
+  if (!fact || fact.from === 'grip' || !ice.isRezzed) return undefined;
+  const from = fact.from;
   return memo(state, `keptUse:${card.cardCode}:${ice.instanceId}:${iceStrength(state, ice)}`, () => {
-    const { rig } = state.runner;
-    const subs = plannedSubroutines(state, ice).length;
-    const free = memoryLimit(state) - state.runner.memoryUnitsUsed + (rig.programs.includes(card) ? memoryOf(card) : 0);
     // The additional cost: none once a program was trashed this turn
     const pays = !!fact.trashProgram && !turnFlag(state, TurnFlag.programsTrashed);
-    const route = new Set(findInstalledCorpCard(state, ice.instanceId)?.server.ice.map(i => i.instanceId));
-    const payable = pays ? rig.programs.filter(p => p !== card && !route.has(p.hostedOnId ?? '')).sort((a, b) => trashPrice(state, a) - trashPrice(state, b)) : [];
+    const payable = pays ? losable(state, ice).filter(p => p !== card) : [];
     // The program trashed as the cost is in the heap by the time the card looks there
-    const names = new Set(reach(state, fact.from).map(c => c.cardCode));
-    const pool = [...reach(state, fact.from), ...payable.filter(p => !names.has(p.cardCode) && !!names.add(p.cardCode))];
-    let best: (KeptUse & { price: number }) | undefined;
+    const names = new Set(reach(state, from).map(c => c.cardCode));
+    const pool = [...reach(state, from), ...payable.filter(p => !names.has(p.cardCode) && !!names.add(p.cardCode))];
+    let best: KeptUse | undefined;
     for (const found of pool) {
       if (!changesIce(state, ice, found)) continue;
       const fetch = fact.credits + Math.max(0, (cardDef(found).cost ?? 0) - fact.less);
-      if (fetch > state.runner.credits) continue;
-      const load = CARDS[found.cardCode]?.installLoads;
-      const hosted = CARDS[found.cardCode]?.holdFacts?.breaksHostSubroutine;
-      const down: CardInstance = { ...found, isRezzed: true, faceUp: true, tokens: load ? { [load.counter]: load.n } : {}, hostedOnId: hasKeyword(found, 'trojan') ? ice.instanceId : undefined };
-      const left = Math.max(0, subs - (hosted ? counters(down, hosted.counter) : 0));
-      // The first program, cheapest to lose first, that leaves the memory and a way through
-      for (const trash of pays ? payable : [undefined]) {
-        if (free + (trash ? memoryOf(trash) : 0) < memoryOf(found) || (rig.programs.includes(found) && trash !== found)) continue;
-        const paid = fetch + (trash ? trashPrice(state, trash) : 0);
-        if (best && paid >= best.price) break;
-        const board: GameState = {
-          ...state,
-          runner: {
-            ...state.runner,
-            credits: state.runner.credits - fetch,
-            rig: { ...rig, programs: [...rig.programs.filter(p => p !== card && p !== trash), down], hardware: rig.hardware.filter(h => h !== card) },
-          },
-        };
-        const plan = left ? bestBreakPlan(board, ice, left) : { credits: 0, value: 0 };
-        if (!plan || plan.credits > board.runner.credits) continue;
-        const price = paid + plan.credits + plan.value;
-        if (!best || price < best.price) best = { program: found, ...(trash ? { trash } : {}), credits: fetch + plan.credits, price };
-        break;
-      }
+      const use = useOf(state, ice, found, fetch, pays ? payable : [undefined], card, best?.price);
+      if (use && (!best || use.price < best.price)) best = use;
     }
     return best;
   });
 }
+
+/** The trojans in the grip while a breaker that works only on the ice they are hosted on is installed (Umbrella); the Runner's own view. */
+export function handTrojans(state: GameState): CardInstance[] {
+  if (!runnerFrame()) return [];
+  const hosts = state.runner.rig.programs.flatMap(p => CARDS[p.cardCode]?.runFacts?.breaker?.worksOnIceHosting ?? []);
+  return hosts.length ? state.runner.grip.filter(c => cardDef(c).type_code === 'program' && hosts.some(w => hasKeyword(c, w))) : [];
+}
+
+/** Getting past `ice` with the program `card` of the grip installed at it, its worth in the hand not in the price. */
+const handUse = (state: GameState, ice: CardInstance, card: CardInstance): KeptUse | undefined =>
+  memo(state, `handUse:${card.cardCode}:${ice.instanceId}:${iceStrength(state, ice)}`, () => useOf(state, ice, card, cardDef(card).cost ?? 0, [undefined, ...losable(state, ice)]));
+
+/** Whether a card in play installs a program from the grip during a run, once a turn and for no click (Arissana). */
+const installsFromGrip = (state: GameState): boolean => {
+  const { identity, rig } = state.runner;
+  return [identity, ...rig.programs, ...rig.hardware, ...rig.resources].some(c => factOf(c)?.from === 'grip');
+};
+
+/**
+ * The rezzed ice the Runner's cards at hand are read as opening, each with the price of doing it, an ice counted as at
+ * most `stop`, against its `standing` price with the rig as it is: one for the kept cards (keptIce), then one for each
+ * trojan of the grip (handTrojans), the pair that saves most first. A trojan costs its install, the click and its worth
+ * in the hand; one a turn is installed in the run, without the click (installsFromGrip). At least a click is left to run.
+ */
+export function openedIce(state: GameState, stop: number, standing: (ice: CardInstance) => number): ReadonlyMap<string, number> {
+  const hand = handTrojans(state);
+  if (!hand.length && !keptCards(state).length) return NONE;
+  return memo(state, 'openedIce', () => {
+    const out = new Map<string, number>();
+    const first = keptIce(state, stop, standing);
+    if (first) out.set(first.id, first.price);
+    const click = P(K.click);
+    const pairs = hand.flatMap(card => {
+      const held = heldWorth(state, card, 'runner') + click;
+      return Object.values(state.corp.servers).flatMap(v => v.ice).flatMap(ice => {
+        if (!ice.isRezzed || out.has(ice.instanceId)) return [];
+        const now = standing(ice);
+        // The dearer question only where the install alone leaves something to save
+        const use = now > held + (cardDef(card).cost ?? 0) ? handUse(state, ice, card) : undefined;
+        return use && now > held + use.price ? [{ card, id: ice.instanceId, price: held + use.price, saves: now - held - use.price }] : [];
+      });
+    }).sort((a, b) => b.saves - a.saves);
+    const inRun = installsFromGrip(state) ? 1 : 0;
+    const used = new Set<CardInstance>();
+    for (const { card, id, price } of pairs) {
+      if (used.has(card) || out.has(id) || used.size >= state.runner.clicks - 1 + inRun) continue;
+      out.set(id, price - (used.size < inRun ? click : 0));
+      used.add(card);
+    }
+    return out;
+  });
+}
+const NONE: ReadonlyMap<string, number> = new Map();
 
 /**
  * The one rezzed ice the kept cards are read as opening, with the price of doing it: the ice they save most on, an ice
  * counted as at most `stop`, against its `standing` price with the rig as it is. One for all of them, because a card opens
  * one ice and is gone; undefined where they save nothing.
  */
-export function keptIce(state: GameState, stop: number, standing: (ice: CardInstance) => number): { id: string; price: number } | undefined {
+function keptIce(state: GameState, stop: number, standing: (ice: CardInstance) => number): { id: string; price: number } | undefined {
   const cards = keptCards(state);
   if (!cards.length) return undefined;
   return memo(state, 'keptIce', () => {
