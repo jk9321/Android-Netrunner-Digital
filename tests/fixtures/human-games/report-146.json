@@ -3393,6 +3393,10 @@
       "player": "corp"
     },
     {
+      "type": "PASS",
+      "player": "runner"
+    },
+    {
       "type": "GAIN_CREDIT",
       "player": "runner"
     },
@@ -3496,6 +3500,10 @@
       "player": "corp"
     },
     {
+      "type": "PASS",
+      "player": "runner"
+    },
+    {
       "type": "PLAY_OPERATION_OR_EVENT",
       "player": "runner",
       "cardInstanceId": "inst-95"
@@ -3548,6 +3556,10 @@
     {
       "type": "END_TURN",
       "player": "corp"
+    },
+    {
+      "type": "PASS",
+      "player": "runner"
     },
     {
       "type": "INSTALL_CARD",
@@ -3651,6 +3663,10 @@
     {
       "type": "END_TURN",
       "player": "corp"
+    },
+    {
+      "type": "PASS",
+      "player": "runner"
     },
     {
       "type": "RESOLVE_PROMPT",
