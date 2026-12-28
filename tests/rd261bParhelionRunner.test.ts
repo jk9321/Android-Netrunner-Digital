@@ -73,6 +73,9 @@ describe('R-261b item 5: Tsakhia "Bankhar" Gantulga', () => {
 
   it('guard: its first encounter there already come this turn, no swap, so no run gets in', () => {
     const s = palisadeBoard();
+    // (Botulus out of the deck: the Runner draws it, hosts it on the Palisade, and steals)
+    s.runner.stack = s.runner.stack.filter(c => c.cardCode !== BOTULUS);
+    s.runner.grip = s.runner.grip.filter(c => c.cardCode !== BOTULUS);
     tsakhia(s, 'remote1', true);
     startRunnerTurn(s);
     const { s: after, log } = turn(s);
