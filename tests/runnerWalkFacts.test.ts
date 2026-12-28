@@ -273,6 +273,7 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // The access trash price reads the Runner's trash rewards (accessPrices.ts trashGain): re-recorded, 2 of 127 move, both on
   // the one René "Loup" Arcemont board with his reward live (bug-report-4-turn13: R&D 4.42 -> 6.86, its rezzed root
   // upgrade now worth trashing; remote-2 0 -> 1.39)
+  // The Runner's own run averages (effectValues.ts RUNNER_PACE): re-recorded, 18 of 127 move, at most 0.17 either way
   // An installed asset's trash-or-leave price takes off no later trash (corpEffect's `left`): re-recorded, 4 of 127 move, the
   // remotes with a bare Humanoid Resources (bug-report-2-turn17 2.07 -> 3.77, humanoid-resources-idle 2.27 -> 4.04)
   // The scored agenda's own damage and Neurospike after a score in the damage clock (damageClock.ts scoreKinds): re-recorded,

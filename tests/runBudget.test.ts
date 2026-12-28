@@ -3,7 +3,7 @@ import { HeuristicRunnerAI } from '../src/ai';
 import { serverValue } from '../src/ai/breachWorth';
 import { creditsAhead } from '../src/ai/iceCosts';
 import { runRank } from './helpers/pricing';
-import { PACE } from '../src/ai/effectValues';
+import { RUNNER_PACE } from '../src/ai/effectValues';
 import { GameState, activePrompt, executeAction } from '../src/core';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, runIntoFirstIce, startRunnerTurn } from './helpers';
 
@@ -98,11 +98,11 @@ describe('Runner AI and Manegarm Skunkworks (rules 6.9.4g, 1.16.11b)', () => {
   it('with strong installs in hand at a slow run pace, the run ends before Manegarm under round 1 (round 0: paid with the clicks; the walk; the fenced block kept them, untangle U1c)', () => {
     // Carmen and Marjanah in grip: 2 clicks buy more than one early R&D access.
     // Checked at a slower run pace (fewer, less successful runs): at the measured pace the access wins
-    const pace = PACE as unknown as Record<string, number>;
+    const pace = RUNNER_PACE as unknown as Record<string, number>;
     const saved = { ...pace };
     Object.assign(pace, { runs: 0.9, success: 0.6, hqShare: 0.3, rdShare: 0.35, remoteShare: 0.35 });
     try {
-      // A game id of its own: the value caches are keyed by game id and pricing context, not by PACE, so the earlier
+      // A game id of its own: the value caches are keyed by game id and pricing context, not by RUNNER_PACE, so the earlier
       // tests' entries for the same game (priced at the measured pace) would be served here
       const start = manegarmGame(5, 7);
       start.id = `${start.id}:slow-pace`;

@@ -61,6 +61,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'scoreChance:handChances': 'NONE: the chance the Corp\'s next hand holds one of some codes (the pool and the marks: facts)',
   'scoreChance:reachesBySpare': 'NONE: how far a turn can advance on a board (public counters and money, the pool: facts)',
   'effectValues:PACE': 'NONE: measured rates (derived in part 0), never written',
+  'effectValues:RUNNER_PACE': 'NONE: measured rates (the self-play recount), never written',
   'effectValues:ICE_PASS': 'NONE: measured pass rates (odds re-count), never written',
   'effectValues:NO_HIT': STATIC,
   'evaluate:ICE_TYPES': STATIC,

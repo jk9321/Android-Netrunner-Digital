@@ -52,8 +52,9 @@ describe('R-239: a free card-begun run that buys nothing is not offered', () => 
     // (hand group x1.41), above 0 (below 0 at round 0); the pin is Hannah's run cut, and a click action the pick. Learned
     // round 2 (triage V): 0.87 under the round 2 table. Zone odds (hiddenPool.ts zoneAgendas): 0.53; re-counted run
     // pace: 0.07; the played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): 0.20; R-476 (the pool's
-    // odds for HQ and R&D, hiddenPool.ts zoneAgendaOdds; HQ's one card is in truth no agenda): 0.83
-    expect(ranked[0].score).toBeCloseTo(0.8300, 3);
+    // odds for HQ and R&D, hiddenPool.ts zoneAgendaOdds; HQ's one card is in truth no agenda): 0.83; the Runner's own run
+    // averages (effectValues.ts RUNNER_PACE): 0.81
+    expect(ranked[0].score).toBeCloseTo(0.8090, 3);
     // The full grip (R-D Part 5): Hannah's run stays cut, and Clean Getaway is the pick, above 0
     const full = rank(structuredClone(board.state));
     expect(full.find(r => same(r.action, hannah))?.score).toBe(-Infinity);
@@ -62,22 +63,21 @@ describe('R-239: a free card-begun run that buys nothing is not offered', () => 
     // Learned round 1 part 7 (triage V #21): still the pick, scoring -0.48 under the shipped round 1 table (above 0 at round 0);
     // learned round 2 (triage V): -0.04; zone odds: -0.38; re-counted run pace: -0.84; the played cards weighing in the HQ
     // count (hiddenPool.ts PLAYED_CARDS_WEIGHT): -0.71; R-476 (the pool's odds for HQ and R&D): -0.08; R-472 (every unseen
-    // Archives card at the open Archives share): 0.06
-    expect(full[0].score).toBeCloseTo(0.0645, 3);
+    // Archives card at the open Archives share): 0.06; the Runner's own run averages: 0.04
+    expect(full[0].score).toBeCloseTo(0.0434, 3);
   });
 
   // The rezzed Regolith is worth what it still pays the Corp at the wait (corpCardWorth reads payoutWorth): three takes
-  // left (9 credits) are the fewest that pay for the 3-credit trash. At 9 the run is kept and worth its 0.825, but under
-  // the pool's odds for HQ and R&D (hiddenPool.ts zoneAgendaOdds) the draw prices 0.830 and edges it: a near tie the cut
-  // does not decide
-  it('the twin with a breach worth something keeps the run: the pick at Regolith 12, kept second at 9 a hair under the draw', () => {
+  // left (9 credits) are the fewest that pay for the 3-credit trash. At 9 the run is kept at its 0.825, a hair over the
+  // draw's 0.809: a near tie the cut does not decide
+  it('the twin with a breach worth something keeps the run: the pick at Regolith 12, and at 9 a hair over the draw', () => {
     const ranked = rank(withRegolith(12));
     expect(same(ranked[0].action, hannah), 'Regolith 12').toBe(true);
     expect(ranked[0].score).toBeGreaterThan(0);
     const at9 = rank(withRegolith(9));
-    expect(at9[0].action.type, 'Regolith 9').toBe('DRAW_CARD');
-    expect(same(at9[1].action, hannah), 'Regolith 9').toBe(true);
-    expect(at9[1].score).toBeCloseTo(0.825, 3);
+    expect(same(at9[0].action, hannah), 'Regolith 9').toBe(true);
+    expect(at9[0].score).toBeCloseTo(0.825, 3);
+    expect(at9[1].action.type, 'Regolith 9').toBe('DRAW_CARD');
   });
 
   it('the control: a card-begun run that spends a click keeps its negative score (the cut reads spendsClick)', () => {
@@ -176,15 +176,12 @@ describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
   // the run go (as the Corp's own rerun gate keeps LEO, F195). The rerun after a card-begun run stays pinned by 6b and
   // rdPart5Payoff P3, on boards where LEO's end is still the worst case
   const letGo = (l: { line: { kind: string; what?: string; choice?: unknown }[] }) => l.line.some(x => x.kind === 'corp' && x.what === 'stop' && x.choice === 'x');
-  // Learned round 2 (pin-gate triage D): under the Runner's round 2 table Alarm Clock's free HQ run is taken on this board
-  // again (round 0's answer; round 1 declined it: clicks and access were worth less than draws); the yes line's shape
-  // stays pinned. R-476 (HQ at the pool's odds, hiddenPool.ts zoneAgendaOdds, 0.30 a card): the yes line's breach
-  // (2.80) no longer pays for its click (2.81), so the answer is no by 0.008; the line's shape is unchanged. In truth HQ
-  // holds 3 agendas in its 5 cards here (R&D 2 of 12), so yes is the better answer, in 1 and in its twin 2: a change that
-  // brings it back is an improvement, not a failure
-  it('1. aln815-T14 (Brân alone on HQ): no by a hair at the pool\'s odds, and the yes line is bypass, the Corp lets the run go (part 2), the breach', () => {
+  // Alarm Clock's free HQ run is taken on this board and in its twin 2, by a hair: at the pool's odds (hiddenPool.ts
+  // zoneAgendaOdds, 0.30 a card) the yes line's breach just pays for its click. In truth HQ holds 3 agendas in its 5 cards
+  // here (R&D 2 of 12), so yes is the better answer
+  it('1. aln815-T14 (Brân alone on HQ): yes by a hair at the pool\'s odds, and the yes line is bypass, the Corp lets the run go (part 2), the breach', () => {
     const f = load<Hunt>('aln815-T14-n');
-    expect(answer(f)).toBe('no');
+    expect(answer(f)).toBe('yes');
     const l = yesLine(f.state);
     expect(l.reaches).toBe(true);
     expect(l.end?.reran).toBeUndefined();
@@ -192,10 +189,10 @@ describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
     expect(letGo(l)).toBe(true);
   }, 300_000);
 
-  it('2. its twin with LEO spent: no as in 1 (R-476), and the yes line is the line with no stoppers read', () => {
+  it('2. its twin with LEO spent: yes as in 1, and the yes line is the line with no stoppers read', () => {
     const f = load<Hunt>('aln815-T14-n');
     const s = { ...f.state, turnFlags: { ...f.state.turnFlags, [LEO]: 1 } };
-    expect(answer({ ...f, state: s })).toBe('no');
+    expect(answer({ ...f, state: s })).toBe('yes');
     const p = activePrompt(s)!;
     const after = simulate(s, { type: 'RESOLVE_PROMPT', player: 'runner', promptId: p.id, choice: { kind: 'effect_choice', optionId: 'yes' } } as GameAction)!;
     const a = inDecision(after, 'runner', () => runLine(after, 'hq', {}));

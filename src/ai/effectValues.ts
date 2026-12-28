@@ -41,7 +41,12 @@ import { K } from './params';
  * How often things happen, per Runner turn, in self-play. Measured averages,
  * not guesses (Jeff's rule): runs, shares, success, breaches, trashes and program installs from scripts/odds-recount.ts on tag archive/ai-odds-recount;
  * agenda events, rezzes, ice in hand and draws from older counts (scripts/pace.ts, the behaviour logs).
- * Re-measure after every Corp or Runner AI change.
+ * Two rows, read through pace() by the side that decides:
+ *  - RUNNER_PACE, the Runner's: what this Runner does in self-play. It prices its own cards by its own habits.
+ *  - PACE, the Corp's (and the read outside a decision): it guards against people too, who run HQ more than this Runner
+ *    does, most of all an HQ with no ice. One average can't say that, so the Runner's row is not the Corp's: read by the
+ *    Corp, it takes ice off HQ.
+ * Re-measure RUNNER_PACE after every big Runner change.
  */
 export const PACE = {
   /**
@@ -73,9 +78,47 @@ export const PACE = {
   /** Turns the Runner installs a program (24.1%, same count), and has ice in hand (Corp; older count). */
   programInstalls: 0.24,
   iceInHand: 0.6,
-  /** Times the Runner clicks to draw on a turn it draws at all. */
+  /** Turns the Runner clicks to draw, and its draws by click a turn. */
   drawTurns: 0.7,
+  draws: 0.7,
 };
+type Pace = Readonly<typeof PACE>;
+
+/**
+ * The Runner's row: 924 Standard-pool self-play games, 11,046 Runner turns, every open Runner list (scripts/odds-recount.ts;
+ * /mnt/project-files/netrunner-ai/runner-rework/r-d/r505/result.md). A draw is by click: on 61% of turns, 0.84 a turn.
+ */
+export const RUNNER_PACE: { -readonly [K in keyof Pace]: number } = {
+  runs: 1.23,
+  hqShare: 0.24,
+  rdShare: 0.26,
+  archivesShare: 0.08,
+  remoteShare: 0.41,
+  success: 0.86,
+  facedownBreach: 0.155,
+  stealOrTrash: 0.34,
+  paidTrashes: 0.21,
+  agendaEvents: 0.41,
+  rezzes: 0.35,
+  programInstalls: 0.24,
+  iceInHand: 0.6,
+  drawTurns: 0.61,
+  draws: 0.84,
+};
+
+/** The measured rates as the deciding side reads them. */
+export const pace = (): Pace => (runnerFrame() ? RUNNER_PACE : PACE);
+
+/**
+ * How often the Runner breaches Archives on a turn that starts with `cards` facedown cards there. The Runner's row by the
+ * pile (same count: 9% of turns with 1 card, 45% with 7 or more; RUNNER_PACE.facedownBreach is the average); the Corp's flat.
+ */
+export function facedownBreach(cards: number): number {
+  if (!runnerFrame()) return PACE.facedownBreach;
+  if (cards >= 7) return 0.45;
+  if (cards >= 5) return 0.33;
+  return [0.09, 0.09, 0.12, 0.17, 0.25][cards];
+}
 
 /**
  * Virus counters sit until the Runner cashes them and a purge wipes them
@@ -92,7 +135,7 @@ export const virusWait = (): number => P(K.payoutClickWait) * P(K.virusWait);
  */
 export function conduitCounterWorth(state: GameState): number {
   let runsLeft = 0;
-  for (let t = 1; t < Math.max(2, turnsLeft(state)); t++) runsLeft += PACE.runs * PACE.rdShare * runSuccess(state, 'rd') * P(K.lockdown) ** (t - 1);
+  for (let t = 1; t < Math.max(2, turnsLeft(state)); t++) runsLeft += pace().runs * pace().rdShare * runSuccess(state, 'rd') * P(K.lockdown) ** (t - 1);
   return accessWorth(state, 'rd') * Math.min(4, runsLeft) * virusWait();
 }
 
@@ -158,7 +201,7 @@ export function runSuccess(state: GameState, serverId: string): number {
   state = laterTurns(heldStocked(state)); // A standing input, read on the Runner's next turn (one rezBudget per board)
   const server = state.corp.servers[serverId];
   // Pricing the ice can come back here (a subroutine that trashes a card prices the rig): the guess, inside
-  if (!server || pricingIce()) return PACE.success;
+  if (!server || pricingIce()) return pace().success;
   return memo(state, 'runSuccess:' + serverId, () => {
     // The rez budget outside the guard: the same memo entry the leaf's ice pricing already filled
     const ice = ownIce(state, server);
@@ -384,7 +427,7 @@ function installedBoard(state: GameState, server: ServerState): GameState {
 export function stealOdds(state: GameState, serverId: string, run = runRate(serverId), income?: number): number {
   state = laterTurns(heldStocked(state)); // The Runner's next turn, the clicks it will have (not this turn's)
   const server = state.corp.servers[serverId];
-  if (!server || pricingIce()) return run * PACE.success;
+  if (!server || pricingIce()) return run * pace().success;
   const coming = income ?? memo(state, 'runnerMoney', () => runnerMoney(state));
   return memo(state, `stealOdds:${serverId}:${run}:${coming}`, () => {
     const ice = ownIce(state, server);
@@ -399,13 +442,13 @@ export function stealOdds(state: GameState, serverId: string, run = runRate(serv
 }
 
 /** Successful runs a turn on the centrals, by the share of runs each gets. */
-export const centralSuccess = (state: GameState): number => PACE.hqShare * runSuccess(state, 'hq') + PACE.rdShare * runSuccess(state, 'rd');
+export const centralSuccess = (state: GameState): number => pace().hqShare * runSuccess(state, 'hq') + pace().rdShare * runSuccess(state, 'rd');
 
 /** Average success of a run anywhere (remotes at their typical share). */
 export function anySuccess(state: GameState): number {
   const remotes = Object.values(state.corp.servers).filter(s => s.isRemote);
   const remote = remotes.length ? Math.max(...remotes.map(s => runSuccess(state, s.id))) : runSuccess(state, 'hq');
-  return centralSuccess(state) + PACE.remoteShare * remote;
+  return centralSuccess(state) + pace().remoteShare * remote;
 }
 
 /**
@@ -610,15 +653,15 @@ export function rootSlot(state: GameState, card: CardInstance): RootSlot | undef
  * runs on a server they don't sit in (Stowaway's host ice).
  */
 export function runShare(state: GameState, serverId: string, self?: string): number {
-  if (serverId === 'hq') return PACE.hqShare;
-  if (serverId === 'rd') return PACE.rdShare;
+  if (serverId === 'hq') return pace().hqShare;
+  if (serverId === 'rd') return pace().rdShare;
   const servers = Object.values(state.corp.servers);
   const server = servers.find(s => s.id === serverId);
   if (!server) return 0;
   const guarded = server.root.some(c => c.instanceId !== self);
-  if (serverId === 'archives') return state.corp.archives.faceUp.length + state.corp.archives.faceDown.length > 0 || guarded ? PACE.archivesShare : 0;
+  if (serverId === 'archives') return state.corp.archives.faceUp.length + state.corp.archives.faceDown.length > 0 || guarded ? pace().archivesShare : 0;
   if (!guarded) return 0;
-  return PACE.remoteShare / servers.filter(s => s.isRemote && s.root.length > 0).length;
+  return pace().remoteShare / servers.filter(s => s.isRemote && s.root.length > 0).length;
 }
 
 /** runShare of the server whose root holds `card` (itself not counted as something to run for); 0 out of a root. */

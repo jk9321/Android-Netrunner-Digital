@@ -113,11 +113,14 @@ describe('Audrey v2: every access trash places a virus counter', () => {
     expect(trashAt(on.s, on.id).used).toEqual([AUDREY]);
   });
   it('turns a Clearinghouse trash from a pass into a take', () => {
-    expect(trashAt(board(CLEARINGHOUSE, false).s, board(CLEARINGHOUSE, false).id).net).toBe(0);
-    const on = board(CLEARINGHOUSE, true);
+    // 9 credits: at 10 the trash is worth a hair more than its cost without her
+    const at = purse(9, 2);
+    const [off, on] = [board(CLEARINGHOUSE, false), board(CLEARINGHOUSE, true)];
+    for (const { s } of [off, on]) s.runner.credits = 9;
+    expect(trashAt(off.s, off.id, at).net).toBe(0);
     const plain = inDecision(on.s, 'runner', () => corpCardValue(findCardAnywhere(on.s, on.id)!, on.s, 'runner', true) - creditCost(on.s, 3));
     expect(plain).toBeLessThan(0); // still a pass without the counter
-    expect(trashAt(on.s, on.id).net).toBeGreaterThan(0.5);
+    expect(trashAt(on.s, on.id, at).net).toBeGreaterThan(0.5);
   });
 });
 

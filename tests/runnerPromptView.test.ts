@@ -52,7 +52,9 @@ function portsOf(s: GameState, memory: [string, string][]): prompt.PromptViewPor
   runner.memory = mem;
   return { view: runnerDecisionView(s, mem), slots: x => runnerUnknownSlots(x, mem), memory: mem, answer: x => answerPrompt(x, 'runner', mem) };
 }
-const answerOf = (s: GameState, memory: [string, string][]) => JSON.stringify(prompt.honestPromptAnswer(s, portsOf(s, memory)));
+/** The answer as the Runner's own decision gives it (its prices are read in its frame). */
+const answer = (s: GameState, memory: [string, string][]) => asSide('runner', () => prompt.honestPromptAnswer(s, portsOf(s, memory)));
+const answerOf = (s: GameState, memory: [string, string][]) => JSON.stringify(answer(s, memory));
 
 /**
  * The answer on 12 other deals of the same knowledge (runnerReply.ts guessRunnerView samples 4096..4107, as step 0.2
@@ -110,7 +112,7 @@ describe('the Runner answers its prompts on the honest view (B3 commit 2)', () =
         for (const id of prompt.promptInPlaceIds(fx!.state)) expect(view.runner.stack.findIndex(c => c.instanceId === id)).toBe(fx!.state.runner.stack.findIndex(c => c.instanceId === id));
       });
       it('answers on the view, legal on the real state, and the same when what the Runner cannot see moves', () => {
-        const ans = prompt.honestPromptAnswer(fx!.state, portsOf(fx!.state, fx!.memory));
+        const ans = answer(fx!.state, fx!.memory);
         expect(ans.path).toBe('view');
         expect(isLegalAction(fx!.state, ans.action)).toBe(true);
         const moved = hiddenMoved(fx!);
@@ -123,11 +125,11 @@ describe('the Runner answers its prompts on the honest view (B3 commit 2)', () =
     });
   }
 
-  // Bar 3: the D2 Topan pin's board (tests/runnerPins.test.ts) answers Funhouse, inst-36, on every deal of the same knowledge
+  // Bar 3: the D2 Topan pin's board (tests/runnerPins.test.ts) answers Funhouse on R&D, inst-37, on every deal of the same knowledge
   it('D2 Topan host (deal 1581 T4) names its host, the same on 12 deals', () => {
     const fx = load('deal-1581-t4-topan-host');
-    expect(onTwelveDeals(fx)).toEqual({ [JSON.stringify(prompt.honestPromptAnswer(fx.state, portsOf(fx.state, fx.memory)).action)]: 12 });
-    expect(prompt.honestPromptAnswer(fx.state, portsOf(fx.state, fx.memory)).action).toMatchObject({ choice: { kind: 'effect_choice', optionId: 'inst-36' } });
+    expect(onTwelveDeals(fx)).toEqual({ [JSON.stringify(answer(fx.state, fx.memory).action)]: 12 });
+    expect(answer(fx.state, fx.memory).action).toMatchObject({ choice: { kind: 'effect_choice', optionId: 'inst-37' } });
   });
 
   it("MuslihaT's top card is the in-place class (its entry's promptShows)", () => {
@@ -141,14 +143,14 @@ describe('the Runner answers its prompts on the honest view (B3 commit 2)', () =
       expect(existsSync(path(kind)), `fixture ${kind}`).toBe(true);
       const fx = load(kind);
       expect(prompt.todayPathKind(fx.state)).toBe(why);
-      expect(prompt.honestPromptAnswer(fx.state, portsOf(fx.state, fx.memory)).path).toBe('today');
+      expect(answer(fx.state, fx.memory).path).toBe('today');
     });
   }
 
   it("muse-install (R-93's 'fetch' class) is answered on the honest view since F117", () => {
     const fx = load('muse-install');
     expect(prompt.todayPathKind(fx.state)).toBeNull();
-    expect(prompt.honestPromptAnswer(fx.state, portsOf(fx.state, fx.memory)).path).not.toBe('today');
+    expect(answer(fx.state, fx.memory).path).not.toBe('today');
   });
 
   it('a Corp decision never builds the honest view (Corp side condition 2)', { timeout: 120_000 }, () => {

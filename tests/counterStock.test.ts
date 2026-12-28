@@ -38,9 +38,10 @@ const runner = <T>(s: GameState, fn: () => T): T => asSide('runner', () => inDec
 
 describe('a counter stock (The Twinning, WAKE Implant)', () => {
   it('prices the last of a large stock near 0: it is never needed before the next counters come', () => {
-    for (const code of [TWINNING, WAKE]) {
-      const { s, card } = board(code, 8, true);
-      const [last, one] = runner(s, () => [counterSteps(s, card, 'power', 7, 1), counterWorth(s, card, 'power')]);
+    // WAKE Implant spends up to 3 on an R&D breach and gains 1 on an HQ run, so its stock runs down: 10 counters are large
+    for (const [code, held] of [[TWINNING, 8], [WAKE, 10]] as const) {
+      const { s, card } = board(code, held, true);
+      const [last, one] = runner(s, () => [counterSteps(s, card, 'power', held - 1, 1), counterWorth(s, card, 'power')]);
       expect(one, code).toBeGreaterThan(1);
       expect(last, code).toBeLessThan(0.05 * one);
     }

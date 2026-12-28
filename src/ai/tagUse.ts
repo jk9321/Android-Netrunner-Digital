@@ -5,7 +5,7 @@
  */
 import { CardInstance, GameState, SideCode } from '../core';
 import { agendaWorth } from './evaluate';
-import { PACE } from './effectValues';
+import { pace } from './effectValues';
 import { handSlots, damageWorth } from './damageClock';
 import { countersPlacedWorth } from './placedCounters';
 import { unseenIcePool } from './iceCosts';
@@ -104,7 +104,7 @@ export function tagRunWorth(state: GameState, viewer: SideCode, tags: number): n
       const maybe = pool.length ? (ice.filter(c => !c.isRezzed).length * pool.filter(c => c.cardCode === code).length) / pool.length : 0;
       const meet = Math.min(1, (copies + maybe) / ice.length);
       const step = damageWorth(state, hitAt(code, tags)) - damageWorth(state, hitAt(code, tagFloor(code)));
-      worth += meet * PACE.runs * Math.max(0, step);
+      worth += meet * pace().runs * Math.max(0, step);
     }
     return worth;
   });

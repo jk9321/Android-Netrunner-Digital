@@ -95,7 +95,9 @@ describe('Runner AI pins (known-failing until after main is pushed: the Runner r
   // NOT turned by the memory fix above: their fix is R-B's honest prompt view (the Runner answers on its own view with
   // the named cards in place).
   it("D2 (setup): each fixture's control answer is the one recorded in the fixture", () => {
-    expect(ask(TOPAN.state, TOPAN.memory)).toBe(JSON.stringify(TOPAN.played));
+    // The Topan fixture's recorded move hosts Botulus on HQ's inner ice (inst-36); the Runner runs R&D a little more often than
+    // HQ (effectValues.ts RUNNER_PACE), so its control answer is the Funhouse on R&D
+    expect(JSON.parse(ask(TOPAN.state, TOPAN.memory))).toMatchObject({ choice: { optionId: TOPAN_PICK } });
     // The Mutual Favor fixture's recorded move (inst-81, Carmen) comes from the base before the set-aside fix (rules 8.7.2,
     // 4.8.4: the found card waits set aside, not on top of the stack); after that fix the control answer was inst-78
     // (Buzzsaw), and since F117 (the install followed, the found card priced) it is inst-81 again: the pin below
@@ -114,7 +116,7 @@ describe('Runner AI pins (known-failing until after main is pushed: the Runner r
     const [x, y] = [TOPAN_PICK, TOPAN_OTHER].map(id => findCardAnywhere(b, id)!);
     [x.cardCode, y.cardCode] = [y.cardCode, x.cardCode];
     expect(ask(b, TOPAN.memory)).toBe(ask(TOPAN.state, TOPAN.memory));
-    // B3 commit 2, bar 3: a named answer, the host Funhouse (inst-36), as played; the same on 12 deals of the same
+    // B3 commit 2, bar 3: a named answer, the host Funhouse on R&D (inst-37); the same on 12 deals of the same
     // knowledge in tests/runnerPromptView.test.ts
     expect(JSON.parse(ask(TOPAN.state, TOPAN.memory))).toMatchObject({ choice: { optionId: TOPAN_PICK } });
   });
@@ -180,7 +182,7 @@ function recycled(inRoot: string, inRd: string): { afterRun: GameState; s: GameS
   return { afterRun: s, s: after, card, server };
 }
 
-const TOPAN_PICK = 'inst-36'; // the pick played (Funhouse, unrezzed)
+const TOPAN_PICK = 'inst-37'; // the pick (Funhouse, unrezzed, on R&D)
 const TOPAN_OTHER = 'inst-45'; // another named unrezzed ice of another title
 interface PinFixture {
   source: string;

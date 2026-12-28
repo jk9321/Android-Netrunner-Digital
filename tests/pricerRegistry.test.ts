@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest';
  */
 
 /** Measured tables (self-play or human counts). A new measured table joins this list. */
-const MEASURED_TABLES = ['PACE', 'ICE_PASS', 'ARCHIVES_CHOSEN_SHARE', 'BARE_REMOTE_AGENDA_SHARE', 'MEASURED_TURNS_LEFT', 'PAYOUT_RISK'];
+const MEASURED_TABLES = ['PACE', 'RUNNER_PACE', 'pace', 'ICE_PASS', 'ARCHIVES_CHOSEN_SHARE', 'BARE_REMOTE_AGENDA_SHARE', 'MEASURED_TURNS_LEFT', 'PAYOUT_RISK'];
 
 /**
  * Functions that read such a number and are named in neither doc, keyed `file:name` (path under src/ai, no .ts), each
@@ -63,7 +63,7 @@ const read = (path: string) => readFileSync(new URL(path, new URL('..', import.m
 /** params.ts and pricing.ts define the learned numbers and their frame; they are not readers. */
 const SKIP = new Set(['params.ts', 'pricing.ts']);
 const DECL = /^(?:export )?(?:default )?(?:abstract )?(?:async )?(?:function\*? (\w+)|(?:const|let) (\w+)\b|class (\w+))/;
-const NUMBER = new RegExp(`P\\(K\\.(\\w+)\\)|\\b(${MEASURED_TABLES.join('|')})\\b(?:\\.(\\w+))?`, 'g');
+const NUMBER = new RegExp(`P\\(K\\.(\\w+)\\)|\\b(${MEASURED_TABLES.join('|')})\\b(?:(?:\\(\\))?\\.(\\w+))?`, 'g');
 const strip = (s: string) =>
   s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '').replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, "''");
 
