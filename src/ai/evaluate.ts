@@ -733,10 +733,15 @@ function agendaBudgets(state: GameState, viewer: SideCode): Map<string, { clicks
 /** The Corp's installed cards, as `viewer` can judge them: the Runner values facedown cards by the odds, not by what they are. */
 export function corpBoardValue(state: GameState, viewer: SideCode): number {
   let value = 0;
+  const priced = new Map<string, number>();
   let odds: ReturnType<typeof hiddenCardOdds> | undefined;
   const budgets = agendaBudgets(state, viewer);
   for (const server of Object.values(state.corp.servers)) {
-    for (const ice of server.ice) value += iceWorth(state, ice, viewer);
+    for (const ice of server.ice) {
+      const worth = iceWorth(state, ice, viewer);
+      priced.set(ice.instanceId, worth);
+      value += worth;
+    }
     for (const card of server.root) {
       if (viewer === 'runner' && hiddenFromRunner(card)) {
         odds ??= hiddenCardOdds(state);
@@ -751,7 +756,7 @@ export function corpBoardValue(state: GameState, viewer: SideCode): number {
       else value += corpCardValue(card, state, viewer);
     }
   }
-  return value + paidOnIce(state, viewer) + archivedAgendasValue(state, viewer) - hqAgendasExposure(state, viewer) - remoteAgendasExposure(state, viewer, budgets);
+  return value + paidOnIce(state, viewer, priced) + archivedAgendasValue(state, viewer) - hqAgendasExposure(state, viewer) - remoteAgendasExposure(state, viewer, budgets);
 }
 
 /**

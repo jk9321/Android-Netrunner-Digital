@@ -236,17 +236,22 @@ function onIceCards(state: GameState, side: SideCode): CardInstance[] {
 const ownOnIce = (state: GameState, card: CardInstance, viewer: SideCode): number =>
   cardDef(card).side_code === 'corp' ? corpCardValue(card, state, viewer) : RATES.rigCardScale * runnerCardValue(card.cardCode, state, card);
 
+/** Prices already worked out for the installed ice of one board and view, by instance (corpBoardValue's own loop). */
+type IcePrices = ReadonlyMap<string, number>;
+
 /** The installed ice as `viewer` prices it (iceWorth) on the board without the installed cards `gone`. */
-function iceWithout(state: GameState, gone: readonly CardInstance[], viewer: SideCode): number {
+function iceWithout(state: GameState, gone: readonly CardInstance[], viewer: SideCode, priced?: IcePrices): number {
+  const total = (board: GameState) => Object.values(board.corp.servers).reduce((n, s) => s.ice.reduce((m, c) => m + (board === state && priced?.get(c.instanceId) || iceWorth(board, c, viewer)), n), 0);
+  if (!gone.length) return total(state);
   return memo(state, `iceWithout:${gone.map(c => c.instanceId).join()}:${viewer}`, () => {
     const stays = (c: CardInstance) => !gone.some(x => x.instanceId === c.instanceId);
     const rig = state.runner.rig;
-    const board: GameState = !gone.length ? state : {
+    const board: GameState = {
       ...state,
       runner: { ...state.runner, rig: { ...rig, programs: rig.programs.filter(stays), hardware: rig.hardware.filter(stays), resources: rig.resources.filter(stays) } },
       corp: { ...state.corp, servers: Object.fromEntries(Object.entries(state.corp.servers).map(([id, s]) => [id, s.root.every(stays) ? s : { ...s, root: s.root.filter(stays) }])) },
     };
-    return Object.values(board.corp.servers).reduce((n, s) => s.ice.reduce((m, c) => m + iceWorth(board, c, viewer), n), 0);
+    return total(board);
   });
 }
 
@@ -254,11 +259,11 @@ function iceWithout(state: GameState, gone: readonly CardInstance[], viewer: Sid
  * What one side's cards acting on ice (onIceCards) pay by their entries (`entries`) and by what the ice's price moves by in
  * their owner's favour (`ice`); `but`: with that one of them gone already.
  */
-function onIceParts(state: GameState, side: SideCode, viewer: SideCode, but?: CardInstance): { entries: number; ice: number } {
+function onIceParts(state: GameState, side: SideCode, viewer: SideCode, but?: CardInstance, priced?: IcePrices): { entries: number; ice: number } {
   const cards = onIceCards(state, side);
   const kept = cards.filter(c => c.instanceId !== but?.instanceId);
   if (!kept.length) return { entries: 0, ice: 0 };
-  const moved = iceWithout(state, cards, viewer) - iceWithout(state, but ? [but] : [], viewer);
+  const moved = iceWithout(state, cards, viewer) - iceWithout(state, but ? [but] : [], viewer, but ? undefined : priced);
   return { entries: kept.reduce((n, c) => n + ownOnIce(state, c, viewer), 0), ice: Math.max(0, side === 'runner' ? moved : -moved) };
 }
 
@@ -269,9 +274,9 @@ function onIceParts(state: GameState, side: SideCode, viewer: SideCode, but?: Ca
  * of the ice's terms (evaluate.ts corpBoardValue), so an in-run answer leaves both out (promptOutcome.ts walkBoardTerms).
  * What losing a Runner card costs past its entry: heldRelief.
  */
-export function paidOnIce(state: GameState, viewer: SideCode): number {
+export function paidOnIce(state: GameState, viewer: SideCode, priced?: IcePrices): number {
   const paid = (side: SideCode) => {
-    const { entries, ice } = onIceParts(state, side, viewer);
+    const { entries, ice } = onIceParts(state, side, viewer, undefined, priced);
     return Math.min(entries, ice);
   };
   return paid('runner') - paid('corp');
