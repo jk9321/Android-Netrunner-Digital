@@ -134,7 +134,7 @@ export function keptUse(state: GameState, ice: CardInstance, card: CardInstance)
 
 /** The trojans in the grip while a breaker that works only on the ice they are hosted on is installed (Umbrella); the Runner's own view. */
 export function handTrojans(state: GameState): CardInstance[] {
-  if (!runnerFrame()) return [];
+  if ((globalThis as any).noHand || !runnerFrame()) return [];
   const hosts = state.runner.rig.programs.flatMap(p => CARDS[p.cardCode]?.runFacts?.breaker?.worksOnIceHosting ?? []);
   return hosts.length ? state.runner.grip.filter(c => cardDef(c).type_code === 'program' && hosts.some(w => hasKeyword(c, w))) : [];
 }
@@ -150,7 +150,7 @@ const installsFromGrip = (state: GameState): CardInstance | undefined => {
 };
 /** installsFromGrip, its use of the turn not spent; the Runner's own view. */
 export function gripInstaller(state: GameState): CardInstance | undefined {
-  const card = runnerFrame() ? installsFromGrip(state) : undefined;
+  const card = runnerFrame() && !(globalThis as any).noGrip ? installsFromGrip(state) : undefined;
   return card && !loweringSpent(state, card) ? card : undefined;
 }
 /** The board with the turn's use of `card` spent. */
