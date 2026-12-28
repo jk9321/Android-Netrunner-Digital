@@ -73,9 +73,11 @@ export interface CardScript {
    * ask firstThisTurn (engine/triggers.ts).
    */
   firstEachTurn?: TriggerMatchers;
+  /** How many "once per turn" abilities this permanent marks used under onceKey(card, 0..n-1) (cardEffects.ts useOncePerTurn). */
+  oncePerTurnSlots?: number;
   /**
-   * For once-per-turn / first-each-turn permanents tracked outside `firstEachTurn` or `abilities[].oncePerTurn`
-   * (e.g. DZMZ Optimizer, Docklands Pass, Synchrocyclotron, Carnivore, Afterimage), returns true once spent this turn.
+   * For first-each-turn permanents that read a count of their own, outside `firstEachTurn`, `oncePerTurnSlots` and
+   * `abilities[].oncePerTurn` (DZMZ Optimizer, Docklands Pass, Synchrocyclotron, Tsakhia): true once spent this turn.
    */
   turnLimitSpent?(state: GameState, card: Card): boolean;
   /** Abilities the controller can trigger on this active card (USE_ABILITY). */

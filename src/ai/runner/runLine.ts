@@ -113,6 +113,7 @@ export const endBoard = (ws: RunnerWalkState, kind: EndBoard['kind']): EndBoard 
   virus: ws.virus,
   power: ws.power,
   gone: ws.gone,
+  ...(ws.gripAt !== undefined ? { gripAt: ws.gripAt } : {}),
   bounced: ws.bounced,
   noSteal: ws.noSteal,
   labels: ws.labels,
@@ -126,7 +127,7 @@ export const endBoard = (ws: RunnerWalkState, kind: EndBoard['kind']): EndBoard 
 
 /** The end board's memo key: every field the worth reads (the fund too, the purse prices it apart; the ice rezzed; the Corp's cards lost; the redirect's destination). */
 export const endKey = (e: EndBoard): string =>
-  `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.programs}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}|${e.up}|${e.dest ?? ''}${e.lost ? `|l${e.lost}` : ''}${e.stop ? `|s${e.stop}${e.reran ? 'r' : ''}` : ''}`;
+  `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.programs}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}|${e.up}|${e.dest ?? ''}${e.gripAt ? `|i${e.gripAt}` : ''}${e.lost ? `|l${e.lost}` : ''}${e.stop ? `|s${e.stop}${e.reran ? 'r' : ''}` : ''}`;
 
 /** The memo key's tail of the marks: all of them, the damage, the no-steal mark and the labels each as they are. */
 export const marksTail = (ws: RunnerWalkState): string => `|${ws.pool}|${ws.damage},${ws.core},${ws.discard}|${ws.bounced}|${ws.noSteal ? 1 : 0}|${ws.labels}`;
@@ -357,7 +358,7 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   let prices: number[] | undefined;
   const takePrice = !own ? () => (prices ??= q.rig.map(c => lostCardPrice(state, c, 0, 0))) : undefined;
   // The grain the question is walked at, kept for its later passes (the line pass, the frame checks'
-  // search) as `tail` is: a walk over WALK_BUDGET is answered again with no rerun after a stop, and one over it again by
+  // search) as `tail` is: a walk over WALK_BUDGET is answered again without the install from the grip, then with no rerun after a stop, and one over it again by
   // the jack-out line; each a lower bound on the worth, counted (runFire), never a refusal. A server that already passed
   // it in this decision starts at the grain that answered then (overBudget)
   const grains = own ? null : grainsKept();
@@ -380,7 +381,7 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
         return keyed(A);
       } catch (e) {
         if (!(e instanceof WalkBudget) || grain === 'jack') throw e;
-        grain = grain ? 'jack' : 'noRerun';
+        grain = !grain && q.board.fromGrip ? 'noGrip' : !grain || grain === 'noGrip' ? 'noRerun' : 'jack';
         grains?.set(big, grain);
         runFire(grain === 'jack' ? 'walkJack' : 'walkCoarse');
       }

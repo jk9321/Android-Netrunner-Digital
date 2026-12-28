@@ -22,7 +22,10 @@ export function breakerScript(card: CardInstance): BreakerScript | undefined {
   return getCardScript(card.cardCode)?.breaker;
 }
 
-/** The ice's subtypes, including ones granted by programs hosted on it (Chromatophores) when `state` is given. */
+/**
+ * The ice's subtypes: with `state`, every one it has now, those the Runner's programs give it among them (a hosted
+ * Chromatophores, Pelangi for the encounter); without, only those it has by itself, printed or chosen as it was rezzed.
+ */
 export function iceSubtypes(ice: CardInstance, state?: GameState): IceSubtype[] {
   const granted: string[] = state
     ? state.runner.rig.programs.filter(p => p.hostedOnId === ice.instanceId).flatMap(p => getCardScript(p.cardCode)?.grantsIceSubtypes ?? [])

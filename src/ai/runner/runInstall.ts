@@ -70,8 +70,8 @@ export function heldInstallAnswer(state: GameState, prompt: Prompt, held: HeldIn
   return hit;
 }
 
-/** The boards the install `start` can leave at the ice `iceId`, each with the answers that led there; `cost`: the installed program to trash for it, where the asker has chosen. */
-function installBoards(state: GameState, start: GameAction, iceId: string, ahead: ReadonlySet<string>, cost?: string): { board: GameState; answers: InstallAnswer[] }[] {
+/** The boards the install `start` can leave at the ice `iceId`, each with the answers that led there; `plan`: the asker has chosen the installed program to trash for it, as its cost or for its memory, or that none is. */
+function installBoards(state: GameState, start: GameAction, iceId: string, ahead: ReadonlySet<string>, plan?: { trash?: string }): { board: GameState; answers: InstallAnswer[] }[] {
   const out: { board: GameState; answers: InstallAnswer[] }[] = [];
   const ice = findCardAnywhere(state, iceId)!;
   const allIce = new Set(Object.values(state.corp.servers).flatMap(s => s.ice.map(c => c.instanceId)));
@@ -91,8 +91,8 @@ function installBoards(state: GameState, start: GameAction, iceId: string, ahead
         const id = a.choice.cardInstanceIds[0];
         // An installed program picked is the ability's cost (Simulchip), else it is the program to install
         const pays = !!rig(id);
-        if (pays && cost && id !== cost) continue;
         const trash = [...(pays ? [id] : []), ...(a.choice.trashFirst ?? [])];
+        if (plan && trash.some(t => t !== plan.trash)) continue;
         const card = findCardAnywhere(board, id)!;
         if (trash.some(kept) || (!pays && !changesIce(board, ice, card))) continue;
         const key = pays ? '' : card.cardCode;
@@ -128,7 +128,7 @@ const iceAhead = (state: GameState, iceId: string): Set<string> => {
 export function plannedFetch(state: GameState, legal: GameAction[], iceId: string, fetch: { card: string; program: string; trash?: string }): RunInstall | undefined {
   for (const action of legal) {
     if (action.type !== 'USE_ABILITY' || action.cardInstanceId !== fetch.card) continue;
-    const hit = installBoards(state, action, iceId, iceAhead(state, iceId), fetch.trash).find(b => b.answers.some(a => a.card === fetch.program));
+    const hit = installBoards(state, action, iceId, iceAhead(state, iceId), fetch).find(b => b.answers.some(a => a.card === fetch.program));
     if (hit) return { action, answers: hit.answers };
   }
   return undefined;
@@ -151,7 +151,11 @@ export function runInstall(state: GameState, legal: GameAction[], memory: Runner
   let stay: { worth: number; rest: number } | undefined;
   for (const action of starts) {
     for (const { board, answers } of installBoards(state, action, iceId, ahead)) {
-      stay ??= { worth: scoreOutcome(state, state, 'runner', memory), rest: rest(without) };
+      if (!stay) {
+        const on = rest(without);
+        // The state's own rest of the run counts the planned use: going on without it is worth the run read without
+        stay = { worth: scoreOutcome(state, state, 'runner', memory) - (without === state ? 0 : rest(state) - on), rest: on };
+      }
       const with_ = rest(board);
       if (!(with_ > 0 && with_ - stay.rest > P(K.click))) continue;
       const ends = board.runner.rig.programs.filter(c => board.activeRun?.trashAtRunEnd.includes(c.instanceId) && !run.trashAtRunEnd.includes(c.instanceId));

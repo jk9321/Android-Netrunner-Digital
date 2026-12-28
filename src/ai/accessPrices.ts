@@ -1,7 +1,7 @@
 import { CardInstance, GameState, ServerState, cardDef, getCardDefinition, getCardScript, locateCorpCard } from '../core';
 import { runDestination } from '../core/engine/priority';
 import { encounteredIce } from '../core/engine/ice';
-import { TurnFlag, availableCredits, counters, trashCost, turnFlag } from '../core/engine/cardEffects';
+import { availableCredits, counters, trashCost } from '../core/engine/cardEffects';
 import { additionalRunCost, cannotStealOrTrash, cardBreachAccesses, stealCost } from '../core/engine/actions/run';
 import { forgetInHand, hiddenFromRunner, iceAtPosition, isAdvanceableCode } from '../core/engine/helpers';
 import { firstsThisTurn } from '../core/engine/triggers';
@@ -619,10 +619,10 @@ function trashHit(state: GameState, card: CardInstance, grip: number, tag: () =>
 export interface TrashGain { worth: number; credits: number; used: string[] }
 /**
  * The one owner of what trashing an accessed Corp card gives the Runner: each trashReward fact (cards/types.ts) on its
- * identity and its installed rig cards. A first-each-turn reward is live while the engine's own count is 0 (an 'access'
- * reward: the turn's access trashes, run.ts trashAccessedCard; a 'corpCard' one: firstsThisTurn of the card) and no earlier
+ * identity and its installed rig cards. A first-each-turn reward is live while the engine's own count of the
+ * card's condition is 0 (triggers.ts firstsThisTurn: Loup counts access trashes only, the others any trash) and no earlier
  * trash of this breach used it (`tolled`, the codes a breach's tolls and rewards used). Every reader prices a trash of a
- * card being accessed, so both kinds apply. Credits at gainWorth on the board after the trash is paid (`creditsAfter`),
+ * card being accessed, so both kinds (`on`) apply. Credits at gainWorth on the board after the trash is paid (`creditsAfter`),
  * the cards drawn at effectDrawWorth (`grip` at the access, `clicks` left), a counter at the step from the ones its card holds (counterSteps, V9).
  * Approximations: a reward this trash uses is not kept for a better trash later the same turn outside this breach; Loup
  * draws before a trash toll's damage (the engine fires trashed_on_access first), which trashHit prices at the grip before
@@ -638,8 +638,7 @@ function trashGain(state: GameState, creditsAfter: number, grip: number, clicks:
     const reward = runFactsOf(card.cardCode)?.trashReward;
     if (!reward) continue;
     if (reward.firstEachTurn) {
-      const count = reward.on === 'access' ? turnFlag(state, TurnFlag.accessTrashes) : firstsThisTurn(state, card.cardCode);
-      if (count > 0 || tolled?.has(card.cardCode)) continue;
+      if (firstsThisTurn(state, card.cardCode) > 0 || tolled?.has(card.cardCode)) continue;
       used.push(card.cardCode);
     }
     credits += reward.credits ?? 0;

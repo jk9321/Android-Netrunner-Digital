@@ -91,5 +91,5 @@ for (const i of picked.filter((_, k) => k % shards === shard).slice(0, max)) {
   while (d < base.moves.length && base.moves[d] === now.moves[d]) d++;
   const same = d === base.moves.length && d === now.moves.length;
   const held = HELD.has(corp.id) || HELD.has(runner.id);
-  console.log(JSON.stringify({ seed: from + i, same, base: base.out, new: now.out, ...(held ? { held } : { corp: corp.id, runner: runner.id, ...(same ? {} : { at: { t: base.turns[d], base: base.moves[d], new: now.moves[d] } }) }) }));
+  console.log(JSON.stringify({ seed: from + i, same, base: { ...base.out, ...(arg('moves', '') && !held ? { moves: base.moves.map(m => JSON.parse(m)) } : {}) }, new: { ...now.out, ...(arg('moves', '') && !held ? { moves: now.moves.map(m => JSON.parse(m)) } : {}) }, ...(held ? { held } : { corp: corp.id, runner: runner.id, ...(same ? {} : { at: { t: base.turns[d], base: base.moves[d], new: now.moves[d] } }) }) }));
 }

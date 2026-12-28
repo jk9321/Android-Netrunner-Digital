@@ -1,5 +1,6 @@
-import { CardInstance, GameAction, GameState, activePrompt, cardDef, getCardScript, getLegalActions, isLegalAction } from '../core';
-import { runnerInstallBlocker } from '../core/engine/actions/install';
+import { CardInstance, GameAction, GameState, activePrompt, getCardScript, getLegalActions, isLegalAction } from '../core';
+import { makeRoomSets } from '../core/engine/actions/install';
+import { installedIce } from '../core/engine/cardEffects';
 import { openInstalled } from '../core/engine/helpers';
 import { Agent, FreeActionGuard, HeuristicOptions, ScoredAction } from './agent';
 import { digValue, evaluate } from './evaluate';
@@ -197,7 +198,7 @@ export class HeuristicRunnerAI implements Agent {
       // the runs' worth and the free-action cut; scoreMain is handed the view alone. The raw state left here reads
       // only the Runner's own cards
       const before = evaluate(view, 'runner');
-      const actions = [...legal, ...makeRoomInstalls(state)];
+      const actions = [...legal, ...makeRoomInstalls(view)];
       // A move's score is scoreMain's alone (REMOVE_TAG's flat is the debt plan.runnerDebts.tag there)
       const scored = (action: GameAction) => ({ action, score: this.scoreMain(view, action, before) });
       // Reader 1: the runs asked once each, after the other actions. A draw is the board's difference like any move
@@ -450,30 +451,28 @@ export class HeuristicRunnerAI implements Agent {
 }
 
 /**
- * Programs only the memory limit keeps out: install them by trashing one
- * or two installed programs first (rules 8.5.6c). Scoring the position afterwards
- * decides whether the swap is worth it.
+ * Programs only the memory limit keeps out: install them by trashing the fewest installed programs that make room
+ * (rules 8.5.6c; the sets are the engine's makeRoomSets, cost included). Scoring the position afterwards decides whether
+ * the swap is worth it. A trojan (installed on a piece of ice) is offered on every piece of ice with one set only, since
+ * every set on every piece of ice would be too many boards to weigh: the set that leaves the best board (evaluate) with
+ * the trojan on the first piece of ice. What a set costs hardly depends on the host, except where it holds the trojan
+ * already on that ice.
  */
 export function makeRoomInstalls(state: GameState): GameAction[] {
   if (state.activeRun || state.activePlayer !== 'runner' || state.runner.clicks < 1) return [];
-  const installs: GameAction[] = [];
-  for (const card of state.runner.grip) {
-    if (cardDef(card).type_code !== 'program' || getCardScript(card.cardCode)?.installsOnIce) continue;
-    // Blocked now, but not with all the memory back: memory is the only thing in the way
-    if (!runnerInstallBlocker(state, card) || runnerInstallBlocker(state, card, undefined, 0, Infinity)) continue;
-    // One program if that is enough, else two
-    const programs = state.runner.rig.programs.map(c => c.instanceId);
-    const singles = programs.map(id => [id]);
-    const pairs = programs.flatMap((a, i) => programs.slice(i + 1).map(b => [a, b]));
-    for (const options of [singles, pairs]) {
-      const legal = options
-        .map((trashFirst): GameAction => ({ type: 'INSTALL_CARD', player: 'runner', cardInstanceId: card.instanceId, trashFirst }))
-        .filter(action => isLegalAction(state, action));
-      installs.push(...legal);
-      if (legal.length > 0) break;
-    }
-  }
-  return installs;
+  const offers = state.runner.grip.flatMap((card): GameAction[] => {
+    const sets: CardInstance[][] = makeRoomSets(state, card, undefined, 0, state.runner.rig.programs).next().value ?? [];
+    const install = (set: CardInstance[], hostInstanceId?: string): GameAction => ({ type: 'INSTALL_CARD', player: 'runner', cardInstanceId: card.instanceId, trashFirst: set.map(c => c.instanceId), hostInstanceId });
+    if (sets.length === 0 || !getCardScript(card.cardCode)?.installsOnIce) return sets.map(set => install(set));
+    const hosts = installedIce(state).map(c => c.instanceId);
+    const left = (set: CardInstance[]) => {
+      const after = simulate(state, install(set, hosts[0]));
+      return after ? evaluate(after, 'runner') : -Infinity;
+    };
+    const set = sets.length === 1 ? sets[0] : sets.map(s => ({ s, worth: left(s) })).reduce((a, b) => (b.worth > a.worth ? b : a)).s;
+    return hosts.map(host => install(set, host));
+  });
+  return offers.filter(a => isLegalAction(state, a));
 }
 
 /**

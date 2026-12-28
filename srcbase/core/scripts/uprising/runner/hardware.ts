@@ -323,8 +323,9 @@ const simulchip: CardScript = {
       label: 'Install 1 program from your heap, paying 3 [credit] less',
       trashSelf: true,
       canUse: ({ state }) => {
-        if (state.runner.heap.every(c => type(c) !== 'program')) return 'No program in your heap';
-        return costPaid(state) || state.runner.rig.programs.length > 0 ? null : 'Trash 1 installed program to use Simulchip (additional cost)';
+        // Rules 9.5.7b-c: the cost is paid before the target is announced, so the program trashed for it can be the one installed
+        if (!costPaid(state)) return state.runner.rig.programs.length > 0 ? null : 'Trash 1 installed program to use Simulchip (additional cost)';
+        return state.runner.heap.some(c => type(c) === 'program') ? null : 'No program in your heap';
       },
       resolve: ctx => {
         if (costPaid(ctx.state)) return simulchipInstall(ctx);

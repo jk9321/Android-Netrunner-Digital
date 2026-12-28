@@ -1,8 +1,8 @@
 import { CardInstance, GameState, cardDef } from '../core';
 import { heldWorth, unseenInHand, unseenKey } from './handValues';
-import { StealPrice, memo, stolenAgendaCost } from './valueModel';
+import { StealPrice, memo, perTurn, stolenAgendaCost } from './valueModel';
 import { corpRd } from './hiddenPool';
-import { PACE, runSuccess, stealOdds } from './effectValues';
+import { PACE, runShare, runSuccess, stealOdds, virusWait } from './effectValues';
 import { P } from './pricing';
 import { K } from './params';
 
@@ -98,6 +98,13 @@ export function runRate(id?: string): number {
   if (id === 'rd') return PACE.runs * PACE.rdShare;
   return P(K.stealRun);
 }
+
+/**
+ * How much of what counters on an ice of server `id` save the Runner there counts: its encounters over the turns the
+ * counters last, at most the whole. PACE's runs a turn at the server's share of them (runShare: 0 on a remote with nothing
+ * in its root), over up to 3 turns, each at the risk of a purge (virusWait).
+ */
+export const encounterShare = (state: GameState, id: string): number => Math.min(1, perTurn(state, PACE.runs * runShare(state, id), 'runner', 0, 3, virusWait()));
 
 /**
  * How often the Runner gets into `id` on its next turn: its runs there (runRate) times the chance a run gets in. HQ and

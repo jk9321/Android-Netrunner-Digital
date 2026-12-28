@@ -308,9 +308,10 @@ export interface TrashIce {
 /**
  * RunFacts.keptInstall: an installed card trashed to install one program `from` the stack or the heap, for `credits` and
  * `less` off the program's own cost; `trashProgram`: another installed program trashed as well, unless one was this turn.
+ * From the grip (Arissana), the card stays and does it once a turn.
  */
 export interface KeptInstall {
-  from: 'stack' | 'heap';
+  from: 'stack' | 'heap' | 'grip';
   credits: number;
   less: number;
   trashProgram?: true;
@@ -319,8 +320,10 @@ export interface KeptInstall {
 export interface RunFacts {
   /** Its ability installs a program and may be used during a run (Self-modifying Code, Simulchip; Arissana only then). Read by runner/runInstall.ts. */
   installsInRun?: true;
-  /** The same ability on an installed card, kept until the ice is known (Self-modifying Code, Simulchip). Read by keptInstall.ts. */
+  /** The same ability on an installed card, kept until the ice is known (Self-modifying Code, Simulchip), or from the grip during a run (Arissana). Read by keptInstall.ts. */
   keptInstall?: KeptInstall;
+  /** Cards drawn the first time each turn the Runner installs a program (LilyPAD). Read by the card's own entry and, for an install planned in a run, by keptInstall.ts. */
+  firstInstallDraws?: number;
   breaker?: BreakerFacts;
   bypass?: Bypass[]; // in order: the first whose `when` and cost apply is the card's use (Malandragem's two modes)
   firstIce?: FirstIceBypass;

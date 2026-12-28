@@ -201,7 +201,7 @@ export const LIBERATION: Record<string, CardAI> = {
     run: (state?: GameState): RunOptions => ({ bonusCredits: state?.runner.rig.resources.find(c => c.cardCode === '34019')?.tokens.credit ?? 0 }),
   },
   // Arissana Rocha Nahu: Street Artist
-  '34020': { synergy: { gives: { install: 1.5, breakers: 0.5 } }, runFacts: { installsInRun: true } },
+  '34020': { synergy: { gives: { install: 1.5, breakers: 0.5 } }, runFacts: { installsInRun: true, keptInstall: { from: 'grip', credits: 0, less: 0 } } },
   // Joy Ride
   '34021': {
     takesFromRd: true,
@@ -227,6 +227,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { draw: 1 }, wants: { install: 1 } },
     value: { rig: 2.5, draws: 1 },
     // +2 MU; a card the first time each turn it installs a program
+    runFacts: { firstInstallDraws: 1 },
     runner: state => perTurn(state, PACE.programInstalls * cardRate(state, 'runner', 'later'), 'runner'),
   },
   // Living Mural
