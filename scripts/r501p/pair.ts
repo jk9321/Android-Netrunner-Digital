@@ -47,6 +47,7 @@ function play(Arm: any, seed: number, corp: any, runner: any) {
   const s0 = { ...T.core.createInitialGameState(T.decks.deckGameSetup(seed, corp, runner)), stops: { corp: 'ai', runner: 'ai' } };
   const g = new T.playout.GameRunner(s0, { corp: Arm.ai.createAgent('corp', 'normal'), runner: T.ai.createAgent('runner', 'normal') });
   const moves: string[] = [], turns: number[] = [];
+  let asks = 0, rms = 0, over10 = 0, most = 0;
   let runs = 0, stolen = 0, puts = 0, down = 0, broke = 0, fetchU = 0, fetches = 0;
   const stats = T.inRun.inRunStats;
   const KEPT = ['26090', '26085'];
@@ -57,9 +58,12 @@ function play(Arm: any, seed: number, corp: any, runner: any) {
   const title = (st: any, id: string) => { const c = T.core.findCardAnywhere(st, id); return c ? T.core.cardDef(c).title : ''; };
   for (let k = 0; k < 20000 && !g.state.winner; k++) {
     const b = g.state as GameState;
+    const ts = performance.now();
     if (!g.step()) break;
+    const took = performance.now() - ts;
     const a = g.state as GameState;
     const last = g.last as any;
+    if (last.player === 'runner') { asks++; rms += took; if (took > 10000) over10++; if (took > most) most = took; }
     moves.push(JSON.stringify(last)); turns.push(b.turnNumber);
     if (a.activeRun && !b.activeRun) runs++;
     const code = last.cardInstanceId ? T.core.findCardAnywhere(b, last.cardInstanceId)?.cardCode : undefined;
@@ -76,7 +80,7 @@ function play(Arm: any, seed: number, corp: any, runner: any) {
   }
   const s = g.state as GameState;
   const by = /flatline/i.test(s.winReason ?? '') ? s.log.slice(-40).map((l: any) => l.message as string).filter(m => /damage|flatline|scored|plays|played|uses|used|accessed|access|steal|stole/i.test(m)).slice(-9).map(m => m.slice(0, 110)) : undefined;
-  return { moves, turns, out: { tr, ...(by ? { by, onTurnOf: s.activePlayer } : {}), win: s.winner === 'runner' ? 1 : 0, dead: /flatline/i.test(s.winReason ?? '') ? 1 : 0, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, ms: Math.round(performance.now() - t0), runs, stolen, puts, down, broke, fetches, fetchU, tries: stats.installs, held: stats.held, missed: stats.heldMissed } };
+  return { moves, turns, out: { tr, ...(by ? { by, onTurnOf: s.activePlayer } : {}), win: s.winner === 'runner' ? 1 : 0, dead: /flatline/i.test(s.winReason ?? '') ? 1 : 0, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, ms: Math.round(performance.now() - t0), asks, rms: Math.round(rms), over10, most: Math.round(most), runs, stolen, puts, down, broke, fetches, fetchU, tries: stats.installs, held: stats.held, missed: stats.heldMissed } };
 }
 
 const want = new Set(arg('seeds', '').split(',').filter(Boolean).map(Number)), some = Number(arg('some', '0'));
