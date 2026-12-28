@@ -107,6 +107,9 @@ export function taoSwap(state: GameState, memory?: RunnerMemory): string[] {
  * give the Runner 1 tag." (untagged it gives a tag: not a use) */
 const ORBITAL_USE: TagUse = { from: 'onScore', needs: 1, spends: () => 0, does: () => ({ damage: 4 }) };
 
+/** Docklands Pass: one more HQ access the first time each turn, on a successful HQ run (one turn's worth). */
+const docklandsTurn = (state: GameState): number => PACE.runs * PACE.hqShare * runSuccess(state, 'hq') * accessWorth(state, 'hq');
+
 export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Loup
   // René "Loup" Arcemont: the first time each turn it trashes a card it is accessing, 1 credit and 1 card
@@ -214,9 +217,8 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     synergy: { wants: { hq: 2 } },
     value: { rig: 2.5 },
     // One more HQ access the first time each turn, on a successful HQ run
-    runner: state => {
-      return perTurn(state, PACE.runs * PACE.hqShare * runSuccess(state, 'hq') * accessWorth(state, 'hq'), 'runner', 0, Infinity, 1, lock());
-    },
+    accessTurn: { hq: docklandsTurn },
+    runner: state => perTurn(state, docklandsTurn(state), 'runner', 0, Infinity, 1, lock()),
   },
   // Pennyshaver
   '30014': {

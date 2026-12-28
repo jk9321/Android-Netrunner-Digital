@@ -12,7 +12,7 @@ import { inIcedServer, payoutWait, payoutWorth, profileOf } from './cardProfiles
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { withHostedInstalled } from '../core/engine/actions/install';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
-import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops, turnsLeft } from './valueModel';
+import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops, turnsLeft, perTurn } from './valueModel';
 import { PACE, rootSlot, runSuccess, turnStartPlacerWorth } from './effectValues';
 import { coreSlotWorth, flatlineOdds, lifeGrip, ownHandRead, tagsMoveClock } from './damageClock';
 import { breachAccessesTaken } from './accessPrices';
@@ -725,6 +725,24 @@ function agendaBudgets(state: GameState, viewer: SideCode): Map<string, { clicks
   return budgets;
 }
 
+/**
+ * The part of the Runner's access cards' entries (CardAI accessTurn: Docklands Pass, Manuel Lattes de Moura) that
+ * hqAgendasExposure charges already: their extra HQ accesses on the Runner's next turn, by the agendas the Corp holds. That
+ * turn is worth the larger of the two, the turns after it the entry's. 0 where the exposure is (the Runner's view and
+ * frames, no agenda in HQ).
+ */
+export function hqAccessPaid(state: GameState, viewer: SideCode): number {
+  const rig = state.runner.rig;
+  const cards = [...rig.programs, ...rig.hardware, ...rig.resources].filter(c => CARDS[c.cardCode]?.accessTurn?.hq);
+  if (!cards.length) return 0;
+  const charged = hqAgendasExposure(state, viewer);
+  if (charged <= 0) return 0;
+  const stays = (c: CardInstance) => !cards.includes(c);
+  const without: GameState = { ...state, runner: { ...state.runner, rig: { ...rig, programs: rig.programs.filter(stays), hardware: rig.hardware.filter(stays), resources: rig.resources.filter(stays) } } };
+  const entries = cards.reduce((n, c) => n + perTurn(state, CARDS[c.cardCode].accessTurn!.hq!(state), 'runner', 0, 1), 0);
+  return Math.min(entries, Math.max(0, charged - hqAgendasExposure(without, viewer)));
+}
+
 /** The Corp's installed cards, as `viewer` can judge them: the Runner values facedown cards by the odds, not by what they are. */
 export function corpBoardValue(state: GameState, viewer: SideCode): number {
   let value = 0;
@@ -746,7 +764,7 @@ export function corpBoardValue(state: GameState, viewer: SideCode): number {
       else value += corpCardValue(card, state, viewer);
     }
   }
-  return value + archivedAgendasValue(state, viewer) - hqAgendasExposure(state, viewer) - remoteAgendasExposure(state, viewer, budgets);
+  return value + archivedAgendasValue(state, viewer) - hqAgendasExposure(state, viewer) + hqAccessPaid(state, viewer) - remoteAgendasExposure(state, viewer, budgets);
 }
 
 /**
