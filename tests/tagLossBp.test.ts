@@ -238,6 +238,9 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // from its board 50 on every sixth move is another board, no value moves
   // report-106 holds 1 pass more (Botulus went with its host on the Corp's turn, so Simulchip can be used there: rules 1.13.13);
   // no value moves
+  // Knickknack's loop starts a turn later beside an installed Principia, whose next burn the board plan pays (cards/elevation.ts
+  // 35033, cardPlans.ts principiaFuel): 108 of 3,168 boards move, all down, at most 4.9%, only in the seven games with both
+  // out (report-21, -28, -41, -42, -47, -49, -54); report-146 and -147 join the fixture
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();

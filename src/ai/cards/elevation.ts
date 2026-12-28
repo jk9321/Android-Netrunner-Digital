@@ -6,7 +6,7 @@ import { corpKeepValue } from '../cardValues';
 import { mean, paidOneATurn, paidOutRate, recurring } from '../counterValues';
 import { actingSide } from '../synergy';
 import { cardRate, handFilter, pointValue, sideCards, lock, perTurn } from '../valueModel';
-import { PRINCIPIA } from '../cardPlans';
+import { PRINCIPIA, principiaFuel } from '../cardPlans';
 import { accessWorth, anySuccess, counterWorthOf, PACE, pettyCashReplay, placedCounterWorth } from '../effectValues';
 import { damageWorth, ranSuccessfully, scoreHitAfterClock, threatReach } from '../damageClock';
 import type { RunOptions } from '../runs';
@@ -371,7 +371,10 @@ export const ELEVATION: Record<string, CardAI> = {
       if (!principia) return perTurn(state, spent, 'runner');
       const breakers = state.runner.rig.programs.filter(c => isIcebreaker(c) && c.cardCode !== PRINCIPIA).length;
       const loop = 4 + cardRate(state, 'runner', 'later') - Math.max(0, 4 - Math.max(1, breakers)) - P(K.click);
-      return perTurn(state, Math.max(spent, 0.6 * loop), 'runner');
+      const burn = Math.max(spent, 0.6 * loop);
+      // A Principia installed beside it is the next burn, which the board plan pays (cardPlans.ts principiaFuel): the loop here starts the turn after
+      const fueled = state.runner.rig.programs.some(c => principiaFuel(state, c) > 0);
+      return perTurn(state, burn, 'runner') - (fueled ? perTurn(state, burn, 'runner', 0, 1) : 0);
     },
     // "The first time each turn a run begins, you may trash 1 of your other installed cards. If you do, gain credits
     // equal to its printed install cost and draw 1 card."
