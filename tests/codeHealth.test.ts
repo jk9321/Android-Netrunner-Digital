@@ -537,6 +537,7 @@ describe('AI code health (audit guards)', () => {
     'accessPrices.ts': 'runs.ts',
     'serverOdds.ts': 'runs.ts',
     'iceCosts.ts': 'runs.ts',
+    'keptInstall.ts': 'runs.ts',
     'breakPlans.ts': 'runs.ts',
     'subroutineCosts.ts': 'runs.ts',
     'damageClock.ts': 'effectValues.ts',

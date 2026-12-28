@@ -213,8 +213,8 @@ describe("a run on Biawak with less than its 14 credits: the Corp's rez window",
   const rez = (s: GameState) => new SimpleCorpAI().chooseRez(s, rezCandidates(s, 'approach_ice'));
 
   for (const [move, why] of [
-    [120, 'turn 8: 11 credits, Sacrifice Zone Expansion behind it'],
-    [170, 'turn 10: 11 credits, the last stop before The Basalt Spire is stolen'],
+    [124, 'turn 8: 11 credits, Sacrifice Zone Expansion behind it'],
+    [174, 'turn 10: 11 credits, the last stop before The Basalt Spire is stolen'],
   ] as const) {
     it(`forfeits a Greenmail and stops the run (${why})`, () => {
       const s = game146(move);

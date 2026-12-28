@@ -154,7 +154,7 @@ export const UPRISING: Record<string, CardAI> = {
   // Simulchip: trashed (and an installed program) to install a program from the heap, 3 less
   '26085': {
     synergy: { gives: { install: 1 }, wants: { discard: 0.5 } },
-    runFacts: { installsInRun: true },
+    runFacts: { installsInRun: true, keptInstall: { from: 'heap', credits: 0, less: 3, trashProgram: true } },
     value: { rig: 1 },
     runner: () => 2,
   },
@@ -181,7 +181,7 @@ export const UPRISING: Record<string, CardAI> = {
   // Self-modifying Code: 2 credits and trashed to find and install a program
   '26090': {
     synergy: { gives: { install: 1 } },
-    runFacts: { installsInRun: true },
+    runFacts: { installsInRun: true, keptInstall: { from: 'stack', credits: 2, less: 0 } },
     value: { rig: 1 },
     runner: state => cardRate(state, 'runner', 'now'),
   },

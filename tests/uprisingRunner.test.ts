@@ -300,6 +300,22 @@ describe('Uprising: Runner hardware', () => {
     expect(s.runner.credits).toBe(0);
   });
 
+  it('26085 Simulchip with no program in the heap installs the one trashed as its extra cost again (rules 9.5.7b-c)', () => {
+    let s = newGame();
+    startRunnerTurn(s);
+    const id = rig(s, U.simulchip, 'hardware');
+    const old = rig(s, SG.cleaver, 'programs');
+    s.runner.heap.splice(0);
+    s.runner.credits = 0;
+    s = useAbility(s, 'runner', id);
+    s = pick(s, [old]);
+    s = pick(s, [old]);
+    expect(s.runner.rig.programs.map(c => c.instanceId)).toEqual([old]);
+    // The cost is waived once a program was trashed this turn, so an empty heap leaves nothing to install
+    const second = rig(s, U.simulchip, 'hardware');
+    expect(getLegalActions(s, 'runner').some(a => a.type === 'USE_ABILITY' && a.cardInstanceId === second)).toBe(false);
+  });
+
   it('26093 Buffer Drive puts a card trashed from the grip on the bottom of the stack, or leaves the game to top-deck a heap card', () => {
     let s = newGame();
     const id = rig(s, U.buffer, 'hardware');

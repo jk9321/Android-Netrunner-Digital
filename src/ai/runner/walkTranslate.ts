@@ -350,7 +350,7 @@ function planOf(state: GameState, at: LineAt, s: Extract<LineStep, { kind: 'brea
 }
 
 /** The line's ways past an encountered ice: a bypass, a break, the ice trashed. */
-const passesIce = (s: LineStep): s is Extract<LineStep, { kind: 'bypass' | 'break' | 'trashIce' }> => s.kind === 'bypass' || s.kind === 'break' || s.kind === 'trashIce';
+const passesIce = (s: LineStep): s is Extract<LineStep, { kind: 'bypass' | 'break' | 'trashIce' | 'fetch' }> => s.kind === 'bypass' || s.kind === 'break' || s.kind === 'trashIce' || s.kind === 'fetch';
 
 /**
  * A trash step's next action: the tags its `lowers` cards take, then the lowering counters, then the trash. The line is

@@ -22,7 +22,7 @@ Learned settings (learned round 1 part 1): a hand-set number ruled learnable in 
 | Runner-reply samples a Corp planner line gets (the reply budget) | `decisionBudget` (src/ai/runnerReply.ts, untangle U1d commit 1: a `ReplyBudget` policy built once …) | **0: single.** The reply's default range (`replySampled`, read at call time) serves only callers … | untangle plan rev 2, U1d | ai-untangle-u1d |
 | A side's clicks at its next turn start (F204; rules 1.11.2, 5.6.1a, 5.7.1a) | `nextTurnClicks` (src/ai/nextTurnMoney.ts), reading the engine's one formula `turnStartClicks` … | 7 reads of `maxClicks` alone (6 Runner, missing Basilar, Hypoxia and Caveat Emptor; the Corp's `nextClicks` without the allotted part) | red team 2026-12-04-parhelion-ai #6; 2026-12-05-parhelion-corp #5, #8 | **0**: ai-corp-parhelion-gaps (brief netrunner-ai/fixes/parhelion-corp rev 1 item 1) |
 | The work cap on one look-ahead decision, per side (a structural work bound, like `SETTLE_DEPTH`, not a priced value) | `PLANNER.workCap.corp` (src/ai/turnPlanner.ts), the reply budget's `over` (`replyBudget` …) | **0: single.** Unit `WORK_UNIT`: 10 x evaluate entries + walk questions + end-board worth computes … | untangle plan rev 2, U1w (F147) | ai-untangle-u1w |
-| The size bound on one walk, the Runner's and the Corp's count of its root defences (R-264, a structural work bound like the work cap, not a priced value) | `WALK_BUDGET` (`src/ai/walk/traversal.ts:99`), memo entries of one Traversal (`Reading.budget` …) | | |  |
+| The size bound on one walk, the Runner's and the Corp's count of its root defences (R-264, a structural work bound like the work cap, not a priced value) | `WALK_BUDGET` (`src/ai/walk/traversal.ts:103`), memo entries of one Traversal (`Reading.budget` …) | | |  |
 | The Corp's value of letting a run in (the let-in) | `letInValue` (`src/ai/corp/rez.ts:164`), learned round 1 part 2 commit 1 (brief …) | 0 (the rez model's `gotIn` went with the old Corp) | part 2 brief (F171, U8 finding 4) | part 2 commit 1 |
 | A Psi Game bid, either side (10.14; R-118) | `psiBid` (`src/ai/psiBid.ts`): each affordable pair of bids played out (`psiEnd`, the breach held back) and priced by `bidWorth`: the Runner `scoreOutcome`; the Corp `runWorth` (`corp/rez.ts`, the let-in with the turn over) at a breach, the Runner's own price turned round before one, `evaluate` off a run; the mix is `bestMix`, the exact minimax row | 4 card entries price a Psi Game to come at a half (Adrian Seis, Letheia Nisei) or name it a coin (Konjin, Hyoubu Precog Manifold): left | R-118 | ai-psi-bids |
 | Can the Corp rez this card on this board, money aside (F240, issue #94) | Its credits side, as the Runner's prices and the Corp's steal odds ask it: `corpRezzes` … | **0 (single since F240).** Before F240 every count read an unrezzed ice as rezzable on credits … [names `countRezBudget`] | F240 | ai-corp-f240 |
@@ -84,7 +84,8 @@ Filled from the Runner audit (`/mnt/project-files/audits/2026-11-14-ai-runner/re
 |---|---|---|---|---|
 | Cost to get past one ice | `icePrice` (src/ai/runs.ts, ai-runner-fixes): `{ credits, value }`, credits paid apart from the … [at `breakWays` (`src/ai/iceCosts.ts:470`), `breakClicksLeft` (`src/ai/iceCosts.ts:488`), `payOrTank` (`src/ai/subroutineCosts.ts:869`); names `passOdds`] | Before ai-runner-fixes: 2 per-ice functions (`iceCost`) [names `icePrice`, `damageWorth`, `bouncedCardPrice`, `clickRate`] | RUNNER-BUDGET-UNITS, AI-RUNNER-NONCREDIT-BREAK-COST, RUNNER-UNREZZED-FLAT | ai-runner-fixes (credits apart from value; break plans) Also counted (2026-11-15 audit): `passOdds` … [names `outsidePrice`] |
 | Which ice the Runner's own trashers take on a run, and at what price | `iceTrashOn` (src/ai/iceCosts.ts), on the way to use them up `usedUpPrice`; the walk's own copy of the choice is `trashMixes` (src/ai/walk/traversal.ts), which plays the mix rather than pricing it. Credit-only readers ask it through `creditNeeds` | **1**; `runIceNeed` (src/ai/simpleCorp.ts) leaves the trashers out on purpose: it is the ice's own price to the Corp | R-418 | |
-| What a run is worth to the Runner | The Runner's reading of the walk (`runLine`, src/ai/runner/runLine.ts, its end-board worth …) [at `serverStoppers` (`src/ai/walk/stoppers.ts:28`), `stops` (`src/ai/walk/traversal.ts:1280`), `choiceLoss` (`src/ai/runner/walkView.ts:298`), `loss` (`src/ai/runner/walkView.ts:294`), `archivesSubOf` (`src/ai/runner/walkView.ts:103`); names `runSpendSurcharge`, `outsidePrice`, `gatherRun`, `cardRate`] | 1 since untangle U1c | R-C1 W1 | R-C1 W2; U1c (fenced path deleted); R-D 2e |
+| What a search card kept on the table opens (Self-modifying Code, Simulchip): the program it fetches for one ice, the credits and the program trashed | `keptUse` (src/ai/keptInstall.ts); the program trashed costs `trashPrice` there: the cover it takes along, or the flat rate `runnerCardValue` (V15) also reads, not the card's own formula, which asks this price again; the one ice the standing price gives it `keptIce`; the walk takes it as `WalkBoard.kept` | **1**; the run plays the walk's step through `plannedFetch` (src/ai/runner/runInstall.ts), which prices nothing | R-501 | |
+| What a run is worth to the Runner | The Runner's reading of the walk (`runLine`, src/ai/runner/runLine.ts, its end-board worth …) [at `serverStoppers` (`src/ai/walk/stoppers.ts:28`), `stops` (`src/ai/walk/traversal.ts:1292`), `choiceLoss` (`src/ai/runner/walkView.ts:298`), `loss` (`src/ai/runner/walkView.ts:294`), `archivesSubOf` (`src/ai/runner/walkView.ts:103`); names `runSpendSurcharge`, `outsidePrice`, `gatherRun`, `cardRate`] | 1 since untangle U1c | R-C1 W1 | R-C1 W2; U1c (fenced path deleted); R-D 2e |
 | Which Runner reads the walk (the caller kind) | DELETED. | none | (R-C1 W2 brief C1, Rev 1 S5) | ai-runner-w2; deleted ai-untangle-u1c |
 | Credits left at the access of a run | `accessCredits` (src/ai/runs.ts, B4d (d), the exploit hunt's finding 1: the trash lock): the purse … [names `icePrice`] | Known gap of this path: `icePrice` prices a tank at 0 credits while `encounterAction` (deleted by …) | (exploit hunt R-22 finding 1) | ai-runner-rb-fixes (B4d); replaced by R-14l (R-C1, the walk's end board) |
 | What an access is worth (steal) | `stealWorth` (src/ai/accessPrices.ts:70); a steal that stops the Corp winning next turn (`stealSaves`, 10.3.1c) at no less than the Corp's game end (`flatlineWorth`), capped at `stealWinWorth` | 2: `stealWorth`; [names `serverWorth`, `bestOfRdWorth`, `serverDeny`, `rootDeny`, `rdWorth`] | RUNNER-ACCESSWORTH-TWO | R-D 2a (brief rd-2a-trash-steal-tax.md rev 1): **the steal at an access has one owner …** [names `serverWorth`, `rdWorth`, `hqAgendaWorth`] |
@@ -110,7 +111,7 @@ Filled from the Runner audit (`/mnt/project-files/audits/2026-11-14-ai-runner/re
 | Share of the Runner's runs on a server (what a card there does on runs, Corp view) | `runShare` (src/ai/effectValues.ts:612, F268): PACE's measured shares, HQ and R&D theirs, Archives … | single owner since F268 (2026-12-14): downfall.ts's `runShareOf` (Cold Site Server's counter) … [names `upgradeValue`] |
 | A run toll on a root card's server (what the toll takes on one run there, Corp view) | no owner: `tollWorth` (F270) went with plan.tollStops (switch cleanup 2026-12-15, played off in the …) | | | F270 |
 | Where a program or resource goes | the install's own outcome (`evaluate`) | 2: `makeRoomInstalls` (runnerAI.ts:461), the generic prompt answer (prompts.ts:353-364). [names `trojanHostWorth`] | RUNNER-FLAT-NUMBERS |  |
-| A trojan on its host (B3b, issue #68) | rezzed ice, a trojan whose counters break its host (Botulus): the ice's own price, `standingCost` (`src/ai/iceValues.ts:164`), for both sides, counted by `encounterShare` (`src/ai/accessRisk.ts:107`); held in the grip or on ice the Runner can't see: `trojanRelief` (`src/ai/iceValues.ts:185`); lost off rezzed ice: `heldRelief` (`src/ai/iceValues.ts:217`), added by `rigCardLost`, `lostCardPrice` and `installFilter`; Tranquilizer's counters, and which host: `trojanHostWorth` (`src/ai/counterValues.ts:63`) | 0. | | **DEBT for R-D:** Chromatophores, Physarum Entangler and Monkeywrench are priced by their entry and again by their host; runSuccess and stealOdds miss the counter Botulus's next turn places; in the Corp's own view a facedown host is still priced twice (the ice as rezzed by `standingCost`, and the entry by `trojanRelief`) |
+| A trojan on its host (B3b, issue #68) | rezzed ice, a trojan whose counters break its host (Botulus): the ice's own price, `standingCost` (`src/ai/iceValues.ts:165`), for both sides, counted by `encounterShare` (`src/ai/accessRisk.ts:107`); held in the grip or on ice the Runner can't see: `trojanRelief` (`src/ai/iceValues.ts:186`); lost off rezzed ice: `heldRelief` (`src/ai/iceValues.ts:218`), added by `rigCardLost`, `lostCardPrice` and `installFilter`; Tranquilizer's counters, and which host: `trojanHostWorth` (`src/ai/counterValues.ts:63`) | 0. | | **DEBT for R-D:** Chromatophores, Physarum Entangler and Monkeywrench are priced by their entry and again by their host; runSuccess and stealOdds miss the counter Botulus's next turn places; in the Corp's own view a facedown host is still priced twice (the ice as rezzed by `standingCost`, and the entry by `trojanRelief`) |
 | The Runner's estimate of the Corp's need (credits to rez what guards the centrals and the agenda remotes) | `boardNeed`'s Runner branch (src/ai/valueModel.ts; ai-honest-runner-view; every Runner view in any …) [names `buildTarget`] | single. | VAL-RUNNER-BOARDNEED | ai-honest-runner-view |
 | The Runner's guess of the Corp's hidden cards (which Corp card is where, for a view) | `runnerUnknownSlots` + `dealRunnerUnknowns` (src/ai/runnerReply.ts; ai-honest-runner-view) … | single (determinize's own deal was lifted into the owner). | VAL-OPP-DECK-AVERAGE (Runner half) | ai-honest-runner-view |
 | What the Runner has seen of the Corp's cards (which installed or hidden Corp card it knows by identity) | Installed root cards: the engine's marks (`isRezzed`, `faceUp`, `runnerKnows`; set on access, rule …) [names `serverWorth`] | Single since B4a (ai-runner-hidden-zones): the map's entries for cards gone back to HQ, R&D or … [names `rdWorth`] | R0 count 1, D1/D3 … | ai-runner-seen (installed cards), ai-runner-hidden-zones (hidden zones) |
@@ -205,9 +206,9 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Readers:** `clickPrice` (`src/ai/evaluate.ts:952`), `clickPrice` (`src/ai/subroutineCosts.ts:712`).
 - **Seam, tracker R-147 (R-C1 W2 bar 9, the Runner rework ruling 2026-11-30 00:14Z;**) [at `onBoard` (`src/ai/runnerAI.ts:276`), `runRow` (`src/ai/runner/read.ts:102`)]
 - **Walk-scale exceptions, tracker R-189 (R-C2 Part 2a), CLOSED by R-D 2c c2 (R-190/R-189):** the … [at `paidBoard` (`src/ai/runnerAI.ts:44`)]
-- **Run-begin trash (Knickknack O'Brian), one owner (R-C1 W2, the Runner rework ruling 2026-11-30 …**) [at `holdRunLine` (`src/ai/runner/inRun.ts:120`), `walkPromptStep` (`src/ai/runner/inRun.ts:132`), `beginCard` (`src/ai/runner/walkView.ts:209`), `derezToCome` (`src/ai/runner/runLine.ts:315`)]
-- **Shred's first end (R-180, R-D 3a c5), a walk fact, priced 0 (c5a):** "The first time the Corp … [at `firstEndUnless` (`src/ai/cards/elevation.ts:163`), `ended` (`src/ai/walk/traversal.ts:1374`)]
-- **Alarm Clock's turn-start run (R-33a, R-D 2d item 1), a walk fact, no price:** "When your turn … [at `turnStartRun` (`src/ai/cards/liberation.ts:631`), `turnStartOf` (`src/ai/corp/hold.ts:683`), `fromTurnStart` (`src/ai/walk/traversal.ts:1092`)]
+- **Run-begin trash (Knickknack O'Brian), one owner (R-C1 W2, the Runner rework ruling 2026-11-30 …**) [at `holdRunLine` (`src/ai/runner/inRun.ts:142`), `walkPromptStep` (`src/ai/runner/inRun.ts:154`), `beginCard` (`src/ai/runner/walkView.ts:209`), `derezToCome` (`src/ai/runner/runLine.ts:315`)]
+- **Shred's first end (R-180, R-D 3a c5), a walk fact, priced 0 (c5a):** "The first time the Corp … [at `firstEndUnless` (`src/ai/cards/elevation.ts:163`), `ended` (`src/ai/walk/traversal.ts:1386`)]
+- **Alarm Clock's turn-start run (R-33a, R-D 2d item 1), a walk fact, no price:** "When your turn … [at `turnStartRun` (`src/ai/cards/liberation.ts:631`), `turnStartOf` (`src/ai/corp/hold.ts:699`), `fromTurnStart` (`src/ai/walk/traversal.ts:1104`)]
 - **Caches, context:** `clickCache` (`src/ai/handValues.ts:509`): by position (F3, 2026-11-26 …)
 
 ### V3. A hand (a card in HQ, a card in the grip)
@@ -229,7 +230,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - DEBT (V-C item 4, counted 2026-11-20, nothing built; ruling …) [at `followChain` (`src/ai/promptChain.ts:170`), `CHAIN_BUDGET` (`src/ai/promptChain.ts:51`)]
 
 ### V4. A card drawn from a deck
-- **Owner:** `cardRate` (`src/ai/valueModel.ts:252`), through the hook `setDeckCard` … [at `setDeckCard` (`src/ai/handValues.ts:465`), `drawWorth` (`src/ai/handValues.ts:350`), `drawMoney` (`src/ai/handValues.ts:342`), `DrawWhen` (`src/ai/valueModel.ts:257`), `runnerEarnings` (`src/ai/nextTurnMoney.ts:60`), `rootDeckAverage` (`src/ai/handValues.ts:400`), `deckPlayedWorth` (`src/ai/handValues.ts:190`), `placedIce` (`src/ai/handValues.ts:123`), `rulesIceServers` (`src/ai/simpleCorp.ts:1236`), `placedIceWorth` (`src/ai/iceValues.ts:333`); names `playedWorth`]
+- **Owner:** `cardRate` (`src/ai/valueModel.ts:252`), through the hook `setDeckCard` … [at `setDeckCard` (`src/ai/handValues.ts:465`), `drawWorth` (`src/ai/handValues.ts:350`), `drawMoney` (`src/ai/handValues.ts:342`), `DrawWhen` (`src/ai/valueModel.ts:257`), `runnerEarnings` (`src/ai/nextTurnMoney.ts:60`), `rootDeckAverage` (`src/ai/handValues.ts:400`), `deckPlayedWorth` (`src/ai/handValues.ts:190`), `placedIce` (`src/ai/handValues.ts:123`), `rulesIceServers` (`src/ai/simpleCorp.ts:1236`), `placedIceWorth` (`src/ai/iceValues.ts:336`); names `playedWorth`]
 - **Two entry points that disagree:** `ownHandValue` (`src/ai/handValues.ts:472`) and `clickWorth` … [names `drawWorth`, `cardRate`]
 - **The deck it reads (rule 10.2.2a; was the known leak VAL-OPP-DECK-AVERAGE):** the owner takes no …
 - **Copies:**
@@ -241,13 +242,13 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Once per decision:** in a decision of either side, its playouts and prompt answers included, each deck card is priced on the decision's root, not the asking board [names `rootDeckAverage`, `atDeckRoot`]
 
 ### V5. Installed ice
-- **Owner:** `iceWorth` (`src/ai/iceValues.ts:235`): rezzed, the base `RATES.ice` plus what the Runner … [names `iceStop`, `protects`]
+- **Owner:** `iceWorth` (`src/ai/iceValues.ts:236`): rezzed, the base `RATES.ice` plus what the Runner … [names `iceStop`, `protects`]
 - **Copies:**
-  - `flatIceWorth` (`src/ai/iceValues.ts:576`), the loop fallback (`RATES.ice` + 0.6 x the rez cost): a …
+  - `flatIceWorth` (`src/ai/iceValues.ts:578`), the loop fallback (`RATES.ice` + 0.6 x the rez cost): a …
   - `K.ice` (`src/ai/cards/elevation.ts:63`) in Project Ingatan's formula: an ice in Archives worth the flat 1. Asks not counted (cards/; 1 site). Comparable: 1 against `iceWorth(state, ice unrezzed, 'corp')` for the same card.
 - **Not copies:** (R-D 3b B3: the Runner's `chainReactionBonus`, with its rezzed ice at cost + 2 and unrezzed 1.5, is deleted; tracker R-203. Chain Reaction's worth is cardPlans.ts's hand payoff.)
 - **Readers:** `iceWorth` (`src/ai/evaluate.ts:734`) (`corpBoardValue`), `iceWorth` … [at `iceWorth` (`src/ai/handValues.ts:78`), `iceWorth` (`src/ai/promptOutcome.ts:435`), `rigMove` (`src/ai/promptChain.ts:544`); names `placedIceWorth`]
-- **Next-turn board (R-D 2b item 7, tracker R-216):** `iceWorthOf` prices standing ice on … [at `laterTurns` (`src/ai/iceValues.ts:106`); names `icePrice`]
+- **Next-turn board (R-D 2b item 7, tracker R-216):** `iceWorthOf` prices standing ice on … [at `laterTurns` (`src/ai/iceValues.ts:107`); names `icePrice`]
 - **Footing (R-216, R-D 2b item 7;**) [names `runSuccess`, `stealOdds`, `icePrice`]
 - **Depends on V22:** `iceCost` (`src/ai/runs.ts`, read by `iceWorthOf`) reads the rig that V22 prices, so a breaker's loss moves both (found row 86).
 - DEBT (V-C item 1, found rows 72b, 73b, 86)
@@ -256,11 +257,11 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 ### V6. An installed agenda
 - **Owner:** `agendaWorth` (`src/ai/evaluate.ts:530`): its points on the clock if it stands through …
 - **Copies:** none since V-B B6: `placedCounterWorth`'s agenda share … [at `placedCounterWorth` (`src/ai/effectValues.ts:765`); names `agendaWorth`]
-- **Not copies (a different quantity, the stake of losing an agenda, both sides' points; the Corp row …**) [at `serverStake` (`src/ai/iceValues.ts:404`), `plannedStake` (`src/ai/iceValues.ts:441`), `openAgendaLoss` (`src/ai/runnerReply.ts:501`)]
+- **Not copies (a different quantity, the stake of losing an agenda, both sides' points; the Corp row …**) [at `serverStake` (`src/ai/iceValues.ts:414`), `plannedStake` (`src/ai/iceValues.ts:470`), `openAgendaLoss` (`src/ai/runnerReply.ts:501`)]
 - **Readers:** `agendaWorth` (`src/ai/evaluate.ts:741`), `agendaWorth` (`src/ai/evaluate.ts:741`), `agendaWorth` (`src/ai/handValues.ts:50`).
 - **Caches, context:** none of its own; reads `stealOdds` and `runSuccess` (`memo`). Context: `plan.openSteal`, `plan.oracle.safestRemote`, `K.corpPoints`.
 - **The open-remote rule (Jeff 2026-10-29, `plan.openSteal`): one rule, two readers.** An agenda in a … [names `stealOdds`, `agendaWorth`]
-- **Beside the hold count (V-C item 5, counted 2026-11-20, nothing built; ruling …**) [at `stealOdds` (`src/ai/effectValues.ts:384`), `serverHold` (`src/ai/corp/hold.ts:129`)]
+- **Beside the hold count (V-C item 5, counted 2026-11-20, nothing built; ruling …**) [at `stealOdds` (`src/ai/effectValues.ts:384`), `serverHold` (`src/ai/corp/hold.ts:130`)]
 
 ### V7. A tag (the Corp's view and the Runner's)
 - **Owner:** `tagsWorth` (`src/ai/evaluate.ts:761`): the tag clock (what a tagged Runner loses each …) [at `tagClear` (`src/ai/cards/vantagePoint.ts:115`)]
@@ -321,9 +322,9 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
   - `upgradeValue` (`src/ai/cardValues.ts:64`): `K.econScale` x the formula's `[remote, central]`, or … [names `corpKeepValue`]
   - `rezzedWorth` (`src/ai/effectValues.ts:692`): the worth once rezzed less the rez cost (an entry's …) [at `rezzedWorth` (`src/ai/rezTiming.ts:134`); names `corpKeepValue`]
   - `unrezzedWorth` with `iced` true is never asked: the owner's bare price is compared against it (V10's self-disagreement).
-  - The flat CARD_VALUES `keep` with no state (the owner's last branch, and `serverStake`'s `corpKeepValue` (`src/ai/iceValues.ts:434`), which leaves the state out on purpose to cut a value loop). Comparable: against `corpKeepValue(code, state)`.
+  - The flat CARD_VALUES `keep` with no state (the owner's last branch, and `serverStake`'s `corpKeepValue` (`src/ai/iceValues.ts:437`), which leaves the state out on purpose to cut a value loop). Comparable: against `corpKeepValue(code, state)`.
 - **The two V-B columns** (the log, ruling 10): for each of the 48 formula cards, the worth as today …
-- **Readers:** `corpKeepValue` (`src/ai/evaluate.ts:471`), `corpKeepValue` … [at `corpKeepValue` (`src/ai/evaluate.ts:510`), `corpKeepValue` (`src/ai/handValues.ts:81`), `corpKeepValue` (`src/ai/iceValues.ts:434`), `corpKeepValue` (`src/ai/cards/elevation.ts:63`)]
+- **Readers:** `corpKeepValue` (`src/ai/evaluate.ts:471`), `corpKeepValue` … [at `corpKeepValue` (`src/ai/evaluate.ts:510`), `corpKeepValue` (`src/ai/handValues.ts:81`), `corpKeepValue` (`src/ai/iceValues.ts:437`), `corpKeepValue` (`src/ai/cards/elevation.ts:63`)]
 - **Caches, context:** none of its own (the formulas read `memo`'d odds). Context: `rezzed`.
 
 ### V13. A game end
@@ -341,7 +342,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Copies:** the flat (`runnerCardValue flat`, the no-formula and loop path). [names `payoutWorth`, `payoutSlide`]
 - **Readers:** `runnerCardValue` (`src/ai/evaluate.ts:407`) (the rig), `runnerCardValue` (`src/ai/handValues.ts:109`) (in the grip).
 - **Copies of the loss of a rig card (R-C2 Part 1 review R1, named in Part 2a; doc only):** two sites … [at `addRigCard` (`src/ai/evaluate.ts:403`), `lostCards` (`src/ai/runner/walkWorth.ts:492`), `rigHostsOf` (`src/ai/walk/hosts.ts:11`); names `runnerCardValue`]
-- **The walk's take at a coarser grain (F199 option 3c, a declared approximation, always on since its …**) [at `corpTakes` (`src/ai/walk/traversal.ts:1960`), `grainKeep` (`src/ai/walk/traversal.ts:1986`); names `playedWorth`]
+- **The walk's take at a coarser grain (F199 option 3c, a declared approximation, always on since its …**) [at `corpTakes` (`src/ai/walk/traversal.ts:1987`), `grainKeep` (`src/ai/walk/traversal.ts:2013`); names `playedWorth`]
 - **The rig card's term (ai-tag-loss-bp):** `addRigCard` (`src/ai/evaluate.ts`) is `runnerRigValue`'s … [names `tagLoss`]
 
 ### V16 to V20 (rows a red-team ruling split off: a different quantity, each single today)
@@ -353,11 +354,11 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 
 ### V21 to V25 (rows the V-A recount found missing, added in V-B B1; ruling 12)
 - **V21, a point on the clock:** `pointValue` (`src/ai/valueModel.ts:89`) (the sum of the point steps) [at `pointGain` (`src/ai/valueModel.ts:269`), `pointsTerm` (`src/ai/valueModel.ts:364`)]
-- **V22, icebreaker coverage in the rig:** `breakerTypeWorth` (`src/ai/iceValues.ts:629`): 3 x the … [at `breakerTypeWorth` (`src/ai/evaluate.ts:348`); names `coverageWorth`]
-- **V23, an agenda lost to Archives:** `archivedAgendaLoss` (`src/ai/evaluate.ts:608`): in the Corp's … [at `archivedAgendaLoss` (`src/ai/evaluate.ts:1082`), `archivedAgendaLoss` (`src/ai/cards/systemGateway.ts:511`), `archivedAgendaLoss` (`src/ai/iceValues.ts:424`)]
+- **V22, icebreaker coverage in the rig:** `breakerTypeWorth` (`src/ai/iceValues.ts:632`): 3 x the … [at `breakerTypeWorth` (`src/ai/evaluate.ts:348`); names `coverageWorth`]
+- **V23, an agenda lost to Archives:** `archivedAgendaLoss` (`src/ai/evaluate.ts:608`): in the Corp's … [at `archivedAgendaLoss` (`src/ai/evaluate.ts:1082`), `archivedAgendaLoss` (`src/ai/cards/systemGateway.ts:511`), `archivedAgendaLoss` (`src/ai/iceValues.ts:427`)]
 - **V24, a memory unit:** `muWorth` (`src/ai/effectValues.ts:110`): `MU`, doubled while the programs …
 - **V25, advancement counters on ice (K3, ai-corp-ice-counters; folded 2026-12-15):** owner … [names `placedIceWorth`, `advanceTempo`]
-- **V27, an agenda lost to an HQ access (F262, brief netrunner-ai/hq-exposure/brief.md rev 1; folded …**) [at `hqAgendasExposure` (`src/ai/evaluate.ts:644`), `hqRunStake` (`src/ai/iceValues.ts:479`), `corpBoardValue` (`src/ai/evaluate.ts:729`), `stolenAgendaCost` (`src/ai/valueModel.ts:281`), `loss` (`src/ai/corp/pools.ts:255`); names `heldWorth`, `runSuccess`, `plannedStake`, `agendaWorth`]
+- **V27, an agenda lost to an HQ access (F262, brief netrunner-ai/hq-exposure/brief.md rev 1; folded …**) [at `hqAgendasExposure` (`src/ai/evaluate.ts:644`), `hqRunStake` (`src/ai/iceValues.ts:482`), `corpBoardValue` (`src/ai/evaluate.ts:729`), `stolenAgendaCost` (`src/ai/valueModel.ts:281`), `loss` (`src/ai/corp/pools.ts:255`); names `heldWorth`, `runSuccess`, `plannedStake`, `agendaWorth`]
 - **V28, an agenda lost from a remote on the Runner's next turn (F265 2b, Corp frames only; the floor …**) [at `remoteAgendasExposure` (`src/ai/evaluate.ts:670`), `breachChance` (`src/ai/accessRisk.ts:114`); names `agendaWorth`]
 - **V26, a card the Corp loses to sabotage (rules 10.12):** `sabotageWorth` … [at `sabotageWorth` (`src/ai/effectValues.ts:551`)]
 - **A side's progress to its win (F201, brief netrunner-ai/fixes/f201-f202 rev 1):** `progress` … [at `progress` (`src/ai/valueModel.ts:82`); names `pointsTerm`]
@@ -369,7 +370,7 @@ These questions have no single owner yet.
 - **C1, is this facedown remote root card an agenda (Runner view):** one owner `rootAgendaChance` … [at `rootAgendaChance` (`src/ai/hiddenPool.ts:288`), `rootAgendaOdds` (`src/ai/hiddenPool.ts:306`), `rootAgendaBelief` (`src/ai/hiddenPool.ts:299`), `remoteAgendaOdds` (`src/ai/serverOdds.ts:78`), `bareLiveThreat` (`src/ai/serverOdds.ts:126`), `counterReach` (`src/ai/serverOdds.ts:195`), `advancedShares` (`src/ai/serverOdds.ts:91`), `rootTrapShare` (`src/ai/serverOdds.ts:116`), `rootCardOdds` (`src/ai/hiddenPool.ts:327`), `hiddenCardOdds` (`src/ai/evaluate.ts:508`), `dealRunnerUnknowns` (`src/ai/runnerReply.ts:316`); names `stealOdds`]
 - **C2, a central's agenda mix (the cards the Runner knows are there, the rest at the odds):** HQ … [at `hqAgendaWorth` (`src/ai/breachWorth.ts:140`), `serverWorth` (`src/ai/breachWorth.ts:194`), `rdWorth` (`src/ai/breachWorth.ts:67`), `rdWin` (`src/ai/accessPrices.ts:166`), `rdAgendaOddsKnown` (`src/ai/effectValues.ts:530`), `zoneAgendaOdds` (`src/ai/hiddenPool.ts:151`)]
 - **C3, will the Runner run a server and get in:** `stealOdds` (`src/ai/effectValues.ts:384`) … [at `runSuccess` (`src/ai/effectValues.ts:157`), `passOdds` (`src/ai/effectValues.ts:205`), `centralSuccess` (`src/ai/effectValues.ts:402`), `anySuccess` (`src/ai/effectValues.ts:405`), `conduitCounterWorth` (`src/ai/effectValues.ts:93`), `badPublicityWorth` (`src/ai/prompts.ts:83`), `runShare` (`src/ai/effectValues.ts:612`), `meliesSide` (`src/ai/promptCards.ts:85`)]
-- **C4, how many turns until:** `turnsLeft` (`src/ai/valueModel.ts:631`) (V10); `agendaRunnerTurns` is a different quantity from `counterReach` (V20): the Runner turns before the Corp scores a card already advanced, by advances alone, with no held card counted; [at `agendaRunnerTurns` (`src/ai/evaluate.ts:581`), `runnerTurnsUntil` (`src/ai/evaluate.ts:591`), `advanceTempo` (`src/ai/evaluate.ts:572`), `iceStop` (`src/ai/iceValues.ts:36`); names `payoutWait`]
+- **C4, how many turns until:** `turnsLeft` (`src/ai/valueModel.ts:631`) (V10); `agendaRunnerTurns` is a different quantity from `counterReach` (V20): the Runner turns before the Corp scores a card already advanced, by advances alone, with no held card counted; [at `agendaRunnerTurns` (`src/ai/evaluate.ts:581`), `runnerTurnsUntil` (`src/ai/evaluate.ts:591`), `advanceTempo` (`src/ai/evaluate.ts:572`), `iceStop` (`src/ai/iceValues.ts:37`); names `payoutWait`]
 - **C5, a side's money next turn:** owner `runnerEarnings` (`src/ai/nextTurnMoney.ts:60`) … [at `knownIncome` (`src/ai/nextTurnMoney.ts:131`), `turnPay` (`src/ai/nextTurnMoney.ts:118`), `nextClicks` (`src/ai/nextTurnMoney.ts:138`)]
 - **C6, a Runner rig card lost:** `trashedCardCost` is the loop-safe copy (V15 copy line, R-390). [at `runnerCardValue` (`src/ai/cardValues.ts:77`), `trashedCardCost` (`src/ai/subroutineCosts.ts:746`), `rigCardLost` (`src/ai/evaluate.ts:380`); names `rigCardTrashCost`]
 - **C7, what a steal or an access is worth:** Runner: `stealWorth` (`src/ai/accessPrices.ts:70`) (deny …) [at `accessWorth` (`src/ai/effectValues.ts:514`), `agendaWorth` (`src/ai/evaluate.ts:530`), `centralAccess` (`src/ai/accessRisk.ts:74`), `stake` (`src/ai/corp/pools.ts:122`), `stealPrice` (`src/ai/corp/pools.ts:179`)]
@@ -394,7 +395,7 @@ V-B B1 re-baseline (recount VA-COPY-COUNT-BASELINE, ruling 13): the count is the
 | V4 | the flat 1.6 beyond three cards | `K.drawnCard` (`src/ai/evaluate.ts:49`) | live | the other side's hidden hand: not the same quantity (ruling 8) | B5, labels file (its hand-price half: B4, after B6) |
 | V4 | 0.5 a card a card draws | `drawBonus` (`src/ai/cardValues.ts:33`) | live | loop guard at all three sites (ruling 16) | none |
 | V4 | Jailbreak's drawn card | `RATES.drawnCard` | gone | R-D 3b B2: a success rider at the owner `cardRate` (walkWorth.ts successRiders) | done (3b) |
-| V5 | the ice loop fallback | `flatIceWorth` (`src/ai/iceValues.ts:576`) | live | loop guard (brief B6) | none |
+| V5 | the ice loop fallback | `flatIceWorth` (`src/ai/iceValues.ts:578`) | live | loop guard (brief B6) | none |
 | V5 | Ingatan's ice in Archives | `K.ice` (`src/ai/cards/elevation.ts:63`) | live | owner is right (recount 2026-11-17, VB-INGATAN-LABEL): the owner already prices an ice in no server … [names `protects`] | V-C or tuning (a Corp card formula; not redirected in V-B) |
 | V7 | the flat 3 a tag inside the owner (tag clock and loop) | `tagsWorth flat` (`src/ai/evaluate.ts:767`) | live | loop guard (ruling 10) | B5, label only |
 | V7 | Solidarity Badge's tag removed | `cardTag` (`src/ai/cards/liberation.ts:74`) | reader | was the flat 3 (x the card's 0.5); since B5 (arm F, `cardTag`: on the board) reads the owner's … | done (B5) |
@@ -411,7 +412,7 @@ V-B B1 re-baseline (recount VA-COPY-COUNT-BASELINE, ruling 13): the count is the
 | V12 | the econ install score | `isEconAsset` (`src/ai/cardValues.ts:59`) | gone | deleted in B2: the price was never read, only whether it existed; | B2 (done) |
 | V12 | an upgrade by kind of server | `upgradeValue` (`src/ai/cardValues.ts:64`) | live | not the same quantity (ruling 15) | none |
 | V12 | the worth once rezzed less the cost | `rezzedWorth` (`src/ai/effectValues.ts:692`) | live | generic branch: owner is right already; the two instance rules: not the same quantity (ruling 4) | none |
-| V12 | the stateless CARD_VALUES keep | `corpKeepValue(card.cardCode))` (`src/ai/iceValues.ts:434`) | live | loop guard; its two no-state readers: `serverStake` (cuts the stake > keep > stake loop, on …) | B2 (list), done |
+| V12 | the stateless CARD_VALUES keep | `corpKeepValue(card.cardCode))` (`src/ai/iceValues.ts:437`) | live | loop guard; its two no-state readers: `serverStake` (cuts the stake > keep > stake loop, on …) | B2 (list), done |
 | V14 | hosted credits with no state | `K.hostedCreditCounter` (`src/ai/evaluate.ts:473`) | dead | unreachable (recount 2026-11-17, VB-V14-NOSTATE-DEAD): every caller of `corpCardValue` passes a … | next valuation commit |
 | V15 | the flat rig worth | `runnerCardValue flat` (`src/ai/cardValues.ts:84`) | live | loop guard and no-formula path (B6 labels file) | none |
 | V15 | a profiled rig card by its payouts | `payoutWorth` (in the owner since L-02 item 35) | gone | dropped from B6 (ruling 22:32Z): Runner-side ground (Jeff 19:51Z); routed through the owner it … | done (L-02 item 35) |
@@ -466,12 +467,12 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 
 | count | value |
 |---|--:|
-| hand-set literals in the valuation layer (val-lits.mjs: table + scattered) | 1659 (1552 + 107) |
+| hand-set literals in the valuation layer (val-lits.mjs: table + scattered) | 1661 (1554 + 107) |
 | quantities with one named owner (V1 to V26) | 26 |
 | live copies, all quantities (the live lines of "Copy lines") | 25 |
 | other copy lines, by kind (not counted) | gone 9, reader 7, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 2 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 34276 |
+| lines of src/ai | 34515 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 0, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->
