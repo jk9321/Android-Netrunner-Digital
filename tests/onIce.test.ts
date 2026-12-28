@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { runnerCardValue } from '../src/ai/cardValues';
-import { corpCardValue, evaluate, rigCardLost } from '../src/ai/evaluate';
+import { corpCardValue, coverageWorth, evaluate, rigCardLost } from '../src/ai/evaluate';
 import { inDecision } from '../src/ai/handValues';
 import { heldRelief, iceWorth, paidOnIce } from '../src/ai/iceValues';
 import { K } from '../src/ai/params';
@@ -10,7 +10,7 @@ import { P, asSide } from '../src/ai/pricing';
 import { walkBoardTerms } from '../src/ai/promptOutcome';
 import { lostCardPrice } from '../src/ai/runner/walkWorth';
 import { RATES } from '../src/ai/valueModel';
-import { CardInstance, GameAction, GameState, SideCode, activePrompt, cardDef, createCardInstance, createInitialGameState, executeAction, getLegalActions } from '../src/core';
+import { CardInstance, GameAction, GameState, SideCode, activePrompt, cardDef, createCardInstance, createInitialGameState, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 
 /**
@@ -23,7 +23,8 @@ import { deckGameSetup } from '../src/data/decks';
 const TAILOR = '36003', TURBINE = '33090', MONKEYWRENCH = '34006', WARD = '35021';
 const asked = <T>(s: GameState, side: SideCode, fn: () => T): T => asSide(side, () => inDecision(s, side, fn));
 
-function midGame(game: number): GameState {
+/** The middle Runner turn's board of a recorded game, or the board after its move `move`. */
+function midGame(game: number, move?: number): GameState {
   const r = JSON.parse(readFileSync(`tests/fixtures/human-games/report-${game}.json`, 'utf8'));
   let s: GameState = { ...createInitialGameState(deckGameSetup(r.config.seed, r.config.corpDeck, r.config.runnerDeck)), stops: r.startStops };
   const turns: GameState[] = [];
@@ -31,6 +32,7 @@ function midGame(game: number): GameState {
     const begins = s.activePlayer === 'runner' && s.turnNumber >= 5 && s.runner.clicks > 0 && !s.activeRun && !activePrompt(s) && !s.winner;
     if (begins && turns.at(-1)?.turnNumber !== s.turnNumber) turns.push(s);
     s = executeAction(s, m);
+    if (move !== undefined && move-- === 0) return s;
   }
   return turns[Math.floor(turns.length / 2)];
 }
@@ -86,6 +88,27 @@ describe('a card that acts on ice is paid once, at the larger of its entry and w
     expect(asked(on, 'corp', () => heldRelief(on, card, 0))).toBeCloseTo(ice - own, 9);
     expect(asked(on, 'corp', () => paidOnIce(on, 'corp'))).toBeCloseTo(own, 9);
     expect(asked(on, 'corp', () => lostCardPrice(on, card, 0, 0))).toBeCloseTo(ice, 9);
+  });
+
+  it('Monkeywrench beside Umbrella, also where a trojan in the grip opens the same ice: the ice and the entry once, the cover beside them', () => {
+    // #147 turn 8, and its turn 6 board after Muse's search took Umbrella, trojans still in the grip (keptInstall.ts openedIce)
+    const search = midGame(147, 77);
+    const take = getLegalActions(search, 'runner').find(a => a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' && a.choice.cardInstanceIds.some(id => cardDef(findCardAnywhere(search, id)!).title === 'Umbrella'));
+    const gained: number[] = [];
+    for (const s of [midGame(147), executeAction(search, take!)]) {
+      const cover = (b: GameState) => asked(b, 'runner', () => coverageWorth(b, b.runner.rig.programs));
+      for (const host of Object.values(s.corp.servers).flatMap(v => v.ice.filter(i => i.isRezzed))) {
+        const { s: on, cards: [card] } = withCards(s, MONKEYWRENCH);
+        card.hostedOnId = host.instanceId;
+        const adds = forRunner(on, 'runner') - forRunner(s, 'runner') - (cover(on) - cover(s));
+        const own = entry(on, card, 'runner'), ice = gain(on, 'runner', card);
+        // Ice can get dearer beside it (the other Descent on turn 6: the program at hand read as opening it is another one);
+        // that stands beside the entry, it is no second payment
+        expect(Math.abs(adds - (ice > 0 ? Math.max(own, ice) : own + ice)), `on ${cardDef(host).title}: adds ${adds}, own ${own}, ice ${ice}`).toBeLessThan(P(K.click));
+        gained.push(ice);
+      }
+    }
+    expect(Math.max(...gained)).toBeGreaterThan(0);
   });
 
   it('two at once are worth the larger of both entries and what the ice loses to both, and losing one is the step between', () => {
