@@ -3,7 +3,7 @@ import { counters } from '../../core/engine/cardEffects';
 import { isIcebreaker } from '../../core/engine/ice';
 
 import { corpKeepValue } from '../cardValues';
-import { mean, paidOneATurn, paidOutRate, recurring } from '../counterValues';
+import { mean, openerWorth, paidOneATurn, paidOutRate, recurring } from '../counterValues';
 import { actingSide } from '../synergy';
 import { cardRate, handFilter, pointValue, sideCards, lock, perTurn } from '../valueModel';
 import { PRINCIPIA } from '../cardPlans';
@@ -336,11 +336,8 @@ export const ELEVATION: Record<string, CardAI> = {
   '35030': {
     synergy: { gives: { breakers: 0.5 } },
     value: { rig: 2 }, // Any breaker can break its host ice
-    // The host ice can be broken by any breaker
-    runner: (state, _code, card) => {
-      const host = card?.hostedOnId ? Object.values(state.corp.servers).flatMap(s => s.ice).find(i => i.instanceId === card.hostedOnId) : undefined;
-      return host?.isRezzed ? 1 + 0.3 * Math.min(8, cardDef(host).cost ?? 0) : 1.5;
-    },
+    // The host ice can be broken by any breaker: its price has that once rezzed (iceValues.ts). In the grip a flat worth
+    runner: (state, _code, card) => (card?.hostedOnId ? openerWorth(state, card) : 1.5),
   },
   // Devadatta Drone
   '35031': {

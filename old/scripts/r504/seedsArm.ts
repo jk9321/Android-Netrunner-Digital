@@ -33,13 +33,14 @@ for (const g of games(f, x => (x.runner ?? 'std-umbrella-supremacy') === 'std-um
         const over = () => { const x = G.state; if (x.activePlayer !== 'runner' && !own) own = { pts: x.runner.score, cpts: x.corp.score, cr: x.runner.credits, grip: x.runner.grip.length }; if (own && x.activePlayer === 'corp') left = true; return left && x.activePlayer === 'runner'; };
         while (!G.state.winner && !over() && m++ < 900) {
           const b = G.state; if (!G.step()) break; const a = G.last;
-          if (a.type === 'USE_ABILITY' && b.activeRun && a.cardInstanceId === b.runner.identity.instanceId) { inRun++; if (rr.length) rr[rr.length - 1].ar = 1; }
+          if (a.type === 'USE_ABILITY' && b.activeRun && a.cardInstanceId === b.runner.identity.instanceId) { inRun++; if (rr.length) { rr[rr.length - 1].ar = 1; rr[rr.length - 1].from = new Set(b.runner.grip.map((c: any) => c.instanceId)); } }
+          { const r = rr[rr.length - 1]; if (r?.from) { const c = G.state.runner.rig.programs.find((c: any) => r.from.has(c.instanceId)); if (c) { r.card = c.cardCode; r.from = null; } } }
           if (!b.activeRun && G.state.activeRun) { runs++; rr.push({ srv: G.state.activeRun.server, p0: b.runner.score }); }
           if (rr.length) rr[rr.length - 1].p1 = G.state.runner.score;
           if (!own && ['INSTALL_CARD', 'INITIATE_RUN', 'PLAY_OPERATION_OR_EVENT', 'USE_ABILITY', 'GAIN_CREDIT', 'DRAW_CARD'].includes(a.type) && !activePrompt(b)) did.push((b.activeRun ? '*' : '') + a.type.slice(0, 7) + ' ' + (T(b, a.cardInstanceId) || a.targetServerId || ''));
         }
         const e = G.state;
-        console.log(JSON.stringify({ seed: g.seed, corp: g.corp, turn: s0.turnNumber, set, q, arm, pts: e.runner.score - s0.runner.score, win: e.winner ?? null, runs, inRun, rr: rr.map(r => [r.srv, (r.p1 ?? r.p0) - r.p0, r.ar ?? 0]), cr: e.runner.credits, grip: e.runner.grip.length, own, cp: e.corp.score - s0.corp.score, rig: e.runner.rig.programs.length, ms: Math.round(performance.now() - t0), did }));
+        console.log(JSON.stringify({ seed: g.seed, corp: g.corp, turn: s0.turnNumber, set, q, arm, pts: e.runner.score - s0.runner.score, win: e.winner ?? null, runs, inRun, rr: rr.map(r => [r.srv, (r.p1 ?? r.p0) - r.p0, r.ar ?? 0, r.card ?? null]), cr: e.runner.credits, grip: e.runner.grip.length, own, cp: e.corp.score - s0.corp.score, rig: e.runner.rig.programs.length, ms: Math.round(performance.now() - t0), did }));
       }
     }
   }
