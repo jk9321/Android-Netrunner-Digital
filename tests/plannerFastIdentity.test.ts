@@ -245,6 +245,9 @@ const NEWER_LABELS = new Set([
   'Trash 1 installed program.',
   'Trash 1 installed resource or piece of hardware.',
   'Trash 1 installed resource.',
+  // R-515: the Corp chooses (1.14.5), so these are the end of the run with programs installed too, where the code replaced read 5
+  'Trash 1 installed program or end the run.',
+  'Trash 1 installed resource or end the run.',
 ]);
 
 // R-390 S12: the rows priced at creditsLessCost and cardRate outside the hold count and the tag clock

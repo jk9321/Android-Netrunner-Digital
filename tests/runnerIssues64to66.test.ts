@@ -276,7 +276,8 @@ describe('issue #66a: a run priced past two rezzed Brân 1.0s by more clicks tha
 
   // T14 of the saved game: the person playing the Corp rezzed the outer Brân 1.0 during the run. The Normal Corp of
   // this replay declines to, so the fault does not show on this board; stated so that a change here is seen.
-  it('#66a T14: with the outer Brân 1.0 left unrezzed by the Normal Corp, no bioroid clicks are spent before a jack-out', { timeout: 15_000 }, () => {
+  // 10.5 s alone, 15.8 s once on a slow CI machine: 30 s, as the T15 and T16 pins below
+  it('#66a T14: with the outer Brân 1.0 left unrezzed by the Normal Corp, no bioroid clicks are spent before a jack-out', { timeout: 30_000 }, () => {
     expect(remote3Runs(14).filter(r => r.breaks > 0 && r.ended === 'jackedOut')).toEqual([]);
   });
 

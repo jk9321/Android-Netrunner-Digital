@@ -23,7 +23,10 @@ const board = (name: keyof typeof boards): GameState => structuredClone(boards[n
 // Botulus on the server's Ablative Barrier, then the run: the Runner's own plan finds this one (its price of the ice holds
 // Botulus, iceValues.ts standingCost), so its turn asks for no steal line there; the search is asked for it below
 const BOTULUS = '461460-t3';
-const NAMES = (Object.keys(boards) as (keyof typeof boards)[]).filter(n => n !== BOTULUS);
+// Bravado at the server behind a facedown ice, after a draw: its credits come whether the run gets in or not, so the
+// Runner's own plan runs there, and its turn looks for a steal line on the other servers only
+const BRAVADO = '460589-t2';
+const NAMES = (Object.keys(boards) as (keyof typeof boards)[]).filter(n => n !== BOTULUS && n !== BRAVADO);
 const URTICA = ALL_CARDS.find(c => c.title === 'Urtica Cipher')!.code;
 
 type Line = { plays: GameAction[]; target: string } | null;
@@ -144,7 +147,19 @@ describe('steal lines: prepare, then run', () => {
     expect(pick).toEqual(line.plays[0]);
   });
 
-  // On that board the install leaves the grip one card smaller
+  it("Bravado's board: the plan runs the server the search's line is for, so its turn finds no line", () => {
+    const start = board(BRAVADO);
+    const { target } = searched(board(BRAVADO))!;
+    expect(ask(start).line).toBeNull();
+    const bravado = start.runner.grip.find(c => cardDef(c).title === 'Bravado')!.instanceId;
+    const game = new GameRunner(start, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+    const played: GameAction[] = [];
+    while (!game.state.activeRun && game.state.turnNumber === start.turnNumber && game.step()) played.push(game.last!);
+    expect(played).toContainEqual(expect.objectContaining({ type: 'PLAY_OPERATION_OR_EVENT', cardInstanceId: bravado }));
+    expect(game.state.activeRun?.server).toBe(target);
+  });
+
+  // On Botulus's board the install leaves the grip one card smaller
   /** The line on that board with `grip` cards in the grip, the Corp on `credits`, and one more card in the server. */
   const beside = (code: string, where: 'root' | 'ice', grip: number, credits: number, isRezzed = true): Line | undefined => {
     const s = board(BOTULUS);
