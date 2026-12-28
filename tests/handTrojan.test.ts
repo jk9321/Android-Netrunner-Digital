@@ -10,6 +10,7 @@ import { K } from '../src/ai/params';
 import { GameRunner } from '../src/ai/playout';
 import { P, asSide } from '../src/ai/pricing';
 import { runLine } from '../src/ai/runner/runLine';
+import { runOutcome } from '../src/ai/runner/read';
 import { plannedFetch } from '../src/ai/runner/runInstall';
 import { GameAction, GameState, actingSide, activePrompt, cardDef, createInitialGameState, executeAction, findCardAnywhere, getLegalActions, hasKeyword } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
@@ -26,6 +27,11 @@ function boardsOf(game: number): GameState[] {
   let s: GameState = { ...createInitialGameState(deckGameSetup(r.config.seed, r.config.corpDeck, r.config.runnerDeck)), stops: r.startStops };
   return r.moves.map((m: GameAction) => (s = executeAction(s, m)));
 }
+/** The install from the hand the run's line on `server` plans, if any. */
+const planned = (s: GameState, server: string) => {
+  const line = runLine(s, server, {});
+  return line.refused ? undefined : line.line.flatMap(x => (x.kind === 'fetch' && x.card === null ? [x] : []))[0];
+};
 const atSearch = (): GameState => boardsOf(147)[77];
 /** The board after the search takes the program titled `name`. */
 function taking(s: GameState, name: string): GameState {
@@ -104,7 +110,6 @@ describe('a program of the grip installed during a run', () => {
       });
     });
   });
-  /** With nothing trashed: the run prices a program trashed apart. */
   const met = played.filter(m => !m.use.trash);
 
   it('trashes for its memory the program the line chose, no other', () => {
@@ -129,16 +134,18 @@ describe('a program of the grip installed during a run', () => {
   });
 
   it('is worth what the board the engine leaves is worth more once the run is over, the credits apart', () => {
-    let same = 0;
-    for (const { game, s, b, use } of met) {
+    let [same, trashed] = [0, 0];
+    for (const { game, s, b, use } of played) {
       // A card drawn is priced at the rate, not as the card it turned out to be
       if (b.runner.stack.length < s.runner.stack.length) continue;
       const over = (x: GameState): GameState => ({ ...x, activeRun: null, runner: { ...x.runner, credits: s.runner.credits } });
       const gain = asked(s, 'runner', () => evaluate(over(b), 'runner') - evaluate(over(s), 'runner'));
       expect(Math.abs(use.worth - gain), `#${game} T${s.turnNumber}`).toBeLessThanOrEqual(asked(s, 'runner', () => P(K.click)));
       same++;
+      if (use.trash) trashed++;
     }
-    expect(same).toBeGreaterThanOrEqual(5);
+    expect(same).toBeGreaterThanOrEqual(8);
+    expect(trashed).toBeGreaterThanOrEqual(3);
   });
 
   it('is worth the same planned just before the run and at the ice', () => {
@@ -163,11 +170,22 @@ describe('a program of the grip installed during a run', () => {
       let s = executeAction(before, { type: 'INITIATE_RUN', player: 'runner', targetServerId: server });
       while (s.activeRun && !s.activeRun.encounter) s = executeAction(s, actingSide(s) === 'corp' ? corp.chooseAction(s) : { type: 'CONTINUE_RUN', player: 'runner' });
       const ice = findCardAnywhere(s, s.activeRun!.encounter!.iceId)!;
-      const [planned, there] = [before, s].map(b => asked(b, 'runner', () => gripUse(b, ice)));
-      expect(planned, server).toBeDefined();
-      expect(there?.program.cardCode).toBe(planned!.program.cardCode);
-      expect(there!.worth).toBeCloseTo(planned!.worth, 5);
+      const [first, there] = [before, s].map(b => asked(b, 'runner', () => gripUse(b, ice)));
+      expect(first, server).toBeDefined();
+      expect(there?.program.cardCode).toBe(first!.program.cardCode);
+      expect(there!.worth).toBeCloseTo(first!.worth, 5);
     }
+  });
+
+  it("is on the board a planned run leaves the rest of the turn: out of the hand, on its ice, the turn's use spent", () => {
+    const before = boardsOf(147).find(b => b.turnNumber === 11 && b.activePlayer === 'runner' && !b.activeRun && !b.pendingPrompts.length && asked(b, 'runner', () => Object.keys(b.corp.servers).some(id => planned(b, id))))!;
+    const server = Object.keys(before.corp.servers).find(id => asked(before, 'runner', () => planned(before, id)))!;
+    const step = asked(before, 'runner', () => planned(before, server))!;
+    const { after } = asked(before, 'runner', () => runOutcome(before, server))!;
+    const code = step.program;
+    expect(after.runner.grip.filter(c => c.cardCode === code).length).toBe(before.runner.grip.filter(c => c.cardCode === code).length - 1);
+    expect(after.runner.rig.programs.find(c => c.cardCode === code && c.hostedOnId === step.ice)).toBeDefined();
+    expect(asked(after, 'runner', () => gripInstaller(after))).toBeUndefined();
   });
 
   it("counts LilyPAD's card for the turn's first program only", () => {
