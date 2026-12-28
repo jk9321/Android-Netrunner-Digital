@@ -40,7 +40,7 @@ for (const g of games(f, x => (x.runner ?? 'std-umbrella-supremacy') === 'std-um
           if (!own && ['INSTALL_CARD', 'INITIATE_RUN', 'PLAY_OPERATION_OR_EVENT', 'USE_ABILITY', 'GAIN_CREDIT', 'DRAW_CARD'].includes(a.type) && !activePrompt(b)) did.push((b.activeRun ? '*' : '') + a.type.slice(0, 7) + ' ' + (T(b, a.cardInstanceId) || a.targetServerId || ''));
         }
         const e = G.state;
-        console.log(JSON.stringify({ seed: g.seed, corp: g.corp, turn: s0.turnNumber, set, q, arm, pts: e.runner.score - s0.runner.score, win: e.winner ?? null, runs, inRun, rr: rr.map(r => [r.srv, (r.p1 ?? r.p0) - r.p0, r.ar ?? 0, r.card ?? null]), cr: e.runner.credits, grip: e.runner.grip.length, own, cp: e.corp.score - s0.corp.score, rig: e.runner.rig.programs.length, ms: Math.round(performance.now() - t0), did }));
+        console.log(JSON.stringify({ seed: g.seed, corp: g.corp, turn: s0.turnNumber, set, q, arm, pts: e.runner.score - s0.runner.score, win: e.winner ?? null, runs, inRun, rr: rr.map(r => [r.srv, (r.p1 ?? r.p0) - r.p0, r.ar ?? 0, r.card ?? null]), cr: e.runner.credits, grip: e.runner.grip.length, own, cp: e.corp.score - s0.corp.score, dead: e.log.slice(-8).some((l: any) => /flatlined/.test(l.message)) ? 1 : 0, rig: e.runner.rig.programs.length, ms: Math.round(performance.now() - t0), did }));
       }
     }
   }

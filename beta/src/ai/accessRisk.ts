@@ -2,7 +2,7 @@ import { CardInstance, GameState, cardDef } from '../core';
 import { heldWorth, unseenInHand, unseenKey } from './handValues';
 import { StealPrice, memo, perTurn, stolenAgendaCost } from './valueModel';
 import { corpRd } from './hiddenPool';
-import { PACE, runShare, runSuccess, stealOdds, virusWait } from './effectValues';
+import { facedownBreach, pace, runShare, runSuccess, stealOdds, virusWait } from './effectValues';
 import { P } from './pricing';
 import { K } from './params';
 
@@ -86,16 +86,16 @@ export function centralAccess(state: GameState, price: StealPrice | 'held'): { h
 
 /**
  * The Runner's runs on `id` a turn, each server by its own rule: HQ and R&D PACE's runs a turn at their shares
- * (hqShare, rdShare); Archives holding facedown cards its measured breach rate (PACE.facedownBreach, breaches rather
- * than runs); a remote holding an agenda the entry stealRun (measured on agenda turns behind ice the Runner can afford;
+ * (hqShare, rdShare); Archives holding `facedown` facedown cards its measured breach rate (effectValues.ts facedownBreach, breaches
+ * rather than runs); a remote holding an agenda the entry stealRun (measured on agenda turns behind ice the Runner can afford;
  * `id` undefined: a remote not made yet). PACE.remoteShare stays the generic share of runs on any remote (effectValues
  * runShare, anySuccess). Read alone by what the ice protects (iceValues serverStake, hqRunStake: the stake a run puts
  * at risk, never times the ice's own success) and by breachChance.
  */
-export function runRate(id?: string): number {
-  if (id === 'archives') return PACE.facedownBreach;
-  if (id === 'hq') return PACE.runs * PACE.hqShare;
-  if (id === 'rd') return PACE.runs * PACE.rdShare;
+export function runRate(id?: string, facedown = 1): number {
+  if (id === 'archives') return facedownBreach(facedown);
+  if (id === 'hq') return pace().runs * pace().hqShare;
+  if (id === 'rd') return pace().runs * pace().rdShare;
   return P(K.stealRun);
 }
 
@@ -104,7 +104,7 @@ export function runRate(id?: string): number {
  * counters last, at most the whole. PACE's runs a turn at the server's share of them (runShare: 0 on a remote with nothing
  * in its root), over up to 3 turns, each at the risk of a purge (virusWait).
  */
-export const encounterShare = (state: GameState, id: string): number => Math.min(1, perTurn(state, PACE.runs * runShare(state, id), 'runner', 0, 3, virusWait()));
+export const encounterShare = (state: GameState, id: string): number => Math.min(1, perTurn(state, pace().runs * runShare(state, id), 'runner', 0, 3, virusWait()));
 
 /**
  * How often the Runner gets into `id` on its next turn: its runs there (runRate) times the chance a run gets in. HQ and
@@ -112,7 +112,7 @@ export const encounterShare = (state: GameState, id: string): number => Math.min
  * remote's run rate times the pass odds, an open remote 1).
  */
 export function breachChance(state: GameState, id: string): number {
-  if (id === 'archives') return runRate(id);
+  if (id === 'archives') return runRate(id, state.corp.archives.faceDown.length);
   if (id === 'hq' || id === 'rd') return runRate(id) * runSuccess(state, id);
   return stealOdds(state, id);
 }

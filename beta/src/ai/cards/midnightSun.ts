@@ -3,7 +3,7 @@ import { hiddenFromRunner } from '../../core/engine/helpers';
 import { isBioroid } from '../../core/engine/ice';
 import { installedCorpCards } from '../../core/scripts/cardHelpers';
 import { cardRate, perTurn, turnsLeft } from '../valueModel';
-import { accessWorth, centralSuccess, PACE, sabotageWorth } from '../effectValues';
+import { accessWorth, centralSuccess, pace, sabotageWorth } from '../effectValues';
 import { installedRunnerCards } from '../../core/engine/damage';
 import { counters } from '../../core/engine/cardEffects';
 import { damageAfterClock, damageEachTurn, damageWorth, handSlotGain, isOpenScoreHit } from '../damageClock';
@@ -22,7 +22,7 @@ import { CardAI, TagUse } from './types';
  */
 
 /** Central servers' share of the Runner's runs (PACE; read at call time: PACE is not loaded yet when this file is). */
-const centralShare = (): number => PACE.hqShare + PACE.rdShare + PACE.archivesShare;
+const centralShare = (): number => pace().hqShare + pace().rdShare + pace().archivesShare;
 /** A charge (10.10.1): one more power counter on a card that holds one, about a counter's use (a rough guess, new-set rule). */
 const CHARGE = 1;
 /** Share of turns a card keyed to the mark (10.11) pays: the mark is a random central unless one is set (a rough guess). */
@@ -101,7 +101,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     takesFromRd: true,
     synergy: { gives: { denial: 0.5, draw: 0.5 } },
     value: { rig: 2.5 },
-    runner: state => handSlotGain(state, 3) + perTurn(state, 0.5 * PACE.agendaEvents * sabotageWorth(state, 1), 'runner'),
+    runner: state => handSlotGain(state, 3) + perTurn(state, 0.5 * pace().agendaEvents * sabotageWorth(state, 1), 'runner'),
   },
   // Begemot (icebreaker): +1 strength for each core damage taken (the engine's strength)
   '33007': { synergy: { gives: { breakers: 1 }, wants: { damage: 0.5 } } },
@@ -132,7 +132,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
       servers: ['hq', 'rd'],
       counter: 'power',
       most: 2,
-      stock: { placed: state => (installedRunnerCards(state).some(c => counters(c, 'credit') > 0) ? 1 : 0), breaches: state => Math.min(1, PACE.runs * centralSuccess(state)) },
+      stock: { placed: state => (installedRunnerCards(state).some(c => counters(c, 'credit') > 0) ? 1 : 0), breaches: state => Math.min(1, pace().runs * centralSuccess(state)) },
     },
     synergy: { gives: { rd: 1, hq: 0.5 }, wants: { econ: 0.5 } },
     value: { rig: 1.5 },
@@ -168,7 +168,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
     mulliganKeep: true,
     synergy: { gives: { econ: 0.5, denial: 0.5 }, wants: { hq: 1 }, when: ['successfulRun'] },
     value: { rig: 1.5 },
-    runner: state => perTurn(state, PACE.hqShare * 2 * 2, 'runner'),
+    runner: state => perTurn(state, pace().hqShare * 2 * 2, 'runner'),
   },
   // Virtuoso: +1 MU; a successful run on the mark adds an HQ access (or an HQ breach when it ends)
   '33015': {
@@ -183,7 +183,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   '33017': {
     synergy: { gives: { econ: 1, runs: 0.5 }, wants: { hq: 0.5, rd: 0.5 } },
     value: { rig: 2 },
-    runner: state => perTurn(state, 2 * Math.min(1, PACE.runs * centralShare()), 'runner'),
+    runner: state => perTurn(state, 2 * Math.min(1, pace().runs * centralShare()), 'runner'),
     counters: { credit: () => 0.9 }, // Run credits
   },
   // Revolver (icebreaker): a hosted power counter (6 at install) breaks 1 sentry subroutine; 2 credits: +3 strength
@@ -262,7 +262,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   '33028': {
     synergy: { gives: { breakers: 0.5 }, when: ['onScore'] },
     value: { rig: 1 },
-    runner: state => perTurn(state, PACE.agendaEvents * CHARGE, 'runner'),
+    runner: state => perTurn(state, pace().agendaEvents * CHARGE, 'runner'),
   },
   // Environmental Testing: a counter on each program or hardware installed; 9 credits at 4
   '33029': {

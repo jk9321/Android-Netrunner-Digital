@@ -1,0 +1,20 @@
+/* eslint-disable */
+import { writeFileSync, readFileSync } from 'node:fs'; import { gunzipSync } from 'node:zlib';
+import { games } from './lib'; import { turns } from './search';
+const load = async (at: string): Promise<any> => { const [C, A, G, L, K, X, H, B] = await Promise.all(['core', 'ai', 'ai/playout', 'ai/runner/runLine', 'ai/keptInstall', 'ai/pricing', 'ai/handValues', 'ai/breakPlans'].map(m => import(`../../${at}/${m}`))); return { C, A, G, L, K, X, H, B }; };
+const O = await load('old/src'), N = await load('src'); const C = N.C;
+const f = `/tmp/two-${process.pid}.jsonl`; writeFileSync(f, gunzipSync(readFileSync('scripts/r504/games.jsonl.gz')));
+const T = (s: any, id: any) => { const c = id && C.findCardAnywhere(s, id); return c ? C.cardDef(c).title : id ?? ''; };
+const want = process.argv.slice(2).map(x => x.split(':').map(Number));
+for (const g of games(f, x => want.some(w => w[0] === x.seed))) for (const { at, i, states } of turns(g)) { const w = want.find(w => w[0] === g.seed)!; if (at.turnNumber !== w[1]) continue;
+  const run: any = O.A.createAgent('runner', 'normal'); for (const s of states.slice(0, i + 1)) if (s.activePlayer === 'runner') run.runnerContext().remember(s);
+  console.log('\n##', g.seed, g.corp, 'T', w[1], 'cr', at.runner.credits, 'clicks', at.runner.clicks, 'grip', at.runner.grip.map((c: any) => T(at, c.instanceId)).join(', '), '| rig', [...at.runner.rig.programs, ...at.runner.rig.hardware, ...at.runner.rig.resources].map((c: any) => T(at, c.instanceId) + (Object.values(c.tokens ?? {}).join('/')) + (c.hostedOnId ? '@' + T(at, c.hostedOnId) + c.hostedOnId : '')).join(', '), '| heap', at.runner.heap.map((c: any) => T(at, c.instanceId)).join(', '));
+  const ask = (tr: any, b: any, srv: string) => { try { return tr.X.asSide('runner', () => tr.H.inDecision(b, 'runner', () => { const l: any = tr.L.runLine(b, srv, {}); return l.refused ?? `${l.worth.toFixed(2)} ${l.end?.kind} ${l.line.map((z: any) => z.kind + (z.program ? ':' + C.cardDef({ cardCode: z.program }).title + (z.card === null ? '(hand)' : '') : z.plan ? ':' + z.plan.key.split('|')[0] : '')).join(' ')}`; })); } catch (e) { return String(e).slice(0, 80); } };
+  const G: any = new O.G.GameRunner(structuredClone(at), { corp: O.A.createAgent('corp', 'normal'), runner: run }); let n = at.log.length;
+  for (let k = 0; k < 400 && !G.state.winner && G.state.activePlayer === 'runner' && G.state.turnNumber === at.turnNumber; k++) { const b = G.state; if (!G.step()) break; const a = G.last; const s = G.state;
+    if (a.player === 'runner' && !/CONTINUE|PASS/.test(a.type)) console.log((b.activeRun ? '  *' : ' ') + a.type, T(b, a.cardInstanceId ?? a.breakerInstanceId), a.targetServerId ?? '', a.choice ? JSON.stringify(a.choice).slice(0, 100) : '');
+    if (!b.activeRun && s.activeRun) { const srv = s.activeRun.server; console.log('   ICE', s.corp.servers[srv].ice.map((c: any) => T(s, c.instanceId) + (c.isRezzed ? '' : '~') + ' ' + c.instanceId).join(' < '), 'cr', s.runner.credits); console.log('   old', ask(O, s, srv)); console.log('   new', ask(N, s, srv)); }
+    if (s.activeRun?.encounter && b.activeRun?.encounter?.iceId !== s.activeRun.encounter.iceId) { const ice: any = C.findCardAnywhere(s, s.activeRun.encounter.iceId); console.log('   AT', T(s, ice.instanceId), 'cr', s.runner.credits, '| old', ask(O, s, s.activeRun.server), '| new', ask(N, s, s.activeRun.server));
+      N.X.asSide('runner', () => N.H.inDecision(s, 'runner', () => { for (const c of N.K.keptCards(s)) for (const u of N.K.keptUses(s, ice, c)) console.log('      kept', T(s, c.instanceId), '->', C.cardDef(u.program).title, 'trash', u.trash && C.cardDef(u.trash).title, u.fetch, u.credits, u.price.toFixed(1)); const u = N.K.gripUse(s, ice); if (u) console.log('      grip', C.cardDef(u.program).title, 'trash', u.trash && C.cardDef(u.trash).title, u.credits, u.price.toFixed(1), 'worth', u.worth.toFixed(1)); })); }
+  }
+  console.log(G.state.log.slice(n).map((l: any) => l.message).filter((m: string) => /run|encounter|spent|paid|install|trash|stole|passed/i.test(m)).join(' / ').slice(0, 1800)); }

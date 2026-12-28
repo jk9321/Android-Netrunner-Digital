@@ -7,7 +7,7 @@ import { CardInstance, GameState, Prompt, ServerState, SideCode, activePrompt, a
 import { certainHandCards } from '../core/engine/helpers';
 import { evaluate } from './evaluate';
 import { CARDS } from './cards';
-import { PACE, nextTurnDraw, placedCounterWorth } from './effectValues';
+import { pace, nextTurnDraw, placedCounterWorth } from './effectValues';
 import { RunnerMemory } from './runs';
 import { corpPorts } from './corpPorts';
 import { availableCredits } from '../core/engine/cardEffects';
@@ -83,7 +83,7 @@ function traceEnd(after: GameState | null, memory: RunnerMemory | undefined): Ga
  * fixed pick would let a human read it.
  */
 export function meliesSide(state: GameState): 'hq' | 'rd' | 'archives' {
-  const shares: ['hq' | 'rd' | 'archives', number][] = [['hq', PACE.hqShare], ['rd', PACE.rdShare], ['archives', PACE.archivesShare]];
+  const shares: ['hq' | 'rd' | 'archives', number][] = [['hq', pace().hqShare], ['rd', pace().rdShare], ['archives', pace().archivesShare]];
   const total = shares.reduce((n, [, w]) => n + w, 0);
   let h = 2166136261;
   for (const ch of `${state.id}:${state.turnNumber}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);

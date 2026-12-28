@@ -10,7 +10,7 @@ import { cardRate, payoutClick, payoutSlide, turnsLeft, lock, perTurn } from '..
 import { archivedAgendaLoss, hiddenCardOdds, tagsWorth } from '../evaluate';
 import { RunnerMemory } from '../runs';
 import { runFire } from '../accessPrices';
-import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, PACE, runSuccess, virusWait } from '../effectValues';
+import { accessWorth, anySuccess, centralSuccess, conduitCounterWorth, counterWorthOf, pace, runSuccess, virusWait } from '../effectValues';
 import { damageAfterClock, damageWorth, slotsWonBack } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
@@ -107,6 +107,9 @@ export function taoSwap(state: GameState, memory?: RunnerMemory): string[] {
  * give the Runner 1 tag." (untagged it gives a tag: not a use) */
 const ORBITAL_USE: TagUse = { from: 'onScore', needs: 1, spends: () => 0, does: () => ({ damage: 4 }) };
 
+/** Docklands Pass: one more HQ access the first time each turn, on a successful HQ run (one turn's worth). */
+const docklandsTurn = (state: GameState): number => pace().runs * pace().hqShare * runSuccess(state, 'hq') * accessWorth(state, 'hq');
+
 export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Loup
   // René "Loup" Arcemont: the first time each turn it trashes a card it is accessing, 1 credit and 1 card
@@ -176,7 +179,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     value: { rig: 2.5 },
     // A virus counter for each successful central run, spent on an encounter soon after: each waits about a turn, not from now
     runner: (state, code) => {
-      return virusWait() * perTurn(state, PACE.runs * centralSuccess(state) * counterWorthOf(state, code, 'virus'), 'runner', 0, Infinity, 1, lock());
+      return virusWait() * perTurn(state, pace().runs * centralSuccess(state) * counterWorthOf(state, code, 'virus'), 'runner', 0, Infinity, 1, lock());
     },
     counters: { virus: () => 0.9 }, // -1 strength on an encounter, about a credit of boosting
     runFacts: { lowerPerCounter: { kind: 'virus', strength: 1 } },
@@ -214,9 +217,8 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     synergy: { wants: { hq: 2 } },
     value: { rig: 2.5 },
     // One more HQ access the first time each turn, on a successful HQ run
-    runner: state => {
-      return perTurn(state, PACE.runs * PACE.hqShare * runSuccess(state, 'hq') * accessWorth(state, 'hq'), 'runner', 0, Infinity, 1, lock());
-    },
+    accessTurn: { hq: docklandsTurn },
+    runner: state => perTurn(state, docklandsTurn(state), 'runner', 0, Infinity, 1, lock()),
   },
   // Pennyshaver
   '30014': {
@@ -225,7 +227,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     value: { rig: 3.5 },
     // +1 MU; a credit on it for each successful run
     runner: (state, code) => {
-      return perTurn(state, PACE.runs * anySuccess(state) * counterWorthOf(state, code, 'credit'), 'runner', 0, Infinity, 1, lock());
+      return perTurn(state, pace().runs * anySuccess(state) * counterWorthOf(state, code, 'credit'), 'runner', 0, Infinity, 1, lock());
     },
     counters: { credit: () => paidOutRate() }, // All taken with a click, which adds 1 more
     counterFormulas: { credit: (_s, card) => pennyshaverCredit(card) },
@@ -293,7 +295,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     synergy: { gives: { install: 0.5, econ: 0.5 }, wants: { runs: 0.5 }, when: ['onScore'] },
     value: { rig: 2.5 },
     // +1 MU; 1 credit and a free install (when there is one to make, about half the time) each time an agenda is scored or stolen
-    runner: state => perTurn(state, PACE.agendaEvents * (1 + 0.5 * P(K.click)), 'runner'),
+    runner: state => perTurn(state, pace().agendaEvents * (1 + 0.5 * P(K.click)), 'runner'),
   },
   // Conduit
   '30024': {
@@ -302,7 +304,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     value: { rig: 4 },
     runner: state => {
       // A counter for each successful R&D run, each one more card on every Conduit run after it; counters gained later have fewer runs left
-      const success = (t: number) => PACE.runs * PACE.rdShare * runSuccess(state, 'rd') * lock() ** (t - 1);
+      const success = (t: number) => pace().runs * pace().rdShare * runSuccess(state, 'rd') * lock() ** (t - 1);
       let value = 0;
       for (let t = 1; t < turnsLeft(state); t++) {
         let later = 0;
@@ -375,7 +377,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     synergy: { gives: { draw: 1 }, wants: { draw: 1 } },
     value: { rig: 3.5, draws: 1 },
     // One more card the first time each turn it clicks to draw
-    runner: state => perTurn(state, PACE.drawTurns * cardRate(state, 'runner', 'later'), 'runner'),
+    runner: state => perTurn(state, pace().drawTurns * cardRate(state, 'runner', 'later'), 'runner'),
   },
   // HB: Precision Design
   '30035': { usableFrom: ['Archives'], returnsOnScore: true, synergy: { gives: { draw: 0.5 }, wants: { discard: 0.5 }, when: ['onScore'] } },
@@ -408,9 +410,9 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     // and R&D's
     corp: (state, _code, { cost, slot, risk }) => {
       const tax = Math.min(2 * P(K.click), 5);
-      const at = (share: number) => perTurn(state, PACE.runs * share * tax, risk) - cost;
-      const remote = at(slot?.share ?? PACE.remoteShare);
-      const central = at(slot?.share ?? PACE.rdShare);
+      const at = (share: number) => perTurn(state, pace().runs * share * tax, risk) - cost;
+      const remote = at(slot?.share ?? pace().remoteShare);
+      const central = at(slot?.share ?? pace().rdShare);
       return { keep: remote, upgrade: [remote, central] };
     },
     // "Whenever the Runner approaches this server, end the run unless they either spend [click][click] or pay 5[credit]."
@@ -462,7 +464,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     corp: (state, _code, { agenda, card, slot, risk }) => {
       const use = 2 + 2 * card;
       if (slot) {
-        const stops = perTurn(state, PACE.runs * slot.share * Math.max(0, slot.access - use), risk);
+        const stops = perTurn(state, pace().runs * slot.share * Math.max(0, slot.access - use), risk);
         return { keep: stops, upgrade: [stops, stops] };
       }
       return { keep: Math.max(0, 0.5 * agenda - use), upgrade: [Math.max(0, 0.5 * agenda - use), Math.max(0.3, 2 * accessWorth(state, 'any', 'corp') - use)] };
