@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
-import { GameAction, GameState, activePrompt, cardDef, createInitialGameState, executeAction, findCardAnywhere } from '../src/core';
+import { GameAction, GameState, activePrompt, cardDef, createInitialGameState, executeAction, findCardAnywhere, hasKeyword } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 
@@ -23,6 +23,16 @@ function at(seed: number) {
     if (s.activePlayer === 'runner' && !s.winner) (runner as unknown as { runnerContext(): { remember(s: GameState): void } }).runnerContext().remember(s);
     s = executeAction(s, m);
   }
+  return { s, runner };
+}
+
+/** The board with the grip's trojans under the stack: a fetched one is the only way past the ice. */
+function noTrojan(seed: number) {
+  const { s: real, runner } = at(seed);
+  const s = structuredClone(real);
+  const trojans = s.runner.grip.filter(c => hasKeyword(c, 'trojan'));
+  s.runner.grip = s.runner.grip.filter(c => !trojans.includes(c));
+  s.runner.stack.push(...trojans);
   return { s, runner };
 }
 
@@ -53,7 +63,7 @@ describe('the Runner installs a program at the ice it encounters', () => {
   });
 
   it('gives the answers it was priced with: Self-modifying Code fetches Chromatophores, not Muse', () => {
-    const { s, runner } = at(48281301);
+    const { s, runner } = noTrojan(48281301);
     const start = runner.chooseAction({ ...s });
     expect(start.type === 'USE_ABILITY' && title(s, start.cardInstanceId)).toBe('Self-modifying Code');
     let x = executeAction(s, start);
@@ -65,11 +75,18 @@ describe('the Runner installs a program at the ice it encounters', () => {
       x = executeAction(x, a);
     }
     expect(picked).toEqual(['Chromatophores', 'Tocsin']);
-    expect(playTurn(48281301).stolen).toBe(3);
+  });
+
+  it('fetches Umbrella where the hand holds the trojan for the ice, and steals', () => {
+    const { stolen, log } = playTurn(48281301);
+    expect(stolen).toBe(3);
+    const at = ['to install Umbrella (Self-modifying Code)', 'to install Stowaway on a piece of ice (Arissana', 'on Tocsin with Umbrella'].map(t => log.findIndex(m => m.includes(t)));
+    expect(at[0]).toBeGreaterThanOrEqual(0);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
   });
 
   it('gives the same answer when a prompt is asked again (the table changed while it was choosing)', () => {
-    const { s, runner } = at(48281301);
+    const { s, runner } = noTrojan(48281301);
     let x = executeAction(s, runner.chooseAction({ ...s }));
     let asked = 0;
     for (; activePrompt(x)?.side === 'runner'; asked++) {
