@@ -7,10 +7,10 @@ import { getCardScript } from '../scripts';
 import { CounterType, PaymentPurpose } from '../scripts/types';
 import { nextInt } from '../rng';
 import { addLog } from './log';
-import { beforeCorpCardUninstalled, drawCards, findCardAnywhere, findInstalledCorpCard, removeCard, trashInstalledCorpCard, noteArchived } from './helpers';
+import { beforeCorpCardUninstalled, drawCards, findCardAnywhere, findInstalledCorpCard, removeCard, noteArchived } from './helpers';
 import { activeCards, fireTrigger, resumeTrigger } from './triggers';
 import { IllegalActionError } from './errors';
-import { installedRunnerCards, trashInstalledRunnerCard, uninstallRunnerCard } from './damage';
+import { installedRunnerCards, trashInstalledCorpCard, trashInstalledRunnerCard, uninstallRunnerCard, type TrashedBy } from './damage';
 
 /**
  * Shared building blocks for card abilities: turn flags, counters, hosted
@@ -30,7 +30,6 @@ export const TurnFlag = {
   /** Click actions the active player has finished this turn (Petty Cash). */
   actionsFinished: 'actions_finished',
   operationsPlayed: 'operations_played',
-  tagsRemoved: 'tags_removed',
   runnerTrashedCorpCards: 'runner_trashed_corp_cards',
   /** Double operations played this turn (Synchrocyclotron). */
   doublesPlayed: 'doubles_played',
@@ -40,11 +39,9 @@ export const TurnFlag = {
   agendasScoredOrStolen: 'agendas_scored_or_stolen',
   /** Agendas scored this turn that were not installed this turn (Myōshu). */
   scoredNotInstalledThisTurn: 'scored_not_installed_this_turn',
-  /** Bad publicity taken this turn (Editorial Division). */
-  badPublicityTaken: 'bad_publicity_taken',
   /** Agendas the Runner stole this turn (Oppo Research and other cards that ask about the Runner's last turn). */
   agendasStolen: 'agendas_stolen',
-  /** The Runner trashed one of their own installed cards this turn (Boi-tatá). */
+  /** Installed Runner cards the Runner trashed this turn (Boi-tatá): not the Corp's trashes or the game rules' (TrashedBy). */
   runnerTrashedOwnInstalled: 'runner_trashed_own_installed',
   /** Cards the Corp installed from HQ this turn (The Holo Man). */
   installedFromHQ: 'installed_from_hq',
@@ -58,7 +55,7 @@ export const TurnFlag = {
   corpCardsArchived: CORP_CARDS_ARCHIVED,
   /** Cards the Runner accessed this turn (Hoshiko Shiro). */
   cardsAccessed: 'cards_accessed',
-  /** Installed programs trashed this turn (Simulchip). */
+  /** Installed programs trashed this turn, by anyone or by the game rules (Simulchip). */
   programsTrashed: 'programs_trashed',
 } as const;
 
@@ -198,7 +195,7 @@ export function takeHostedCredits(state: GameState, card: CardInstance, amount: 
   addLog(state, side, `${side === 'corp' ? 'Corp' : 'Runner'} took ${taken} [credit] from ${cardDef(card).title}.`);
   const script = getCardScript(card.cardCode);
   if (counters(card, 'credit') === 0 && script?.trashWhenEmpty) {
-    trashInstalledCard(state, card);
+    trashInstalledCard(state, card, side);
     addLog(state, side, `${cardDef(card).title} is empty and was trashed.`);
     script.onEmptied?.({ state, card, side });
   }
@@ -334,7 +331,7 @@ function payFromCard(state: GameState, side: SideCode, source: CardInstance, amo
   if (installed) fireTrigger(state, { type: 'credits_spent_from_card', side, card: source });
   const script = getCardScript(source.cardCode);
   if (counters(source, 'credit') === 0 && script?.trashWhenEmpty) {
-    trashInstalledCard(state, source);
+    trashInstalledCard(state, source, side);
     addLog(state, side, `${cardDef(source).title} is empty and was trashed.`);
     script.onEmptied?.({ state, card: source, side });
   }
@@ -570,7 +567,6 @@ function noteRunnerCreditsTaken(state: GameState, amount: number): void {
 export function takeBadPublicity(state: GameState, count: number): void {
   if (count <= 0) return;
   state.corp.badPublicity += count;
-  bumpTurnFlag(state, TurnFlag.badPublicityTaken, count);
   addLog(state, 'corp', `The Corp took ${count} bad publicity (now ${state.corp.badPublicity}).`);
   fireTrigger(state, { type: 'bad_publicity_taken', count });
 }
@@ -681,7 +677,6 @@ export function removeTags(state: GameState, count: number): number {
   const removed = Math.min(count, state.runner.tags);
   if (removed <= 0) return 0;
   state.runner.tags -= removed;
-  bumpTurnFlag(state, TurnFlag.tagsRemoved, removed);
   fireTrigger(state, { type: 'tags_removed', count: removed });
   return removed;
 }
@@ -768,16 +763,19 @@ export function ownTrashReactors(state: GameState, card: CardInstance): CardInst
   return abilitiesLost(state, card) ? [] : [card];
 }
 
-/** Trashes any installed card (Corp cards go to Archives, Runner cards to the heap). */
-export function trashInstalledCard(state: GameState, card: CardInstance): void {
+/**
+ * Trashes any installed card (Corp cards go to Archives, Runner cards to the heap). `by` as in trashInstalledRunnerCard;
+ * a Corp card is trashed by the Corp here unless the game rules do it.
+ */
+export function trashInstalledCard(state: GameState, card: CardInstance, by?: TrashedBy): void {
   const corp = findInstalledCorpCard(state, card.instanceId);
   if (corp) {
     const wasRezzed = card.isRezzed;
     const reacting = ownTrashReactors(state, card);
     trashInstalledCorpCard(state, corp.server, card);
-    if (!state.winner) fireTrigger(state, { type: 'corp_card_trashed', card, serverId: corp.server.id, wasRezzed }, reacting);
+    if (!state.winner && by !== 'game') fireTrigger(state, { type: 'corp_card_trashed', card, serverId: corp.server.id, wasRezzed }, reacting);
   } else {
-    trashInstalledRunnerCard(state, card);
+    trashInstalledRunnerCard(state, card, by);
   }
 }
 
@@ -841,7 +839,7 @@ export function sameNameUniques(state: GameState, card: CardInstance): CardInsta
 
 /**
  * "Limit 1 console per player" and unique cards: if a newly active card shares
- * the restriction with an older active card, the older one is trashed.
+ * the restriction with an older active card, the game rules trash the older one (rules 10.3.1d).
  */
 export function enforceInstallLimits(state: GameState, newCard: CardInstance): void {
   const def = cardDef(newCard);
@@ -852,7 +850,7 @@ export function enforceInstallLimits(state: GameState, newCard: CardInstance): v
     const sameUnique = uniques.has(old);
     const twoConsoles = def.type_code === 'hardware' && isConsole(newCard) && isConsole(old);
     if (sameUnique || twoConsoles) {
-      trashInstalledCard(state, old);
+      trashInstalledCard(state, old, 'game');
       addLog(state, def.side_code, `${cardDef(old).title} was trashed (${sameUnique ? 'unique' : 'limit 1 console'}).`);
     }
   }

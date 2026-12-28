@@ -264,7 +264,7 @@ const anvilFlow = prompts({
   own: cards(({ state }, a) => {
     const card = installedRunnerCards(state).find(c => c.instanceId === a.ids[0]);
     if (!card) return;
-    trashInstalledRunnerCard(state, card);
+    trashInstalledRunnerCard(state, card, 'runner');
     addLog(state, 'runner', `Runner trashed ${title(card)} (Anvil).`);
   }),
 });

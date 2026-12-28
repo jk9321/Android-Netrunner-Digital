@@ -4,7 +4,7 @@ import { addLog } from '../../../engine/log';
 import { beforeCorpCardUninstalled, findInstalledCorpCard, iceInsertedAt, removeCard, revealInHand, turnKey } from '../../../engine/helpers';
 import { rezForFree } from '../../../engine/actions/corp';
 import { corpInstallCost, installCorpCardFrom } from '../../../engine/actions/install';
-import { trashInstalledRunnerCard } from '../../../engine/damage';
+import { trashHostedOn } from '../../../engine/damage';
 import { iceSubtypes } from '../../../engine/ice';
 import { corpTrashFromRD, rezCost } from '../../../engine/cardEffects';
 import { EffectContext } from '../../types';
@@ -34,11 +34,7 @@ export function returnInstalledToHQ(state: GameState, card: CardInstance): boole
   if (!found) return false;
   beforeCorpCardUninstalled(state, card);
   removeCard(found.server.root, card) || removeCard(found.server.ice, card);
-  for (const hostedId of card.hostedCardIds) {
-    const hosted = state.runner.rig.programs.find(c => c.instanceId === hostedId);
-    if (hosted) trashInstalledRunnerCard(state, hosted);
-  }
-  card.hostedCardIds = [];
+  trashHostedOn(state, card);
   card.tokens = {};
   card.isRezzed = false;
   card.advancementCounters = 0;
