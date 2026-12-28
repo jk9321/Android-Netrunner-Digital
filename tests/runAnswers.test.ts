@@ -947,15 +947,17 @@ describe("the run term's correction: a program trash priced by the rig's movemen
     expect(after.runner.grip.some(c => c.instanceId === cleaver.instanceId)).toBe(true);
   });
 
-  it("the fallback is untouched: deal 1601 T22, Retribution (four programs): trashes Marjanah, beta's pick (decision #395)", () => {
+  // The Runner's four programs: Leech, Sang Kancil, Marjanah and Echelon, the only one that breaks sentries. A rezzed Ballista
+  // guards the remote, and without Echelon the Corp can end every run there.
+  it('deal 1601 T22, Retribution (four programs): trashes Echelon, the only sentry breaker (decision #395)', () => {
     const s = fixture('deal-1601-t22-30065');
     expect(s.activeRun).toBeFalsy();
-    expect([pick(corpMove(s))].flat().map(id => title(s, id))).toEqual(['30016']);
+    expect([pick(corpMove(s))].flat().map(id => title(s, id))).toEqual(['30025']);
   });
 
-  // THE DEBT (registry V5 and V22, docs/ai-priced-quantities.md): the correction is deleted only when BOTH guards fail.
-  // With one failing, turn that guard into a plain statement of the fixed owner and keep the correction.
-  it('guard, cause 2 (`or end the run`, src/ai/runs.ts): on the pin\'s board Ballista\'s own Corp-view worth rises when the last program leaves', () => {
+  // THE DEBT (registry V5 and V22, docs/ai-priced-quantities.md): the correction is deleted only when the guard on cause 1
+  // fails. Cause 2, Ballista's price jumping with the last program, is fixed at its owner: the first test states it.
+  it("Ballista's own Corp-view worth stands when the last program leaves (the Corp can end the run either way, 1.14.5)", () => {
     let ballista!: CardInstance;
     const s = pinBoard((st, mk, agenda) => {
       ballista = mk('30062');
@@ -966,7 +968,7 @@ describe("the run term's correction: a program trash priced by the rig's movemen
     clearCaches();
     const now = inCorp(s, () => iceWorth(s, ballista, 'corp'));
     const gone = inCorp(without, () => iceWorth(without, ballista, 'corp'));
-    expect(gone, "cause 2 is fixed at its owner (Ballista's 'or end the run' price no longer jumps with the last program). Delete the run term's correction (promptChain.ts rigMove) ONLY if the cause 1 guard fails too; otherwise turn this guard into a plain statement of the fixed owner").toBeGreaterThan(now);
+    expect(gone).toBeCloseTo(now, 9);
   });
 
   it("guard, cause 1 (iceCost reads the rig, src/ai/iceValues.ts iceWorthOf): on deal 1601 T6 R&D's Palisade (no 'or end the run' ice) rises on the Corp's view when Marjanah, its fracter, leaves and Sang Kancil stays", () => {
@@ -979,7 +981,7 @@ describe("the run term's correction: a program trash priced by the rig's movemen
     clearCaches();
     const now = inCorp(s, () => iceWorth(s, palisade, 'corp'));
     const gone = inCorp(without, () => iceWorth(without, palisade, 'corp'));
-    expect(gone, "cause 1 is fixed at its owner (an ice's worth no longer moves with the Runner's breakers that the rig's own value prices). Delete the run term's correction (promptChain.ts rigMove) ONLY if the cause 2 guard fails too; otherwise turn this guard into a plain statement of the fixed owner").toBeGreaterThan(now);
+    expect(gone, "cause 1 is fixed at its owner (an ice's worth no longer moves with the Runner's breakers that the rig's own value prices). Delete the run term's correction (promptChain.ts rigMove) and turn this guard into a plain statement of the fixed owner").toBeGreaterThan(now);
   });
 
   // Red team M6: the correction reads installed programs (public) and the Corp-view board only, never the grip, the stack or

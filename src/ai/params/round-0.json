@@ -69,7 +69,6 @@
   "subRemoveFromHeap": 0.3,
   "subSelection": 0.4,
   "subGainLoses": 0.3,
-  "subOrEndRun": 5.0,
   "subDiviner": 4.0,
   "subGainPerTag": 0.3,
   "subGain1": 0.3,
