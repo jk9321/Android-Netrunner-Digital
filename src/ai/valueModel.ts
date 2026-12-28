@@ -121,8 +121,8 @@ function printIds(cards: CardInstance[]): string {
   return out;
 }
 
-/** A position's memo entries; `print`, its board's fingerprint, only with frameChecks on; `made`, the context key each entry was made in, only while memoAudit is on. */
-type MemoEntry = { print?: string; values: Map<string, unknown>; made?: Map<string, string> };
+/** A position's memo entries; `print`, its board's fingerprint, only with frameChecks on; `made`, the context key each entry was made in, only while memoAudit is on; `lent`, another position's values for the names in `heads` (shareMemo). */
+type MemoEntry = { print?: string; values: Map<string, unknown>; made?: Map<string, string>; lent?: { heads: ReadonlySet<string>; values: Map<string, unknown> } };
 const memos = new WeakMap<GameState, MemoEntry>();
 
 /**
@@ -132,23 +132,36 @@ const memos = new WeakMap<GameState, MemoEntry>();
  * hangs on the object alone; with frameChecks on (tests, fuzzer) it is dropped if the fingerprint moved (a test edits with the freeze off).
  */
 export function memo<T>(state: GameState, key: string, work: () => T): T {
+  const entry = entryOf(state);
+  const name = key;
+  key = frameKeys().pricing + ':' + key; // values depend on the pricing context: the deciding side, its plan, the guards up (pricing.ts)
+  const values = entry.lent?.heads.has(name.split(':')[0]) ? entry.lent.values : entry.values;
+  if (values.has(key)) {
+    const cached = values.get(key) as T;
+    if (memoAudit.on) auditHit(entry, key, name, cached, work);
+    return cached;
+  }
+  const value = work();
+  values.set(key, value);
+  if (memoAudit.on) (entry.made ??= new Map()).set(key, frameKeys().context);
+  return value;
+}
+
+/** The position's entry, a new one where it has none (or its fingerprint moved). */
+function entryOf(state: GameState): MemoEntry {
   const print = frameChecks.on ? fingerprint(state) : undefined;
   let entry = memos.get(state);
   if (!entry || entry.print !== print) {
     entry = { print, values: new Map() };
     memos.set(freezeAsked(state), entry);
   }
-  const name = key;
-  key = frameKeys().pricing + ':' + key; // values depend on the pricing context: the deciding side, its plan, the guards up (pricing.ts)
-  if (entry.values.has(key)) {
-    const cached = entry.values.get(key) as T;
-    if (memoAudit.on) auditHit(entry, key, name, cached, work);
-    return cached;
-  }
-  const value = work();
-  entry.values.set(key, value);
-  if (memoAudit.on) (entry.made ??= new Map()).set(key, frameKeys().context);
-  return value;
+  return entry;
+}
+
+/** `state`, reading and keeping its memo values named in `heads` (a key up to its first ':') with `like`'s: for a board that differs from `like` only in what none of those values reads. */
+export function shareMemo(state: GameState, like: GameState, heads: ReadonlySet<string>): GameState {
+  if (state !== like) entryOf(state).lent = { heads, values: entryOf(like).values };
+  return state;
 }
 
 /**
@@ -183,7 +196,7 @@ export const memoAudit = {
 };
 type AuditRow = { checked: number; mismatches: number; otherFrame: number; otherFrameMismatches: number; otherKnown: number; otherKnownMismatches: number };
 /** memo entries whose value is an object other caches hang on (its identity is the point), never worked out again by the audit. */
-const HOMES = new Set(['walkPlans', 'nextTurnBoard', 'afterRun']);
+const HOMES = new Set(['walkPlans', 'nextTurnBoard', 'afterRun', 'openedBoard']);
 function auditHit<T>(entry: MemoEntry, key: string, name: string, cached: T, work: () => T): void {
   if (memoAudit.auditing > 0) return;
   const head = name.split(':')[0];

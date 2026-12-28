@@ -6,7 +6,7 @@ import { openedIce } from './keptInstall';
 import { asRezzed, runnerTurnToBegin } from './subroutineCosts';
 import { findInstalledCorpCard, isAdvanceable } from '../core/engine/helpers';
 import { CARDS, runnerTurnStartCountersOf } from './cards';
-import { StealPrice, freezeAsked, guardLoop, logValue, memo, stolenAgendaCost, turnsLeft } from './valueModel';
+import { StealPrice, freezeAsked, guardLoop, logValue, memo, stolenAgendaCost, turnsLeft, shareMemo } from './valueModel';
 import { advanceTempo, archivedAgendaLoss } from './evaluate';
 import { corpKeepValue } from './cardValues';
 import { centralAccess, encounterShare, runRate } from './accessRisk';
@@ -185,6 +185,14 @@ function opensHost(code: string): 'virus' | 'always' | undefined {
 }
 
 /**
+ * What a board's tags, damage and scores threaten the Runner with (evaluate.ts tagLoss and tagPunisher, damageClock.ts
+ * flatline, scoreKinds and openScoreHits, serverOdds.ts handPlacers and tradeRez, hiddenPool.ts rootCounts): none reads
+ * which ice hosts a program, so the boards of trojanRelief's stand-ins share them. The stand-in's own subtypes, strength and
+ * break cost stay with its own board.
+ */
+const CORP_THREATS: ReadonlySet<string> = new Set(['tagLoss', 'tagPunisher', 'flatline', 'scoreKinds', 'openScoreHits', 'handPlacers', 'tradeRez', 'rootCounts']);
+
+/**
  * What `card`, a trojan that opens its host (opensHost), takes off standingCost of `host` as rezzed, holding `held`
  * counters beside the others there: its worth where no price of the ice carries it (in the grip, on ice the Runner can't
  * see), and by difference what leaving or spending counters gives back (heldRelief). `host` may stand in for the ice `card`
@@ -219,7 +227,9 @@ export function trojanRelief(state: GameState, card: CardInstance, host: CardIns
   const beside = others.length ? withPrograms(alone, [...alone.runner.rig.programs, ...others]) : alone;
   const before = stopOrCost(beside, ice);
   if (before <= 0) return 0;
-  const after = stopOrCost(withPrograms(beside, [...beside.runner.rig.programs, met(card, kind, held)]), ice);
+  const opened = withPrograms(beside, [...beside.runner.rig.programs, met(card, kind, held)]);
+  // On a stand-in the boards differ only in which ice that is not installed hosts `card`
+  const after = stopOrCost(host.isRezzed ? opened : shareMemo(opened, memo(beside, `openedBoard:${card.instanceId}:${held}`, () => opened), CORP_THREATS), ice);
   if (host.isRezzed) return share * Math.max(0, before - after);
   const bare = others.length ? stopOrCost(alone, ice) : before;
   const most = iceCost(board, host);

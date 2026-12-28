@@ -7,6 +7,7 @@ import { heldRelief, iceWorth, trojanRelief } from '../src/ai/iceValues';
 import { CardInstance, GameState } from '../src/core';
 import { findInstalledCorpCard } from '../src/core/engine/helpers';
 import { installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
+import { memoAudit } from '../src/ai/valueModel';
 import { inDecision } from './helpers/pricing';
 
 /**
@@ -89,6 +90,32 @@ describe('Chromatophores and Physarum Entangler are priced once, by their host',
   it('on facedown ice what any trojan does for Umbrella is no part of it', () => {
     const plain = board(PALISADE, 'hq', [CHROMATOPHORES], [], false), umbrella = board(PALISADE, 'hq', [CHROMATOPHORES], [UMBRELLA], false);
     expect(entry(umbrella)).toBeCloseTo(entry(plain), 9);
+  });
+
+  it('two ice that could be the facedown host keep their own prices, asked on one board or each on its own', () => {
+    // Buzzsaw opens Palisade only through Chromatophores, and Whitespace without it
+    const relief = (b: ReturnType<typeof board>, code: string) => trojanRelief(b.s, program(b.s, b.trojans[0]), { ...iceOf(b.s, b.host), instanceId: `${b.host}~${code}`, cardCode: code }, 0);
+    const fresh = () => board(PALISADE, 'hq', [CHROMATOPHORES], [BUZZSAW], false);
+    const alone = [WHITESPACE, PALISADE].map(code => { const b = fresh(); return asRunner(b.s, () => relief(b, code)); });
+    const b = fresh();
+    expect(asRunner(b.s, () => [WHITESPACE, PALISADE].map(code => relief(b, code)))).toEqual(alone);
+    expect(alone[0]).toBe(0);
+    expect(alone[1]).toBeGreaterThan(0);
+  });
+
+  it('what those boards share (tags, damage, scores) is the same number worked out again on each', () => {
+    const b = board(PALISADE, 'hq', [CHROMATOPHORES], [BUZZSAW], false);
+    memoAudit.reset();
+    memoAudit.on = true;
+    try {
+      expect(entry(b)).toBeGreaterThan(0);
+      expect(memoAudit.byName.get('flatline')?.checked ?? 0).toBeGreaterThan(0);
+      expect(memoAudit.byName.get('tagLoss')?.checked ?? 0).toBeGreaterThan(0);
+      expect([...memoAudit.byName].filter(([, n]) => n.mismatches)).toEqual([]);
+    } finally {
+      memoAudit.on = false;
+      memoAudit.reset();
+    }
   });
 
   it('a trojan that does nothing to its host is no opener', () => {
