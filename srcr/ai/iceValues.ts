@@ -246,7 +246,7 @@ type IcePrices = ReadonlyMap<string, number>;
 function iceWithout(state: GameState, gone: readonly CardInstance[], viewer: SideCode, priced?: IcePrices): number {
   const total = (board: GameState) => Object.values(board.corp.servers).reduce((n, s) => s.ice.reduce((m, c) => m + (board === state && priced?.get(c.instanceId) || iceWorth(board, c, viewer)), n), 0);
   if (!gone.length) return total(state);
-  return memo(state, `iceWithout:${gone.map(c => c.instanceId).join()}:${viewer}`, () => {
+  return memo(state, `iceWithout:${gone.map(c => c.instanceId).sort().join()}:${viewer}`, () => {
     const stays = (c: CardInstance) => !gone.some(x => x.instanceId === c.instanceId);
     const rig = state.runner.rig;
     const board: GameState = {
@@ -258,42 +258,49 @@ function iceWithout(state: GameState, gone: readonly CardInstance[], viewer: Sid
   });
 }
 
+/** One group's two payments for the same thing: by itself (`own`), and by what the ice's price moves by in its side's favour (`ice`). */
+type IcePart = { own: number; ice: number };
 /**
- * What one side's cards acting on ice (onIceCards, and the Runner's breakersOnIce) pay by themselves (`entries`: their entries,
- * and the breakers' cover for the ice rezzed already) and by what the ice's price moves by in their owner's favour (`ice`);
- * `but`: with that one of them gone already.
+ * One side's groups that act on ice, each paid by itself and by the ice's price: its cards acting on ice (onIceCards, `own` their
+ * entries), then the Runner's icebreakers (`own` their cover for the ice rezzed already). Strength and rez costs matter to the
+ * ice's price through the breakers, so the acting cards' `ice` is read beside the breakers and the breakers' without them.
+ * `but`: with that one card gone already.
  */
-function onIceParts(state: GameState, side: SideCode, viewer: SideCode, but?: CardInstance, priced?: IcePrices): { entries: number; ice: number } {
-  const acting = onIceCards(state, side);
-  const cards = side === 'runner' && viewer === 'runner' ? [...acting, ...breakersOnIce(state)] : acting;
+function onIceParts(state: GameState, side: SideCode, viewer: SideCode, but?: CardInstance, priced?: IcePrices): IcePart[] {
   const stays = (c: CardInstance) => c.instanceId !== but?.instanceId;
-  if (!cards.some(stays)) return { entries: 0, ice: 0 };
-  const moved = iceWithout(state, cards, viewer) - iceWithout(state, but ? [but] : [], viewer, but ? undefined : priced);
-  const cover = side === 'runner' && viewer === 'runner' ? rezzedCover(state, state.runner.rig.programs.filter(stays)) : 0;
-  return { entries: cover + acting.filter(stays).reduce((n, c) => n + ownOnIce(state, c, viewer), 0), ice: Math.max(0, side === 'runner' ? moved : -moved) };
+  const acting = onIceCards(state, side).filter(stays), breakers = side === 'runner' && viewer === 'runner' ? breakersOnIce(state).filter(stays) : [];
+  const groups: [CardInstance[], () => number][] = [
+    [acting, () => acting.reduce((n, c) => n + ownOnIce(state, c, viewer), 0)],
+    [breakers, () => rezzedCover(state, state.runner.rig.programs.filter(stays))],
+  ];
+  let gone = but ? [but] : [];
+  return groups.filter(([cards]) => cards.length).map(([cards, own]) => {
+    const before = gone;
+    gone = [...gone, ...cards];
+    const moved = iceWithout(state, gone, viewer) - iceWithout(state, before, viewer, before.length ? undefined : priced);
+    return { own: own(), ice: Math.max(0, side === 'runner' ? moved : -moved) };
+  });
 }
 
 /**
  * The part of the installed ice's price (iceWorth, as `viewer` has it) that the entries of the cards acting on ice (CardAI
- * onIce) and the breakers' cover for rezzed ice pay already, taken back once: together one side's cards are worth the larger
- * of those and what they do to the ice, never both; the cover for ice still to come stands beside. What the Runner's cards take off the ice is added again, what the Corp's add to it is taken off. One
- * of the ice's terms (evaluate.ts corpBoardValue), so an in-run answer leaves both out (promptOutcome.ts walkBoardTerms).
- * What losing a Runner card costs past its entry: heldRelief.
+ * onIce) and the breakers' cover for rezzed ice pay already, taken back once: each group (onIceParts) is worth the larger of
+ * what it is paid for itself and what it does to the ice, never both; the cover for ice still to come stands beside. What the
+ * Runner's cards take off the ice is added again, what the Corp's add to it is taken off. One of the ice's terms (evaluate.ts
+ * corpBoardValue), so an in-run answer leaves both out (promptOutcome.ts walkBoardTerms).
+ * What losing a Runner card costs past its entry: heldRelief; a breaker, past its cover: breakerRelief.
  */
 export function paidOnIce(state: GameState, viewer: SideCode, priced?: IcePrices): number {
-  const paid = (side: SideCode) => {
-    const { entries, ice } = onIceParts(state, side, viewer, undefined, priced);
-    return Math.min(entries, ice);
-  };
+  const paid = (side: SideCode) => onIceParts(state, side, viewer, undefined, priced).reduce((n, p) => n + Math.min(p.own, p.ice), 0);
   return paid('runner') - paid('corp');
 }
 
-/** What the board loses past its own entry, or past the cover lost with it, when `card`, a Runner card acting on ice or a breaker, leaves: the larger of the two (paidOnIce) with it and without it. */
+/** What the board loses past its own entry, or past the cover lost with it, when `card`, a Runner card acting on ice or a breaker, leaves: the larger of the two payments of each group (paidOnIce) with it and without it. */
 function onIceRelief(state: GameState, card: CardInstance, viewer: SideCode): number {
-  const larger = (p: { entries: number; ice: number }) => Math.max(p.entries, p.ice);
+  const worth = (but?: CardInstance) => onIceParts(state, 'runner', viewer, but).reduce((n, p) => n + Math.max(p.own, p.ice), 0);
   const programs = state.runner.rig.programs;
   const own = CARDS[card.cardCode]?.onIce ? ownOnIce(state, card, viewer) : rezzedCover(state, programs) - rezzedCover(state, programs.filter(c => c.instanceId !== card.instanceId));
-  return larger(onIceParts(state, 'runner', viewer)) - larger(onIceParts(state, 'runner', viewer, card)) - own;
+  return worth() - worth(card) - own;
 }
 
 /**
