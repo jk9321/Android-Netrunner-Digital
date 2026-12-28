@@ -11,8 +11,9 @@ import { GameRunner } from '../src/ai/playout';
 import { P, asSide } from '../src/ai/pricing';
 import { runLine } from '../src/ai/runner/runLine';
 import { plannedFetch } from '../src/ai/runner/runInstall';
-import { GameAction, GameState, activePrompt, cardDef, createInitialGameState, executeAction, findCardAnywhere, getLegalActions, hasKeyword } from '../src/core';
+import { GameAction, GameState, actingSide, activePrompt, cardDef, createInitialGameState, executeAction, findCardAnywhere, getLegalActions, hasKeyword } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
+import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 
 /**
  * A trojan in the grip while Umbrella ("This breaker can only interact with ice hosting a trojan") is installed opens one
@@ -127,17 +128,46 @@ describe('a program of the grip installed during a run', () => {
     expect(coarse).toBeGreaterThan(0);
   });
 
-  it('is worth what the board the engine leaves is worth more, the credits apart', () => {
+  it('is worth what the board the engine leaves is worth more once the run is over, the credits apart', () => {
     let same = 0;
     for (const { game, s, b, use } of met) {
       // A card drawn is priced at the rate, not as the card it turned out to be
       if (b.runner.stack.length < s.runner.stack.length) continue;
-      const left: GameState = { ...b, runner: { ...b.runner, credits: s.runner.credits } };
-      const gain = asked(s, 'runner', () => evaluate(left, 'runner') - evaluate(s, 'runner'));
+      const over = (x: GameState): GameState => ({ ...x, activeRun: null, runner: { ...x.runner, credits: s.runner.credits } });
+      const gain = asked(s, 'runner', () => evaluate(over(b), 'runner') - evaluate(over(s), 'runner'));
       expect(Math.abs(use.worth - gain), `#${game} T${s.turnNumber}`).toBeLessThanOrEqual(asked(s, 'runner', () => P(K.click)));
       same++;
     }
     expect(same).toBeGreaterThanOrEqual(5);
+  });
+
+  it('is worth the same planned just before the run and at the ice', () => {
+    const g = JSON.parse(readFileSync('tests/fixtures/hand-trojan-game.json', 'utf8'));
+    const deck = (id: string) => STANDARD_POOL_DECKS.find(d => d.id === id) as never;
+    let low: GameState = { ...createInitialGameState(deckGameSetup(g.seed, deck(g.corp), deck(g.runner))), stops: { corp: 'ai', runner: 'ai' } };
+    for (const m of g.moves) low = executeAction(low, m);
+    // Two cards in hand, where the clicks left weigh most; then two of a person's boards
+    const starts: [GameState, string][] = [[low, 'remote-8']];
+    for (const game of [143, 146]) {
+      for (const b of boardsOf(game)) {
+        if (b.activePlayer !== 'runner' || b.activeRun || b.runner.clicks < 1 || b.pendingPrompts.length || b.priority) continue;
+        const at = Object.entries(b.corp.servers).find(([, v]) => v.ice.length && v.ice.at(-1)!.isRezzed && asked(b, 'runner', () => !!gripUse(b, v.ice.at(-1)!)));
+        if (!at) continue;
+        starts.push([b, at[0]]);
+        break;
+      }
+    }
+    expect(starts).toHaveLength(3);
+    const corp = createAgent('corp', 'normal');
+    for (const [before, server] of starts) {
+      let s = executeAction(before, { type: 'INITIATE_RUN', player: 'runner', targetServerId: server });
+      while (s.activeRun && !s.activeRun.encounter) s = executeAction(s, actingSide(s) === 'corp' ? corp.chooseAction(s) : { type: 'CONTINUE_RUN', player: 'runner' });
+      const ice = findCardAnywhere(s, s.activeRun!.encounter!.iceId)!;
+      const [planned, there] = [before, s].map(b => asked(b, 'runner', () => gripUse(b, ice)));
+      expect(planned, server).toBeDefined();
+      expect(there?.program.cardCode).toBe(planned!.program.cardCode);
+      expect(there!.worth).toBeCloseTo(planned!.worth, 5);
+    }
   });
 
   it("counts LilyPAD's card for the turn's first program only", () => {
