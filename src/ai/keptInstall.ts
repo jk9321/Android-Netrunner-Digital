@@ -1,3 +1,4 @@
+import { withHostedInstalled } from '../core/engine/actions/install';
 import { type CardInstance, type GameState, cardDef, hasKeyword } from '../core';
 import { counters, memoryLimit, TurnFlag, turnFlag } from '../core/engine/cardEffects';
 import { findInstalledCorpCard } from '../core/engine/helpers';
@@ -85,6 +86,13 @@ function losable(state: GameState, ice: CardInstance): CardInstance[] {
   return byPrice.filter(p => !route.has(p.hostedOnId ?? ''));
 }
 
+/** The rig once `cards` are trashed, and what leaves it with them (hosted cards: Muse's programs, a breaker's GAMEDRAGON™ Pro; rules 1.13.13). */
+function trashedRig(state: GameState, ...cards: (CardInstance | undefined)[]): { programs: CardInstance[]; hardware: CardInstance[]; gone: CardInstance[] } {
+  const { programs, hardware } = state.runner.rig;
+  const gone = withHostedInstalled(state, cards.flatMap(c => c ?? []));
+  return { programs: programs.filter(p => !gone.includes(p)), hardware: hardware.filter(h => !gone.includes(h)), gone };
+}
+
 /** Whether a break spends no counter of a card but `found`. */
 const ownCounters = (found: CardInstance) => (spends: PlanSpends): boolean => (!spends.counters || spends.counters.cardId === found.instanceId) && !spends.lowers;
 
@@ -106,12 +114,13 @@ function useOf(state: GameState, ice: CardInstance, found: CardInstance, fetch: 
     if (free + (trash ? memoryOf(trash) : 0) < memoryOf(found) || (rig.programs.includes(found) && trash !== found)) continue;
     const paid = fetch + (trash ? trashPrice(state, trash) : 0);
     if (paid >= most) return undefined;
+    const after = trashedRig(state, spent, trash);
     const board: GameState = {
       ...state,
       runner: {
         ...state.runner,
         credits: state.runner.credits - fetch,
-        rig: { ...rig, programs: [...rig.programs.filter(p => p !== spent && p !== trash), down], hardware: rig.hardware.filter(h => h !== spent) },
+        rig: { ...rig, programs: [...after.programs, down], hardware: after.hardware },
       },
     };
     const plan = left ? bestBreakPlan(board, ice, left, own ? ownCounters(found) : undefined) : { credits: 0, value: 0 };
@@ -212,10 +221,11 @@ export function gripLeft(state: GameState, iceId: string, program: CardInstance,
   const load = CARDS[program.cardCode]?.installLoads;
   const stays = hasKeyword(program, 'trojan') && !!findInstalledCorpCard(state, iceId);
   const down = stays ? [{ ...program, isRezzed: true, faceUp: true, tokens: load ? { [load.counter]: load.n } : {}, hostedOnId: iceId }] : [];
-  const gone = [...(stays ? [] : [program]), ...(trash && rig.programs.includes(trash) ? [trash] : [])];
+  const after = trashedRig(state, trash && rig.programs.includes(trash) ? trash : undefined);
+  const gone = [...(stays ? [] : [program]), ...after.gone];
   const left: GameState = {
     ...state,
-    runner: { ...state.runner, grip: grip.filter(c => c.instanceId !== program.instanceId), heap: [...heap, ...gone], rig: { ...rig, programs: [...rig.programs.filter(p => p !== trash), ...down] } },
+    runner: { ...state.runner, grip: grip.filter(c => c.instanceId !== program.instanceId), heap: [...heap, ...gone], rig: { ...rig, programs: [...after.programs, ...down], hardware: after.hardware } },
   };
   const card = installsFromGrip(state);
   return card ? gripUseSpent(left, card) : left;

@@ -6,7 +6,7 @@ import { runnerEffect } from '../src/ai/effectValues';
 import { evaluate } from '../src/ai/evaluate';
 import { inDecision } from '../src/ai/handValues';
 import { iceWorth } from '../src/ai/iceValues';
-import { keptUse, keptUses } from '../src/ai/keptInstall';
+import { gripLeft, keptUse, keptUses } from '../src/ai/keptInstall';
 import { GameRunner } from '../src/ai/playout';
 import { asSide } from '../src/ai/pricing';
 import { walkRunAction } from '../src/ai/runner/inRun';
@@ -150,6 +150,26 @@ describe('a kept search card is the answer to one piece of ice', () => {
       expect(uses[1].price).toBeGreaterThanOrEqual(uses[0].price);
       expect(CARDS[uses[1].program.cardCode]?.installLoads).toBeDefined();
     }
+  });
+
+  it('loses what the trashed program hosts', () => {
+    const s = structuredClone(counterBoard(50240832));
+    const { programs, hardware } = s.runner.rig;
+    // Every program that may be trashed hosts the breakers the way needs: none is left to break with
+    const [host, propeller, revolver] = ['Muse', 'Propeller', 'Revolver'].map(t => programs.find(c => cardDef(c).title === t)!);
+    for (const c of [propeller, revolver]) c.hostedOnId = host.instanceId;
+    s.runner.rig.programs = [host, propeller, revolver];
+    const chip = hardware.find(c => c.cardCode === SIMULCHIP)!;
+    for (const ice of s.corp.servers['remote-2'].ice) {
+      for (const use of asked(s, () => keptUses(s, ice, chip))) {
+        const left = use.board.runner.rig.programs.map(c => c.instanceId);
+        expect(use.trash?.instanceId === host.instanceId && left.some(id => id === propeller.instanceId || id === revolver.instanceId)).toBe(false);
+        expect(left).toContain(use.program.instanceId);
+      }
+    }
+    const lost = gripLeft(s, '', s.runner.grip[0], host).runner;
+    expect(lost.rig.programs).toHaveLength(0);
+    expect(lost.heap.filter(c => [host, propeller, revolver].some(p => p.instanceId === c.instanceId))).toHaveLength(3);
   });
 
   it('counts the credits: nothing it can pay for opens nothing', () => {
