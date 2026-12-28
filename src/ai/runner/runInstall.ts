@@ -154,7 +154,7 @@ export function runInstall(state: GameState, legal: GameAction[], memory: Runner
       if (!stay) {
         const on = rest(without);
         // The state's own rest of the run counts the planned use: going on without it is worth the run read without
-        stay = { worth: scoreOutcome(state, state, 'runner', memory) - (without === state || (globalThis as any).noGrip ? 0 : rest(state) - on), rest: on };
+        stay = { worth: scoreOutcome(state, state, 'runner', memory) - (without === state ? 0 : rest(state) - on), rest: on };
       }
       const with_ = rest(board);
       if (!(with_ > 0 && with_ - stay.rest > P(K.click))) continue;

@@ -24,8 +24,8 @@ for (const g of games(f, x => (x.runner ?? 'std-umbrella-supremacy') === 'std-um
     for (let q = 0; q < SEEDS; q++) {
       if (unit++ % of !== k || done >= LIMIT) continue;
       done++;
-      for (const arm of [0, 1, 2]) {
-        (globalThis as any).noHand = arm < 1; (globalThis as any).noGrip = arm < 2;
+      for (const arm of [1, 2]) {
+        (globalThis as any).oldWorth = arm < 2;
         const s0 = structuredClone(at); if (q) s0.id += '-v' + q;
         const runner: any = createAgent('runner', 'normal'); for (const [x, y] of ag0.runnerContext().memory) runner.runnerContext().memory.set(x, y);
         const G: any = new GameRunner(s0, { corp: createAgent('corp', 'normal'), runner }), did: string[] = []; let m = 0, inRun = 0, runs = 0; const t0 = performance.now(), rr: any[] = [];

@@ -6,13 +6,14 @@ import { firstsThisTurn } from '../core/engine/triggers';
 import { bestBreakPlan } from './breakPlans';
 import { CARDS, CARD_VALUES } from './cards';
 import type { KeptInstall } from './cards/types';
+import { effectDrawWorth } from './effectDraw';
 import { breakerTypesNow, coverageLost, evaluate } from './evaluate';
 import { heldWorth } from './handValues';
 import { usedUpPrice } from './iceCosts';
 import { loweringFlag, loweringSpent } from './iceTrash';
 import { K } from './params';
 import { P, runnerFrame } from './pricing';
-import { cardRate, memo, RATES } from './valueModel';
+import { memo, RATES } from './valueModel';
 import { plannedSubroutines } from './subroutineCosts';
 
 /**
@@ -134,7 +135,7 @@ export function keptUse(state: GameState, ice: CardInstance, card: CardInstance)
 
 /** The trojans in the grip while a breaker that works only on the ice they are hosted on is installed (Umbrella); the Runner's own view. */
 export function handTrojans(state: GameState): CardInstance[] {
-  if ((globalThis as any).noHand || !runnerFrame()) return [];
+  if (!runnerFrame()) return [];
   const hosts = state.runner.rig.programs.flatMap(p => CARDS[p.cardCode]?.runFacts?.breaker?.worksOnIceHosting ?? []);
   return hosts.length ? state.runner.grip.filter(c => cardDef(c).type_code === 'program' && hosts.some(w => hasKeyword(c, w))) : [];
 }
@@ -150,16 +151,22 @@ const installsFromGrip = (state: GameState): CardInstance | undefined => {
 };
 /** installsFromGrip, its use of the turn not spent; the Runner's own view. */
 export function gripInstaller(state: GameState): CardInstance | undefined {
-  const card = runnerFrame() && !(globalThis as any).noGrip ? installsFromGrip(state) : undefined;
+  const card = runnerFrame() ? installsFromGrip(state) : undefined;
   return card && !loweringSpent(state, card) ? card : undefined;
 }
 /** The board with the turn's use of `card` spent. */
 export const gripUseSpent = (state: GameState, card: CardInstance): GameState => ({ ...state, turnFlags: { ...state.turnFlags, [loweringFlag(card)]: 1 } });
 
-/** What the turn's first program install draws, in cards' worth: nothing once a program was installed this turn (LilyPAD). */
+/** The clicks left once the run is over: one fewer where it hasn't begun. */
+const clicksAfter = (state: GameState): number => Math.max(0, state.runner.clicks - (state.activeRun ? 0 : 1));
+/** The board as it is once the run is over, so a worth read on it is the same planned before the run and at the ice (a draw for each click left is counted only outside a run, damageClock.ts lifeGrip). */
+const ended = (state: GameState): GameState => (globalThis as any).oldWorth ? state : ({ ...state, activeRun: null, runner: { ...state.runner, clicks: clicksAfter(state) } });
+
+/** What the turn's first program install draws (RunFacts.firstInstallDraws, LilyPAD), with one card of the grip installed and the run begun; nothing once a program was installed this turn. */
 function installDraws(state: GameState): number {
-  const cards = state.runner.rig.hardware.reduce((n, h) => n + (firstsThisTurn(state, h.cardCode) ? 0 : CARDS[h.cardCode]?.runFacts?.firstInstallDraws ?? 0), 0);
-  return cards && cards * cardRate(state, 'runner', 'now');
+  const { rig, grip } = state.runner;
+  const cards = rig.hardware.reduce((n, h) => n + (firstsThisTurn(state, h.cardCode) ? 0 : CARDS[h.cardCode]?.runFacts?.firstInstallDraws ?? 0), 0);
+  return effectDrawWorth(state, cards, grip.length - 1, clicksAfter(state));
 }
 
 /** A program of the grip installed at an ice met in a run. */
@@ -188,7 +195,7 @@ export function gripUse(state: GameState, ice: CardInstance): GripUse | undefine
       const load = CARDS[card.cardCode]?.installLoads;
       const down = hasKeyword(card, 'trojan') ? [{ ...card, isRezzed: true, faceUp: true, tokens: load ? { [load.counter]: load.n } : {}, hostedOnId: ice.instanceId }] : [];
       const after: GameState = { ...state, runner: { ...state.runner, grip: state.runner.grip.filter(c => c !== card), rig: { ...rig, programs: [...rig.programs, ...down] } } };
-      const worth = evaluate(after, 'runner') - evaluate(state, 'runner') + installDraws(state);
+      const worth = evaluate(ended(after), 'runner') - evaluate(ended(state), 'runner') + installDraws(state);
       if (alone && use.credits >= alone.credits && use.price - worth >= alone.credits + alone.value) continue;
       if (!best || use.price - worth < best.price - best.worth) best = { ...use, worth };
     }
@@ -204,7 +211,7 @@ export function gripUse(state: GameState, ice: CardInstance): GripUse | undefine
  */
 export function openedIce(state: GameState, stop: number, standing: (ice: CardInstance) => number): ReadonlyMap<string, number> {
   const hand = handTrojans(state);
-  if (!hand.length && !keptCards(state).length) return NONE;
+  if (!hand.length && !keptCards(state).length) return new Map();
   return memo(state, 'openedIce', () => {
     const out = new Map<string, number>();
     const first = keptIce(state, stop, standing);
@@ -230,7 +237,6 @@ export function openedIce(state: GameState, stop: number, standing: (ice: CardIn
     return out;
   });
 }
-const NONE: ReadonlyMap<string, number> = new Map();
 
 /**
  * The one rezzed ice the kept cards are read as opening, with the price of doing it: the ice they save most on, an ice
