@@ -48,8 +48,9 @@ function play(s0: any, side: 'runner' | 'corp', n: string, from: any, v: number)
     if (!v && b4.turnNumber === t0 && b4.activePlayer === on0 && g.last?.player === side && !b4.priority?.holder) moves.push(f(b4, g.last));
     const x = g.state;
     // The Runner's runs of the turn played on: server, whether it met unseen ice there, whether it got in
-    if (x.turnNumber === t0 && x.activeRun && !b4.activeRun) runs.push([x.activeRun.server, x.corp.servers[x.activeRun.server]?.ice.filter((i: any) => !i.isRezzed && !i.runnerKnows).length ?? 0, 0]);
+    if (x.turnNumber === t0 && x.activeRun && !b4.activeRun) runs.push([x.activeRun.server, x.corp.servers[x.activeRun.server]?.ice.filter((i: any) => !i.isRezzed && !i.runnerKnows).length ?? 0, 0, 0]);
     if (runs.length && b4.activeRun && x.turnNumber === t0 && (x.activeRun?.isSuccessful || x.log.slice(b4.log.length).some((l: any) => /run successful|successful run/i.test(l.message)))) runs[runs.length - 1][2] = 1;
+    if (runs.length && x.turnNumber === t0 && g.last?.type === 'JACK_OUT') runs[runs.length - 1][3] = 1;
     if (x.activePlayer !== was) { if (was === 'corp' && (side === 'runner' || corpTurns++ > 0)) break; was = x.activePlayer; }
   }
   const x = g.state, [r1, c1] = agendas(x);

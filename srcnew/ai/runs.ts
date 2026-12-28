@@ -4,7 +4,7 @@ import { RunFlag, runFlagOf } from '../core/engine/flags';
 import type { RedirectFacts } from './cards/types';
 import { BLOCK, BLOCKED, type IcePrice, payOrTank, spendCost, total } from './subroutineCosts';
 import { runBudget } from './breakPlans';
-import { approachCost, bioroidClicks, bypassesAhead, icePrice, iceTrashOn, unrezzedRouteRisk } from './iceCosts';
+import { approachCost, bioroidClicks, bypassesAhead, icePrice, iceTrashOn, overUnseen, unrezzedRouteRisk } from './iceCosts';
 import { breachAccesses, breachedServer } from './accessPrices';
 import { breachRest, offeredValueWin } from './breachWorth';
 import { damageMark } from './damageClock';
@@ -171,13 +171,16 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory): number {
   }
   if (!approachCost(state, runDestination(run), state.runner.clicks - bioroidClicks(state, rezzed.filter(ice => !prices.get(ice.instanceId)!.trash)), left, true)) return 0;
   // The unrezzed ice ahead together, on top of the rezzed ice's tanks, with the clicks left to draw back (unrezzedRouteRisk)
-  lost += unrezzedRouteRisk(state, ahead.filter(ice => !ice.isRezzed), t => damageMark(state, damage + t, state.runner.clicks));
+  const unseen = ahead.filter(ice => !ice.isRezzed);
+  lost += unrezzedRouteRisk(state, unseen, t => damageMark(state, damage + t, state.runner.clicks));
   // The server the run breaches (breachedServer), not the attacked one; before the breach, with the rig's and cards' extra
   // accesses less what they spend (accessPrices.ts breachAccesses), as the walk's breach end prices them
   const breached = breachedServer(run);
   const rest = breachRest(state);
   const extra = rest?.under ? { accesses: 0, offered: 0, cost: 0 } : breachAccesses(state, breached, { runServer: run.server, before: run.extraAccesses });
-  const worth = offeredValueWin(state, breached, run.extraAccesses + extra.accesses, extra.offered, memory, rest, state.runner.grip.length - damage).value;
+  // At the grip the damage on the way leaves, the unrezzed ice's too; more than it ends the game before the breach (10.4.4)
+  const grip = state.runner.grip.length - damage;
+  const worth = overUnseen(state, unseen, t => (t > grip ? 0 : offeredValueWin(state, breached, run.extraAccesses + extra.accesses, extra.offered, memory, rest, grip - t).value));
   return Math.max(0, worth - extra.cost - spendCost(state, credits) - lost);
 }
 
