@@ -4,6 +4,7 @@ import { breakBlocker, iceScript, iceStrength, iceSubroutines, iceSubtypes } fro
 import { iceHushed } from '../../core/engine/lostAbilities';
 import { bioroidBreakClicks, bypassModes, rezzableAside, runFirstIceUses } from '../iceCosts';
 import { loweringSpent } from '../iceTrash';
+import { keptCards, keptUse } from '../keptInstall';
 import { breakPlans, breakRoom, lowerView } from '../breakPlans';
 import { approachFacts, asRezzed, selfBreakCredits, clickBreaks, iceFacts, plannedSubroutines, runnerTurnToBegin, subroutineFacts, SWAP_LABEL } from '../subroutineCosts';
 import { CARDS, programRunCreditsOf, runnerTurnStartCountersOf } from '../cards';
@@ -551,6 +552,7 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
       return { trojan: /\btrojan\b/i.test(keywords), purgeTrash: !!CARDS[c.cardCode]?.holdFacts?.trashedOnPurge, counted: !!CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine || CARDS[c.cardCode]?.runFacts?.cardBreaks?.pay === 'counter' || /icebreaker/i.test(keywords) };
     }),
     ...breakCardsOf(start),
+    ...keptOf(state, start, targets),
     ...iceTrashersOf(state, start),
     ...fullBreakGainsOf(start),
     lenders: borrows ? lenders(state, targets, start.derezzed) : [],
@@ -612,6 +614,20 @@ function breakCardsOf(start: WalkStart): Pick<WalkBoard, 'breakCards'> {
     return [{ idx, per: f.per, pay: f.pay, ...(f.afterFirst ? { afterFirst: true as const } : {}), ...(f.chosenIce ? { ice: c.chosenCardId } : {}) }];
   });
   return breakCards.length ? { breakCards } : {};
+}
+
+/** The rig's kept search cards with the rezzed ice of the targets each opens (WalkBoard.kept). */
+function keptOf(state: GameState, start: WalkStart, targets: WalkTarget[]): Pick<WalkBoard, 'kept'> {
+  const kept = keptCards(state).flatMap(card => {
+    const idx = start.index.get(card.instanceId);
+    if (idx === undefined) return [];
+    const ice = targets.flatMap(t => t.ice.flatMap(i => {
+      const use = i.rezzed ? keptUse(state, i.card, card) : undefined;
+      return use ? [[i.id, { credits: use.credits, program: use.program.cardCode, ...(use.trash ? { trash: start.index.get(use.trash.instanceId) } : {}) }] as const] : [];
+    }));
+    return ice.length ? [{ idx, ice: Object.fromEntries(ice) }] : [];
+  });
+  return kept.length ? { kept } : {};
 }
 
 /** The strength an ice trasher meets `ice` at (WalkIce.trash), and with its server's other ice gone where that differs. */

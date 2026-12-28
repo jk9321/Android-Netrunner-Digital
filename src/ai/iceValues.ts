@@ -2,6 +2,7 @@ import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinit
 import { counters, rezCost } from '../core/engine/cardEffects';
 import { isTrap } from './serverOdds';
 import { iceCost, rezzableAside } from './iceCosts';
+import { keptIce } from './keptInstall';
 import { asRezzed, runnerTurnToBegin } from './subroutineCosts';
 import { findInstalledCorpCard, isAdvanceable } from '../core/engine/helpers';
 import { CARDS, runnerTurnStartCountersOf } from './cards';
@@ -243,7 +244,9 @@ function iceWorthOf(state: GameState, ice: CardInstance, viewer: SideCode): numb
   // The ice protects on later turns, so its break price reads the board as they see it
   state = standingBoard(state);
   if (ice.isRezzed) {
-    const now = standingCost(state, ice);
+    // A kept search card opens one ice, the one it saves most on (keptInstall.ts)
+    const kept = keptIce(state, iceStop(state), i => standingCost(state, i));
+    const now = kept?.id === ice.instanceId ? kept.price : standingCost(state, ice);
     if (viewer !== 'corp') return P(K.ice) + now * protects(original, ice, viewer);
     return P(K.ice) + counteredCost(state, original, ice, now, (x, d) => x * protects(original, ice, viewer, d), 1, installedIn(original, ice));
   }

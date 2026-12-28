@@ -234,6 +234,12 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // Botulus priced once, by its host's ice (iceValues.ts standingCost, trojanRelief): 276 of 3,166 boards move, all in the 13
   // games whose Runner plays it: 180 with it installed (median 49%; report-20 board 18 13.6 -> 0, a rig of one Botulus on
   // rezzed ice, whose price carries it), 96 with it in the deck (at most 16%, the average card)
+  // report-114 holds 8 passes more (Simulchip can be used with no program in the heap, rules 9.5.7b-c, so its window opens):
+  // from its board 50 on every sixth move is another board, no value moves
+  // Ice under Chromatophores counted once, by its own subtypes (evaluate.ts iceToOpen, hostedShares, oneIceShares): 55 of 3,168
+  // boards move, all with a Chromatophores on the ice: report-143 with Umbrella out (44 boards, down 4% to 11%), and report-101,
+  // -121 and -144 with Propeller (up 4% to 8%: fewer barriers to open, so its counters open more of them); the
+  // rewrite also added the two reports filed since (report-146 and report-147, 76 boards)
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();
