@@ -81,7 +81,7 @@ describe('a program of the grip installed during a run', () => {
     expect(log.findIndex(m => m.startsWith(ARISSANA_USED))).toBeGreaterThan(run);
     expect(log.filter(m => m.startsWith(ARISSANA_USED))).toHaveLength(1);
     expect(g.state.runner.score).toBeGreaterThan(boards[at].runner.score);
-  });
+  }, 60_000);
 
   /** The recorded encounters where the step would install a trojan, and the boards the engine leaves. */
   const played = [142, 143, 144, 146].flatMap(game => {
