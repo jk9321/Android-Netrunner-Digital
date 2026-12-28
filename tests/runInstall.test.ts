@@ -87,9 +87,10 @@ describe('the Runner installs a program at the ice it encounters', () => {
     const s = structuredClone(real);
     const ice = s.corp.servers[s.activeRun!.server].ice.map(c => c.instanceId);
     const elsewhere = Object.values(s.corp.servers).flatMap(v => v.ice).find(c => c.isRezzed && !ice.includes(c.instanceId) && !s.runner.rig.programs.some(p => p.hostedOnId === c.instanceId))!;
-    // Coalescence becomes a second Pichação, on an ice of another server, listed after the one on this run
+    // Coalescence becomes a second Pichação, on an ice of another server, listed after the one on this run; without the two
+    // Propellers, one of them spare, it is the cheapest to lose
     const kept = s.runner.rig.programs.find(p => cardDef(p).title === 'Pichação')!;
-    const rest = s.runner.rig.programs.filter(p => p !== kept && cardDef(p).title !== 'Coalescence');
+    const rest = s.runner.rig.programs.filter(p => p !== kept && !['Coalescence', 'Propeller'].includes(cardDef(p).title));
     const spare = { ...structuredClone(kept), instanceId: s.runner.rig.programs.find(p => cardDef(p).title === 'Coalescence')!.instanceId, hostedOnId: elsewhere.instanceId };
     s.runner.rig.programs = [kept, spare, ...rest];
     const start = runner.chooseAction({ ...s });
