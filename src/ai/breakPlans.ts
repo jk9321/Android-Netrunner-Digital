@@ -119,11 +119,11 @@ export interface PlanSpends {
 /**
  * The cheapest installed icebreaker that can break the given subroutines of
  * this ice, counting strength boosts already bought this encounter: the first of
- * breakPlans' list with the least planCost.
+ * breakPlans' list with the least planCost, of those whose spends `fit`.
  */
-export function bestBreakPlan(state: GameState, ice: CardInstance, subCount: number): BreakPlan | null {
+export function bestBreakPlan(state: GameState, ice: CardInstance, subCount: number, fit?: (spends: PlanSpends) => boolean): BreakPlan | null {
   let best: BreakPlan | null = null;
-  for (const { plan } of breakPlans(state, ice, subCount)) if (!best || planCost(plan) < planCost(best)) best = plan;
+  for (const { plan, spends } of breakPlans(state, ice, subCount)) if ((!best || planCost(plan) < planCost(best)) && (!fit || fit(spends))) best = plan;
   return best;
 }
 /**

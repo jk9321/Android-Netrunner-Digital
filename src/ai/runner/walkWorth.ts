@@ -493,9 +493,10 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
   }
   let lostCards = 0;
   const placed = e.gripAt === undefined ? undefined : q.board.fromGrip?.[e.gripAt];
+  const inWorth = new Set(placed?.trash === undefined ? [] : [placed.trash, ...(q.board.rigHosts?.[placed.trash] ?? [])]);
   for (const i of e.gone) {
-    // The program trashed for the install is in the install's worth
-    if (i === placed?.trash) continue;
+    // The program trashed for the install, and what it hosted, are in the install's worth
+    if (inWorth.has(i)) continue;
     if (e.bounced.includes(i)) lostCards += bouncedCardPrice(state);
     // The card as it leaves, its counters the end board's (AirbladeX "when it is empty, trash it": its spent counters
     // are priced above, so the card's own worth, which is its counters, is not priced again; RULE-ONE-OWNER). Its
