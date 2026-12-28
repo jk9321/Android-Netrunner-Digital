@@ -310,6 +310,8 @@ describe("the golden boards (leg 1c)", () => {
   // encounterShare): its installs move on its own boards (1 target 2.71 -> 8.92, HQ's one-subroutine ice; 2 targets 16.84 ->
   // 8.52 and 2.72 -> 8.92; none rezzed -0.24 -> -7.75), and its share of the average draw moves rankMainActions' scores on
   // the other boards by at most 0.6
+  // The Runner's own run averages (effectValues.ts RUNNER_PACE: fewer runs on HQ, more on R&D): Botulus's installs on HQ's ice fall
+  // (8.92 -> 3.92) and still lead their boards; the prices of a bypass fall by up to 0.5; the other scores move by at most 0.6
   const R253_FILE = new URL("./fixtures/r253/golden-readers.json", import.meta.url);
   const R253_READERS: Record<string, { readers?: Record<string, unknown>; twin?: Record<string, unknown> }> = process.env.WRITE_R253 ? {} : JSON.parse(readFileSync(R253_FILE, "utf8"));
   const r253 = (part: "readers" | "twin", name: string, r: Record<string, any>) => ({ ...r, ...R253_READERS[name]?.[part] });

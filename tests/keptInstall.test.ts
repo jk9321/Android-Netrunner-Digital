@@ -6,7 +6,7 @@ import { runnerEffect } from '../src/ai/effectValues';
 import { evaluate } from '../src/ai/evaluate';
 import { inDecision } from '../src/ai/handValues';
 import { iceWorth } from '../src/ai/iceValues';
-import { keptUse } from '../src/ai/keptInstall';
+import { gripLeft, keptUse, keptUses } from '../src/ai/keptInstall';
 import { GameRunner } from '../src/ai/playout';
 import { asSide } from '../src/ai/pricing';
 import { walkRunAction } from '../src/ai/runner/inRun';
@@ -47,6 +47,14 @@ function boards(seed: number) {
     see();
   }
   return { s, starts, runner };
+}
+
+/** The board just before a recorded run, by game (fixture kept-counters.json). */
+function counterBoard(seed: number): GameState {
+  const g = (JSON.parse(readFileSync('tests/fixtures/kept-counters.json', 'utf8')) as typeof games).find(x => x.seed === seed)!;
+  let s: GameState = { ...createInitialGameState(deckGameSetup(g.seed, deck(g.corp), deck(g.runner))), stops: { corp: 'ai', runner: 'ai' } };
+  for (const m of g.moves) s = executeAction(s, m);
+  return s;
 }
 
 /** The rest of the turn: the points stolen and the programs fetched during a run. */
@@ -100,8 +108,8 @@ describe('a kept search card is the answer to one piece of ice', () => {
     const { s: s0, runner } = boards(48280625);
     const g = new GameRunner({ ...s0 }, { corp: createAgent('corp', 'normal'), runner });
     while (!(g.state.activeRun?.phase === 'encounter_ice' && !activePrompt(g.state)) && g.step());
-    // Mayfly beside the kept card: the line still fetches, since Mayfly is trashed after the run
-    const s = withCard(g.state, 'programs', { cardCode: '30032' });
+    // Abaasy beside the kept card: the line still fetches, since Abaasy costs more. Not Mayfly: the program to fetch is picked at Mayfly's list price, while the walk charges the whole card, so the line breaks with it
+    const s = withCard(g.state, 'programs', { cardCode: '33070' });
     const line = asked(s, () => runLine(s, s.activeRun!.server, {}));
     expect(line.refused === undefined && line.line.map(x => x.kind)).toEqual(['fetch']);
     const legal = getLegalActions(s, 'runner').filter(a => a.type !== 'USE_ABILITY');
@@ -117,6 +125,51 @@ describe('a kept search card is the answer to one piece of ice', () => {
     const log = g.state.log.slice(s.log.length).map(l => l.message);
     expect(log.some(m => m.startsWith('Run successful'))).toBe(true);
     expect(g.state.runner.rig.hardware.filter(c => c.cardCode === SIMULCHIP)).toHaveLength(1);
+  });
+
+  it('spends the counters of the break it makes: none are planned twice', () => {
+    // Two ice, three Propeller counters each, four on it: Self-modifying Code's trojan is no way past both
+    const s = counterBoard(50240874);
+    const line = asked(s, () => runLine(s, 'remote-3', {}));
+    expect(line.refused === undefined && line.reaches).toBe(false);
+    // With enough for both it is
+    const more = structuredClone(s);
+    for (const c of more.runner.rig.programs) if (cardDef(c).title === 'Propeller') c.tokens.power = 8;
+    const there = asked(more, () => runLine(more, 'remote-3', {}));
+    expect(there.refused === undefined && there.reaches).toBe(true);
+  });
+
+  it('refills the spent program where the counters are gone by the second ice', () => {
+    const s = counterBoard(50240832);
+    const line = asked(s, () => runLine(s, 'remote-2', {}));
+    expect(line.refused === undefined && line.reaches && line.line.map(x => x.kind)).toEqual(['break', 'fetch']);
+    const chip = s.runner.rig.hardware.find(c => c.cardCode === SIMULCHIP)!;
+    for (const ice of s.corp.servers['remote-2'].ice) {
+      const uses = asked(s, () => keptUses(s, ice, chip));
+      expect(uses).toHaveLength(2);
+      expect(uses[1].price).toBeGreaterThanOrEqual(uses[0].price);
+      expect(CARDS[uses[1].program.cardCode]?.installLoads).toBeDefined();
+    }
+  });
+
+  it('loses what the trashed program hosts', () => {
+    const s = structuredClone(counterBoard(50240832));
+    const { programs, hardware } = s.runner.rig;
+    // Every program that may be trashed hosts the breakers the way needs: none is left to break with
+    const [host, propeller, revolver] = ['Muse', 'Propeller', 'Revolver'].map(t => programs.find(c => cardDef(c).title === t)!);
+    for (const c of [propeller, revolver]) c.hostedOnId = host.instanceId;
+    s.runner.rig.programs = [host, propeller, revolver];
+    const chip = hardware.find(c => c.cardCode === SIMULCHIP)!;
+    for (const ice of s.corp.servers['remote-2'].ice) {
+      for (const use of asked(s, () => keptUses(s, ice, chip))) {
+        const left = use.board.runner.rig.programs.map(c => c.instanceId);
+        expect(use.trash?.instanceId === host.instanceId && left.some(id => id === propeller.instanceId || id === revolver.instanceId)).toBe(false);
+        expect(left).toContain(use.program.instanceId);
+      }
+    }
+    const lost = gripLeft(s, '', s.runner.grip[0], host).runner;
+    expect(lost.rig.programs).toHaveLength(0);
+    expect(lost.heap.filter(c => [host, propeller, revolver].some(p => p.instanceId === c.instanceId))).toHaveLength(3);
   });
 
   it('counts the credits: nothing it can pay for opens nothing', () => {

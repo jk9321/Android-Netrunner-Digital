@@ -2,7 +2,7 @@ import { cardDef, getCardScript } from '../../core';
 import { stealthCredits, turnFlag } from '../../core/engine/cardEffects';
 import { cardRate, lock, perTurn } from '../valueModel';
 import { abilityUsedKey } from '../../core/engine/actions/ability';
-import { accessWorth, centralSuccess, counterWorthOf, deckCount, deckShare, PACE, priceIce, pricingIce, runShare, runSuccess } from '../effectValues';
+import { accessWorth, centralSuccess, counterWorthOf, deckCount, deckShare, pace, priceIce, pricingIce, runShare, runSuccess } from '../effectValues';
 import { damageEachTurn, damageWorth, slotsWonBack } from '../damageClock';
 import { keptCountersWorth } from '../placedCounters';
 import type { RunOptions } from '../runs';
@@ -60,7 +60,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     synergy: { gives: { econ: 0.5 }, wants: { breakers: 1 } },
     value: { rig: 2 },
     // -1 strength on every ice, about half a credit of boosting saved a run
-    runner: state => perTurn(state, PACE.runs * 0.5, 'runner'),
+    runner: state => perTurn(state, pace().runs * 0.5, 'runner'),
   },
   // Corsair
   // "1 credit: The barrier you are encountering gets -3 strength ... Spend credits only from stealth cards to use this ability."
@@ -93,7 +93,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     // 2 cards when an Archives breach turns 2 or more cards faceup
     runner: state => {
       const facedown = state.corp.archives.faceDown.length >= 2 ? 1 : 0.4;
-      return perTurn(state, PACE.runs * PACE.archivesShare * runSuccess(state, 'archives') * facedown * 2 * cardRate(state, 'runner', 'later'), 'runner');
+      return perTurn(state, pace().runs * pace().archivesShare * runSuccess(state, 'archives') * facedown * 2 * cardRate(state, 'runner', 'later'), 'runner');
     },
   },
   // Stick and Poke
@@ -167,7 +167,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     // +1 MU; a tag for one more access on HQ and R&D breaches, now and then (most breaches for Vic, who clears a tag a turn cheaply)
     runner: state => {
       const takes = state.runner.identity.cardCode === VIC ? 0.8 : 0.3;
-      return perTurn(state, PACE.runs * centralSuccess(state) * takes * accessWorth(state, 'any'), 'runner');
+      return perTurn(state, pace().runs * centralSuccess(state) * takes * accessWorth(state, 'any'), 'runner');
     },
   },
   // Baker
@@ -194,7 +194,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     value: { rig: 1.5, draws: 1 },
     // 2 cards each turn the Corp rezzes ice, trashed the first turn it doesn't
     runner: state => {
-      const p = PACE.rezzes;
+      const p = pace().rezzes;
       return (2 * cardRate(state, 'runner', 'later') * p) / (1 - p);
     },
   },
@@ -258,7 +258,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     runner: (state, _code, card) => {
       const server = card?.hostedOnId ? Object.values(state.corp.servers).find(s => s.ice.some(i => i.instanceId === card.hostedOnId)) : undefined;
       const share = !server ? 0.25 : runShare(state, server.id);
-      return perTurn(state, PACE.runs * share * runSuccess(state, server?.id ?? 'hq') * 2, 'runner', 0, Infinity, 1, lock());
+      return perTurn(state, pace().runs * share * runSuccess(state, server?.id ?? 'hq') * 2, 'runner', 0, Infinity, 1, lock());
     },
   },
   // Word on the Street
@@ -302,7 +302,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     // A counter when rezzed and on each score here; each keeps the Runner off one card for a run
     corp: (state, code, { cost, risk }) => {
       const counter = counterWorthOf(state, code, 'power');
-      const remote = counter + perTurn(state, 0.5 * PACE.agendaEvents * counter, risk) - cost;
+      const remote = counter + perTurn(state, 0.5 * pace().agendaEvents * counter, risk) - cost;
       return { keep: remote, upgrade: [remote, counter - cost] };
     },
     counters: { power: () => 1.5 }, // Keeps the Runner off copies of one card for a run
@@ -362,7 +362,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     value: { keep: 2, upgrade: [0, 2] }, // Central only, ends runs elsewhere after agendas
     // Central only; a counter on the first agenda each turn, each ending a run elsewhere
     corp: (state, code, { cost, risk }) => {
-      const value = perTurn(state, PACE.agendaEvents * counterWorthOf(state, code, 'power'), risk);
+      const value = perTurn(state, pace().agendaEvents * counterWorthOf(state, code, 'power'), risk);
       return { keep: value - cost, upgrade: [-cost, value - cost] };
     },
     counters: { power: () => 2 }, // Ends a run on another server
@@ -378,14 +378,14 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     synergy: { gives: { denial: 1.5 }, when: ['onScore'] },
     value: { keep: 3 }, // 3 more to steal, and 3 off the Runner on each score
     // 3 credits more for each steal, 3 off the Runner on each score
-    corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, PACE.agendaEvents * 3, risk) - cost) }),
+    corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, pace().agendaEvents * 3, risk) - cost) }),
   },
   // Nihilo Agent
   '36049': {
     synergy: { gives: { tags: 1.5 } },
     value: { keep: 2 }, // A tag each turn for 3 turns
     // A tag at the end of each Corp turn for 3 turns, and a bad publicity the Runner spends meanwhile
-    corp: (state, _code, { cost, tag, risk }) => ({ keep: Math.max(0.3, perTurn(state, tag - PACE.runs * 0.5, risk, 0, 3) - cost) }),
+    corp: (state, _code, { cost, tag, risk }) => ({ keep: Math.max(0.3, perTurn(state, tag - pace().runs * 0.5, risk, 0, 3) - cost) }),
   },
   // Grubber
   '36050': { synergy: { gives: { ice: 1, denial: 1 } }, rezEffect: true },
@@ -457,7 +457,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     // On HQ or R&D, one access a run and no successful-run payoffs
     // Installed: the runs its server draws and an access there (slot); else the mean of HQ's and R&D's
     corp: (state, _code, { cost, slot, risk }) => {
-      const central = perTurn(state, PACE.runs * (slot?.share ?? (PACE.hqShare + PACE.rdShare) * 0.5) * ((slot?.access ?? accessWorth(state, 'any', 'corp')) + 0.5), risk) - cost;
+      const central = perTurn(state, pace().runs * (slot?.share ?? (pace().hqShare + pace().rdShare) * 0.5) * ((slot?.access ?? accessWorth(state, 'any', 'corp')) + 0.5), risk) - cost;
       return { keep: Math.max(0.3, central), upgrade: [0, Math.max(0.3, central)] };
     },
   },
@@ -471,9 +471,9 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
     // 4 meat damage when the Runner spends credits from outside its pool here
     corp: (state, _code, { cost, slot, risk }) => {
       const hosted = state.runner.rig.hardware.concat(state.runner.rig.programs, state.runner.rig.resources).some(c => (c.tokens.credit ?? 0) > 0 || !!getCardScript(c.cardCode)?.paysDuringRuns);
-      const at = (share: number) => damageEachTurn(state, 4, PACE.runs * share * (hosted ? 0.3 : 0.05), risk);
+      const at = (share: number) => damageEachTurn(state, 4, pace().runs * share * (hosted ? 0.3 : 0.05), risk);
       // Installed: the runs its server draws (slot.share); else a remote's, and 0.6 of it on a central
-      const value = at(slot?.share ?? PACE.remoteShare);
+      const value = at(slot?.share ?? pace().remoteShare);
       return { keep: value - cost, upgrade: [value - cost, (slot ? value : 0.6 * value) - cost] };
     },
   },

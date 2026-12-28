@@ -80,9 +80,9 @@ function appropriateSets(programs: CardInstance[], over: number): CardInstance[]
   return sets;
 }
 
-/** Trashes the chosen programs (the answer to the prompt above). */
+/** The Runner trashes the chosen programs, on either player's turn (rules 3.9.3c; the answer to the prompt above). */
 function trashForMemory(state: GameState, set: CardInstance[]): void {
-  for (const card of set) trashInstalledRunnerCard(state, card);
+  for (const card of set) trashInstalledRunnerCard(state, card, 'runner');
   addLog(state, 'runner', `Over the memory limit: the Runner trashed ${set.map(c => cardDef(c).title).join(', ')}.`);
 }
 

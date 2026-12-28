@@ -28,7 +28,7 @@ import { runRestWorth } from '../src/ai/runs';
 import { asSide } from '../src/ai/pricing';
 import { inDecision } from '../src/ai/handValues';
 import { approachIce, beginEncounter, enterMovement } from '../src/core/engine/ice';
-import { trashInstalledCorpCard } from '../src/core/engine/helpers';
+import { trashInstalledCorpCard } from '../src/core/engine/damage';
 import { oracleGetsIn } from '../scripts/stage-d/hold-oracle';
 import { clearCaches } from '../scripts/stage-a/harness';
 import { installIceForTest, installProgramForTest, newGame, scoreForTest, startRunnerTurn } from './helpers';

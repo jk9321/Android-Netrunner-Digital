@@ -449,12 +449,12 @@ describe('O1b the price of a trash holds the tag the trash gives (tracker R-14f,
     expect(b.value).toBeLessThan(b.worth);
   });
 
-  // Turn 7 at 4 points each: there the Plaza's worth lies between the two readings of the tag, which is the precondition
+  // Turn 7 at 3 points each: there the two readings of the tag differ, which is the precondition
   it('at the trash cost plus 1 the tag is priced after the trash is paid (S1): the board left cannot clear it this turn', () => {
     const b = plaza58(7, s => {
       s.runner.credits = 3;
-      s.corp.score = 4;
-      s.runner.score = 4;
+      s.corp.score = 3;
+      s.runner.score = 3;
       // B4d (d): Touchstone's hosted credit pays during runs, the access's trash too (cardEffects.ts runPayers), so it
       // would pay half the trash and leave the pool 2; emptied, the trash is the pool's alone, as this board means
       for (const c of s.runner.rig.hardware) if (c.cardCode === TOUCHSTONE) c.tokens.credit = 0;
@@ -462,10 +462,9 @@ describe('O1b the price of a trash holds the tag the trash gives (tracker R-14f,
     plazaBoard(b, 2);
     // The two readings differ on this board: 2 credits for the trash leave 1, short of the 2 that clear a tag
     expect(b.tagPaid).toBeGreaterThan(b.tag);
-    // Priced before the trash it would add something; priced after, it does not
-    expect(b.worth - b.tag).toBeGreaterThan(0);
-    expect(b.worth - b.tagPaid).toBeLessThan(0);
-    expect(b.value).toBe(0);
+    // The server is worth the trash less the tag as priced after it is paid, not before
+    expect(b.worth).toBeGreaterThan(b.tagPaid);
+    expect(b.value).toBeCloseTo(b.worth - b.tagPaid, 6);
   });
 
   it('twin below threat 2: no tag, the server holds the trash in full', () => {

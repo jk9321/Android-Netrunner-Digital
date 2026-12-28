@@ -50,7 +50,7 @@ describe('Botulus is priced once, by its host', () => {
   it('the counter the next turn places counts (5.7.1d): 1 counter opens Kessleroid on HQ, on either turn', () => {
     const bare = worth(board(KESSLEROID, 'hq'));
     const one = board(KESSLEROID, 'hq', [1]);
-    expect(encounterShare(one.s, 'hq')).toBe(1);
+    expect(asRunner(one.s, () => encounterShare(one.s, 'hq'))).toBeGreaterThan(0.5);
     expect(worth(one)).toBeLessThan(bare - 5);
     expect(worth(one)).toBeCloseTo(worth(board(KESSLEROID, 'hq', [2])), 9);
     const corpTurn = board(KESSLEROID, 'hq', [1]);
@@ -67,12 +67,17 @@ describe('Botulus is priced once, by its host', () => {
     expect(asRunner(spent.s, () => trojanRelief(spent.s, again, iceOf(spent.s, spent.host), 1))).toBeGreaterThan(5);
   });
 
-  it('counts by how often the Runner gets there: all of it on HQ, part on R&D, nothing on an empty remote', () => {
+  it('counts by how often the Runner gets there: in step with its runs on HQ and R&D, nothing on an empty remote', () => {
     const drop = (server: string, root = false) => worth(board(PALISADE, server, [], root)) - worth(board(PALISADE, server, [1], root));
-    const share = (server: string) => encounterShare(board(PALISADE, server).s, server);
-    expect(share('rd')).toBeGreaterThan(0);
-    expect(share('rd')).toBeLessThan(1);
-    expect(drop('rd')).toBeCloseTo(share('rd') * drop('hq'), 1);
+    const share = (server: string) => {
+      const { s } = board(PALISADE, server);
+      return asRunner(s, () => encounterShare(s, server));
+    };
+    for (const server of ['hq', 'rd']) {
+      expect(share(server)).toBeGreaterThan(0);
+      expect(share(server)).toBeLessThan(1);
+    }
+    expect(drop('rd') / share('rd')).toBeCloseTo(drop('hq') / share('hq'), 1);
     expect(drop('remote-9')).toBe(0);
     expect(drop('remote-9', true)).toBeGreaterThan(0);
   });

@@ -6,8 +6,8 @@ import { corpKeepValue } from '../cardValues';
 import { mean, openerWorth, paidOneATurn, paidOutRate, recurring } from '../counterValues';
 import { actingSide } from '../synergy';
 import { cardRate, handFilter, pointValue, sideCards, lock, perTurn } from '../valueModel';
-import { PRINCIPIA } from '../cardPlans';
-import { accessWorth, anySuccess, counterWorthOf, PACE, pettyCashReplay, placedCounterWorth } from '../effectValues';
+import { PRINCIPIA, principiaFuel } from '../cardPlans';
+import { accessWorth, anySuccess, counterWorthOf, pace, pettyCashReplay, placedCounterWorth } from '../effectValues';
 import { damageWorth, ranSuccessfully, scoreHitAfterClock, threatReach } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { tagCost } from '../subroutineCosts';
@@ -32,12 +32,12 @@ function mahkotaCredit(state: GameState, card: CardInstance): number {
 /** Azimat: the trash costs the Runner pays in a turn, from the Corp's decklist. */
 function azimatCredit(state: GameState): number {
   const costs = sideCards(state, 'corp').map(c => cardDef(c).trash_cost).filter((t): t is number => typeof t === 'number');
-  return recurring(PACE.paidTrashes * mean(costs, 3));
+  return recurring(pace().paidTrashes * mean(costs, 3));
 }
 
 /** Side Hustle: one a run until 6, then all taken with a card; each waits for the rest. */
 function sideHustleCredit(state: GameState, card: CardInstance): number {
-  const turnsToFill = Math.max(0, 6 - counters(card, 'credit')) / PACE.runs;
+  const turnsToFill = Math.max(0, 6 - counters(card, 'credit')) / pace().runs;
   return P(K.payoutClickWait) ** turnsToFill + cardRate(state, 'runner', 'later') / 6;
 }
 
@@ -49,7 +49,7 @@ function hantuVirus(state: GameState, card: CardInstance): number {
 }
 
 /** Phật Gioan Baotixita: a net damage when an agenda is scored or stolen, most turns; the next Corp turn's flatline step is the damage clock's. */
-const gioanPower = (state: GameState): number => Math.min(1, 2 * PACE.agendaEvents) * scoreHitAfterClock(state, 1);
+const gioanPower = (state: GameState): number => Math.min(1, 2 * pace().agendaEvents) * scoreHitAfterClock(state, 1);
 
 /** AU Co.: 2 counters look at 3 cards, keep 2: two cards drawn and a filter. */
 const auCoPower = (state: GameState): number => (2 * cardRate(state, 'corp', 'later') + handFilter()) / 2;
@@ -99,7 +99,7 @@ function nextBigThingAgenda(state: GameState): number {
 /** Proprionegation: once, a run on a scoring server sent to Archives: the steal it stops. */
 function proprionegationAgenda(state: GameState): number {
   const typical = 2;
-  return PACE.remoteShare * (pointValue(state.runner.score + typical) - pointValue(state.runner.score)) * 0.5;
+  return pace().remoteShare * (pointValue(state.runner.score + typical) - pointValue(state.runner.score)) * 0.5;
 }
 
 /**
@@ -110,7 +110,7 @@ function proprionegationAgenda(state: GameState): number {
  * counter would be worth more than the access it buys at the breach, so the Drone would never be used).
  */
 const devadattaPower = (state: GameState): number => {
-  const p = PACE.runs * PACE.rdShare * PACE.success;
+  const p = pace().runs * pace().rdShare * pace().success;
   return perTurn(state, p * accessWorth(state, 'rd'), 'runner', 0, Infinity, 1, 1 - p);
 };
 
@@ -197,7 +197,7 @@ export const ELEVATION: Record<string, CardAI> = {
     value: { rig: 4 },
     // A power counter the first time each turn it steals or trashes a Corp card
     runner: (state, code) => {
-      return perTurn(state, PACE.stealOrTrash * (anySuccess(state) / PACE.success) * counterWorthOf(state, code, 'power'), 'runner', 0, Infinity, 1, lock());
+      return perTurn(state, pace().stealOrTrash * (anySuccess(state) / pace().success) * counterWorthOf(state, code, 'power'), 'runner', 0, Infinity, 1, lock());
     },
     counters: { power: () => 1.2 }, // 2 counters sabotage 3
     counterFormulas: { power: cacophonyPower },
@@ -258,7 +258,7 @@ export const ELEVATION: Record<string, CardAI> = {
     synergy: { wants: { hq: 1.5 }, when: ['successfulRun'] },
     value: { rig: 3.5 },
     // +1 MU; parks an HQ card each HQ run, and can trade 2 back for a random access
-    runner: state => perTurn(state, PACE.runs * PACE.hqShare * 0.5 * accessWorth(state, 'hq'), 'runner'),
+    runner: state => perTurn(state, pace().runs * pace().hqShare * 0.5 * accessWorth(state, 'hq'), 'runner'),
   },
   // Maglectric Rapid (748 Mod)
   '35019': {
@@ -278,7 +278,7 @@ export const ELEVATION: Record<string, CardAI> = {
     synergy: { gives: { denial: 1 } },
     value: { rig: 2 }, // Taxes every rez
     // Each rez costs the Corp a credit more; bypass an ice once the Corp is rich
-    runner: state => perTurn(state, PACE.rezzes, 'runner') + (state.corp.credits >= 15 ? 3 : 0.5),
+    runner: state => perTurn(state, pace().rezzes, 'runner') + (state.corp.credits >= 15 ? 3 : 0.5),
     // "Whenever you encounter a piece of ice, if the Corp has 15 credits or more, you may trash this resource to bypass that ice."
     runFacts: { bypass: [{ when: { corpCreditsAtLeast: 15 }, cost: { trashed: true } }] },
   },
@@ -305,7 +305,7 @@ export const ELEVATION: Record<string, CardAI> = {
     // GAMEDRAGON Pro: +1 strength and boosts last the run, about a credit a run with a host
     runner: state => {
       const hosts = state.runner.rig.programs.some(p => /icebreaker/i.test(cardDef(p).keywords ?? '') && !/\bAI\b/.test(cardDef(p).keywords ?? ''));
-      return perTurn(state, PACE.runs * (hosts ? 1 : 0.5), 'runner');
+      return perTurn(state, pace().runs * (hosts ? 1 : 0.5), 'runner');
     },
   },
   // Madani
@@ -329,7 +329,7 @@ export const ELEVATION: Record<string, CardAI> = {
     synergy: { gives: { econ: 0.5 }, wants: { trash: 1 } },
     value: { rig: 2.5 }, // 2 recurring credits for trashing
     // Its 2 credits refill each turn it has a trash cost to pay
-    runner: (state, code) => perTurn(state, PACE.paidTrashes * 2 * counterWorthOf(state, code, 'credit'), 'runner'),
+    runner: (state, code) => perTurn(state, pace().paidTrashes * 2 * counterWorthOf(state, code, 'credit'), 'runner'),
     counters: { credit: () => 0.8 }, // Recurring, only for trash costs
     counterFormulas: { credit: azimatCredit },
   },
@@ -369,7 +369,10 @@ export const ELEVATION: Record<string, CardAI> = {
       if (!principia) return perTurn(state, spent, 'runner');
       const breakers = state.runner.rig.programs.filter(c => isIcebreaker(c) && c.cardCode !== PRINCIPIA).length;
       const loop = 4 + cardRate(state, 'runner', 'later') - Math.max(0, 4 - Math.max(1, breakers)) - P(K.click);
-      return perTurn(state, Math.max(spent, 0.6 * loop), 'runner');
+      const burn = Math.max(spent, 0.6 * loop);
+      // A Principia installed beside it is the next burn, which the board plan pays (cardPlans.ts principiaFuel): the loop here starts the turn after
+      const fueled = state.runner.rig.programs.some(c => principiaFuel(state, c) > 0);
+      return perTurn(state, burn, 'runner') - (fueled ? perTurn(state, burn, 'runner', 0, 1) : 0);
     },
     // "The first time each turn a run begins, you may trash 1 of your other installed cards. If you do, gain credits
     // equal to its printed install cost and draw 1 card."
@@ -384,7 +387,7 @@ export const ELEVATION: Record<string, CardAI> = {
     // A credit for each run until it holds 6, then a card
     runner: (state, code, card) => {
       const left = Math.max(0, 6 - (card ? counters(card, 'credit') : 1));
-      return perTurn(state, PACE.runs * counterWorthOf(state, code, 'credit'), 'runner', 0, Math.ceil(left / PACE.runs)) + 0.85 ** Math.ceil(left / PACE.runs) * cardRate(state, 'runner', 'later');
+      return perTurn(state, pace().runs * counterWorthOf(state, code, 'credit'), 'runner', 0, Math.ceil(left / pace().runs)) + 0.85 ** Math.ceil(left / pace().runs) * cardRate(state, 'runner', 'later');
     },
     counters: { credit: () => 0.9 }, // All taken (and a card drawn) once it holds 6
     counterFormulas: { credit: (s, card) => sideHustleCredit(s, card) },
@@ -449,7 +452,7 @@ export const ELEVATION: Record<string, CardAI> = {
     value: { keep: 2, upgrade: [1, 1] },
     // One ice a turn installed for no click and 1 credit less
     corp: (state, _code, { cost, risk }) => {
-      const value = perTurn(state, PACE.iceInHand * (P(K.click) + 1), risk, 3) * 0.5 - cost; // It moves with the ice, so it helps only while ice keeps coming
+      const value = perTurn(state, pace().iceInHand * (P(K.click) + 1), risk, 3) * 0.5 - cost; // It moves with the ice, so it helps only while ice keeps coming
       return { keep: value, upgrade: [value, value] };
     },
   },

@@ -29,6 +29,8 @@
  * Botulus priced once, by its host's ice (iceValues.ts standingCost, trojanRelief); on the saved board its host is on a server
  * the Runner has little to run for): savedHq -3.072 to -3, savedRemote2 -2.722 to -2.625, D1 -16.595 to -15.893; every other
  * board, line, end and end-board count as before.
+ * The Runner's own run averages (effectValues.ts RUNNER_PACE): D1 -15.893 to -15.988; every other board, line, end and
+ * end-board count as before.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

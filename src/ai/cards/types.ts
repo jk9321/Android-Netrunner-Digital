@@ -535,6 +535,12 @@ export interface CardAI {
    * the two, never both (iceValues.ts paidOnIce).
    */
   onIce?: true;
+  /**
+   * Runner card whose own entry pays for one more access on breaches of a server: the part of it that is one turn's
+   * accesses there, by server. Read where the board charges the Corp for the same accesses of the Runner's next turn by
+   * what it holds (evaluate.ts hqAccessPaid: HQ), so that turn counts once.
+   */
+  accessTurn?: Partial<Record<'hq' | 'rd', (state: GameState) => number>>;
   /** What it does at the points of the Runner's turn the hold count walks (HoldFacts). */
   holdFacts?: HoldFacts;
   /** What it does on a run, as the Runner's run model reads it (RunFacts). */

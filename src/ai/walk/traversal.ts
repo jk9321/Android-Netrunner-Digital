@@ -43,6 +43,9 @@ export const walkTakes = { dropped: 0 };
  * redirected line's destination triggers asked. */
 export const walkRedirectStops = { paid: 0, trigger: 0 };
 
+/** The break plans of the steps that install a program at an ice (WalkBoard.kept, fromGrip). */
+const fetchPlans = (board: WalkBoard): WalkPlan[][] => [...(board.kept ?? []).flatMap(c => Object.values(c.ice).flat()), ...Object.values(board.fromGrip ?? {})].flatMap(use => (use.plans ? [use.plans] : []));
+
 /**
  * The rig indexes a walk reads other than through `gone`: a plan's breaker, counter and lowering cards; the
  * bypass cards; the cards that act as a run begins (all of them under a trash for cost, which reads every card's cost);
@@ -52,9 +55,9 @@ export const walkRedirectStops = { paid: 0, trigger: 0 };
  */
 export function rigReadsOf(board: WalkBoard, targets: SearchTarget[], counted: number[]): Set<number> {
   const out = new Set<number>(counted);
-  for (const list of Object.values(board.plans)) {
+  for (const list of [...Object.values(board.plans), ...fetchPlans(board)]) {
     for (const p of list) {
-      out.add(p.breaker);
+      if (p.breaker >= 0) out.add(p.breaker);
       if (p.counter) out.add(p.counter.idx);
       for (const i of p.lower?.idxs ?? []) out.add(i);
     }
@@ -63,7 +66,7 @@ export function rigReadsOf(board: WalkBoard, targets: SearchTarget[], counted: n
   for (const c of board.breakCards ?? []) out.add(c.idx);
   for (const c of board.kept ?? []) {
     out.add(c.idx);
-    for (const use of Object.values(c.ice)) if (use.trash !== undefined) out.add(use.trash);
+    for (const use of Object.values(c.ice).flat()) if (use.trash !== undefined) out.add(use.trash);
   }
   for (const use of Object.values(board.fromGrip ?? {})) if (use.trash !== undefined) out.add(use.trash);
   for (const c of [...(board.iceTrashers?.crews ?? []), ...(board.iceTrashers?.charms ?? [])]) out.add(c.idx);
@@ -342,13 +345,14 @@ export interface WalkBoard {
    */
   breakCards?: { idx: number; per: number; pay: 'counter' | 'trash'; afterFirst?: true; ice?: string }[];
   /**
-   * The rig's cards kept to fetch a program (keptInstall.ts keptUse), by rig index: for each ice they open, the credits of
-   * the fetch and the break of every subroutine, the program fetched and the installed one trashed for it. The card is
+   * The rig's cards kept to fetch a program (keptInstall.ts keptUses), by rig index: for each ice they open the ways to, each the credits of
+   * the fetch, the plans that then break every subroutine (absent: none is left to break), the program fetched and the
+   * installed one trashed for it. The card is
    * gone after one ice; the fetched program is not read on the ice further in (a named approximation). Absent: none.
    */
-  kept?: { idx: number; ice: Record<string, { credits: number; program: string; trash?: number }> }[];
-  /** A program of the grip installed at the ice met, one a walk (keptInstall.ts gripUse), by ice: its credits, `worth` (GripUse.worth), and the installed one trashed for its memory. Not once a card of the grip was lost on the way: it may be this one. */
-  fromGrip?: Record<string, { credits: number; program: string; worth: number; trash?: number }>;
+  kept?: { idx: number; ice: Record<string, { credits: number; plans?: WalkPlan[]; program: string; trash?: number }[]> }[];
+  /** A program of the grip installed at the ice met, one a walk (keptInstall.ts gripUse), by ice: the credits and plans as `kept`'s, `worth` (GripUse.worth), and the installed one trashed for its memory. Not once a card of the grip was lost on the way: it may be this one. */
+  fromGrip?: Record<string, { credits: number; plans?: WalkPlan[]; program: string; worth: number; trash?: number }>;
   /**
    * The rig's cards that place a power counter on themselves when they fully break an ice (RunFacts.fullBreakGains:
    * Curupira; Lobisomem on a code gate, `subtype`), by rig index. Fully: every subroutine of the encounter broken by
@@ -993,7 +997,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // The trashers' own lowerings used on the way are kept with the once uses (trasherUse): read where one may be left after a use
     this.keyUse = once || (board.iceTrashers?.crews.length ?? 0) > 1;
     // A lowering card's counters are keyed only where some plan of this walk can spend them
-    for (const list of Object.values(board.plans)) for (const p of list) for (const i of p.lower?.idxs ?? []) counterUse.add(i);
+    for (const list of [...Object.values(board.plans), ...fetchPlans(board)]) for (const p of list) for (const i of p.lower?.idxs ?? []) counterUse.add(i);
     for (const i of board.iceTrashers?.counters ?? []) counterUse.add(i);
     this.counted = board.rig.flatMap((r, i) => (r.counted || counterUse.has(i) ? [i] : []));
     const facts = targets.flatMap(t => t.ice.flatMap(i => (i.rezGains ? [...i.subs, i.rezGains] : i.subs)));
@@ -1774,21 +1778,30 @@ export class Traversal<V, S extends WalkState = WalkState> {
     return best;
   }
 
-  /** The ways past the ice with a kept card (WalkBoard.kept), its credits paid, the card and what it trashes gone, or with a program of the grip (WalkBoard.fromGrip); no subroutine left to resolve. */
+  /** The ways past the ice with a kept card (WalkBoard.kept), its credits paid, the card and what it trashes gone, or with a program of the grip (WalkBoard.fromGrip); every subroutine is then broken, by a plan as any other (usable, payPlan). */
   private fetchPast(ws: S, ice: SearchIce, types: string[], next: (w: S) => V, at: Step, from: V): V {
     let best = from;
+    const pass = (plans: WalkPlan[] | undefined) => (w: S): V => {
+      const on = (x: S) => this.resolve(x, ice, types, [], 0, next, at);
+      if (!plans) return on(w);
+      let v = this.r.fail;
+      for (const p of plans) if (this.usable(w, p) && !this.atFloor(v)) v = this.r.runner(v, this.payPlan(w, p, on));
+      return v;
+    };
     for (const c of this.board.kept ?? []) {
-      const use = c.ice[ice.id];
-      if (!use || ws.gone.includes(c.idx) || (use.trash !== undefined && ws.gone.includes(use.trash))) continue;
-      if (this.atFloor(best)) return best;
-      const gone = this.taken(ws.gone, use.trash === undefined ? [c.idx] : [c.idx, use.trash]);
-      const v = this.pay({ ...ws, gone }, use.credits, w => this.resolve(w, ice, types, [], 0, next, at));
-      best = this.r.runner(best, this.st ? this.r.step!({ kind: 'fetch', ice: ice.id, card: c.idx, program: use.program, ...(use.trash === undefined ? {} : { trash: use.trash }) }, v) : v);
+      if (ws.gone.includes(c.idx)) continue;
+      for (const use of c.ice[ice.id] ?? []) {
+        if (use.trash !== undefined && ws.gone.includes(use.trash)) continue;
+        if (this.atFloor(best)) return best;
+        const gone = this.taken(ws.gone, use.trash === undefined ? [c.idx] : [c.idx, use.trash]);
+        const v = this.pay({ ...ws, gone }, use.credits, pass(use.plans));
+        best = this.r.runner(best, this.st ? this.r.step!({ kind: 'fetch', ice: ice.id, card: c.idx, program: use.program, ...(use.trash === undefined ? {} : { trash: use.trash }) }, v) : v);
+      }
     }
     const g = this.r.grain ? undefined : this.board.fromGrip?.[ice.id];
     if (g && ws.gripAt === undefined && ws.grip >= this.board.grip && !(g.trash !== undefined && ws.gone.includes(g.trash)) && !this.atFloor(best)) {
       const w = { ...ws, gripAt: ice.id, grip: ws.grip - 1, ...(g.trash === undefined ? {} : { gone: this.taken(ws.gone, [g.trash]) }) };
-      const v = this.pay(w, g.credits, x => this.resolve(x, ice, types, [], 0, next, at));
+      const v = this.pay(w, g.credits, pass(g.plans));
       best = this.r.runner(best, this.st ? this.r.step!({ kind: 'fetch', ice: ice.id, card: null, program: g.program, ...(g.trash === undefined ? {} : { trash: g.trash }) }, v) : v);
     }
     return best;

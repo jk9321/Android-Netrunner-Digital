@@ -1,7 +1,7 @@
 import { GameState } from '../../../types/state';
 import { addLog } from '../../../engine/log';
 import { findInstalledCorpCard, removeCard } from '../../../engine/helpers';
-import { trashInstalledRunnerCard } from '../../../engine/damage';
+import { trashHostedOn } from '../../../engine/damage';
 import { trashInstalledCard } from '../../../engine/cardEffects';
 import { CardScript } from '../../types';
 import { gainCredits, installCorpChoice } from '../../effects';
@@ -97,12 +97,8 @@ function swapWithInstalled(state: GameState, installedId: string, otherId: strin
   const other = zone.find(c => c.instanceId === otherId)!;
   const index = found.server.ice.indexOf(found.card);
   // Programs hosted on the outgoing ice are trashed with it leaving play
-  for (const hostedId of found.card.hostedCardIds) {
-    const hosted = state.runner.rig.programs.find(p => p.instanceId === hostedId);
-    if (hosted) trashInstalledRunnerCard(state, hosted);
-  }
+  trashHostedOn(state, found.card);
   const outgoing = found.card;
-  outgoing.hostedCardIds = [];
   outgoing.isRezzed = false;
   outgoing.advancementCounters = 0;
   outgoing.tokens = {};

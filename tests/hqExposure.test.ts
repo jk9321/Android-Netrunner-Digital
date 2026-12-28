@@ -1,13 +1,16 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { GameState, cardDef, createCardInstance } from '../src/core';
-import { agendaWorth, evaluate, hqAgendasExposure } from '../src/ai/evaluate';
+import { CardInstance, GameState, cardDef, createCardInstance, getCardDefinition, getCardScript } from '../src/core';
+import { agendaWorth, evaluate, hqAccessPaid, hqAgendasExposure, corpBoardValue } from '../src/ai/evaluate';
 import { hqRunStake, serverStake } from '../src/ai/iceValues';
 import { centralAccess } from '../src/ai/accessRisk';
 import { PACE, runSuccess } from '../src/ai/effectValues';
-import { corpPointScale, pointGain, pointValue, progress, stolenAgendaCost, turnsLeft } from '../src/ai/valueModel';
+import { corpPointScale, perTurn, pointGain, pointValue, progress, stolenAgendaCost, turnsLeft } from '../src/ai/valueModel';
 import { asSide, valueSet, withPricing } from '../src/ai/pricing';
 import { CARDS } from '../src/ai/cards';
+import { runnerCardValue } from '../src/ai/cardValues';
+import { breachAccessesTaken } from '../src/ai/accessPrices';
 import { installIceForTest, newGame } from './helpers';
+import { inDecision } from './helpers/pricing';
 
 /**
  * HQ exposure: an agenda held in HQ is at risk on the Runner's next turn, each HQ access a random card
@@ -160,5 +163,60 @@ describe('the waits read the Corp’s allotted clicks (rules 1.11.2, 5.6.1a)', (
   });
   it('a 2-advancement agenda waits alike at 3 or 4 clicks a turn (one install-and-score turn either way)', () => {
     expect(wait(2, 4)).toBeCloseTo(wait(2, 3), 9);
+  });
+});
+
+/**
+ * "The first time each turn you breach HQ, access 1 additional card" (Docklands Pass), "While you are tagged, whenever you
+ * breach HQ or R&D, access 1 additional card" (Manuel Lattes de Moura): the exposure charges the Runner's next turn at the
+ * agendas the Corp holds, and the card's entry pays that turn too, so the board counts the larger of the two.
+ */
+describe('one more HQ access is charged once on the Runner\'s next turn', () => {
+  const DOCKLANDS = '30013', MANUEL = '34075';
+  function withCard(code: string, opts: Parameters<typeof board>[0] = {}): { s: GameState; bare: GameState; card: CardInstance } {
+    const bare = board(opts);
+    bare.runner.tags = 1;
+    const s = structuredClone(bare);
+    const card = createCardInstance(s, code);
+    (cardDef(card).type_code === 'hardware' ? s.runner.rig.hardware : s.runner.rig.resources).push(card);
+    return { s, bare, card };
+  }
+  const decided = <T>(s: GameState, side: 'corp' | 'runner', f: () => T): T => asSide(side, () => inDecision(s, side, f));
+
+  for (const code of [DOCKLANDS, MANUEL]) {
+    const { title } = getCardDefinition(code);
+    it(`${title}: the turns after the next by its entry, the next one by the larger of the entry and the exposure`, () => {
+      for (const iced of [false, true]) {
+        const { s, bare, card } = withCard(code, { iced });
+        decided(s, 'corp', () => {
+          const entry = runnerCardValue(code, s, card);
+          const turn = perTurn(s, CARDS[code].accessTurn!.hq!(s), 'runner', 0, 1);
+          const charged = hqAgendasExposure(s, 'corp') - hqAgendasExposure(bare, 'corp');
+          expect(turn).toBeGreaterThan(0);
+          expect(turn).toBeLessThan(entry);
+          expect(charged).toBeGreaterThan(0);
+          expect(hqAccessPaid(s, 'corp')).toBeCloseTo(Math.min(turn, charged), 9);
+        });
+        const lost = decided(bare, 'corp', () => corpBoardValue(bare, 'corp')) - decided(s, 'corp', () => corpBoardValue(s, 'corp'));
+        const charged = decided(s, 'corp', () => hqAgendasExposure(s, 'corp') - hqAgendasExposure(bare, 'corp'));
+        expect(lost).toBeCloseTo(charged - decided(s, 'corp', () => hqAccessPaid(s, 'corp')), 6);
+      }
+    });
+
+    it(`${title}: with no agenda in HQ, and in the Runner's decisions, nothing is taken back`, () => {
+      const none = withCard(code, { agendas: false }).s, held = withCard(code).s;
+      expect(decided(none, 'corp', () => hqAccessPaid(none, 'corp'))).toBe(0);
+      expect(decided(held, 'runner', () => hqAccessPaid(held, 'runner') + hqAccessPaid(held, 'corp'))).toBe(0);
+    });
+  }
+
+  it('every card the engine gives an HQ access says what a turn of it is in its entry', () => {
+    const missing = Object.keys(CARDS).filter(code => {
+      const extra = getCardScript(code)?.modifiers?.breachAccesses;
+      if (!extra || !CARDS[code].runner) return false;
+      const { s, card, bare } = withCard(code);
+      return extra(s, card, 'hq', 'hq') > 0 && breachAccessesTaken(s, 'hq', { nextTurn: true }) > breachAccessesTaken(bare, 'hq', { nextTurn: true }) && !CARDS[code].accessTurn?.hq;
+    });
+    expect(missing).toEqual([]);
   });
 });

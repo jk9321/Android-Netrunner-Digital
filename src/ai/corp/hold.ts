@@ -4,7 +4,7 @@ import { breakBlocker, iceScript, iceStrength, iceSubroutines, iceSubtypes } fro
 import { iceHushed } from '../../core/engine/lostAbilities';
 import { bioroidBreakClicks, bypassModes, rezzableAside, runFirstIceUses } from '../iceCosts';
 import { loweringSpent } from '../iceTrash';
-import { gripUse, keptCards, keptUse } from '../keptInstall';
+import { gripUse, keptCards, keptUses, type KeptUse } from '../keptInstall';
 import { breakPlans, breakRoom, lowerView } from '../breakPlans';
 import { approachFacts, asRezzed, selfBreakCredits, clickBreaks, iceFacts, plannedSubroutines, runnerTurnToBegin, subroutineFacts, SWAP_LABEL } from '../subroutineCosts';
 import { CARDS, programRunCreditsOf, runnerTurnStartCountersOf } from '../cards';
@@ -617,14 +617,17 @@ function breakCardsOf(start: WalkStart): Pick<WalkBoard, 'breakCards'> {
   return breakCards.length ? { breakCards } : {};
 }
 
+/** The break plans of `ice` with a program installed at it (KeptUse), as the walk spends any plan's: its credits, and the counters of the rig's cards; none where no subroutine is left to break. */
+const passOf = (start: WalkStart, ice: CardInstance, use: KeptUse): { plans?: WalkPlan[] } => (use.left ? { plans: planFor(use.board, start, ice, use.left, use.program.instanceId) } : {});
+
 /** The rig's kept search cards with the rezzed ice of the targets each opens (WalkBoard.kept). */
 function keptOf(state: GameState, start: WalkStart, targets: WalkTarget[]): Pick<WalkBoard, 'kept'> {
   const kept = keptCards(state).flatMap(card => {
     const idx = start.index.get(card.instanceId);
     if (idx === undefined) return [];
     const ice = targets.flatMap(t => t.ice.flatMap(i => {
-      const use = i.rezzed ? keptUse(state, i.card, card) : undefined;
-      return use ? [[i.id, { credits: use.credits, program: use.program.cardCode, ...(use.trash ? { trash: start.index.get(use.trash.instanceId) } : {}) }] as const] : [];
+      const uses = i.rezzed ? keptUses(state, i.card, card) : [];
+      return uses.length ? [[i.id, uses.map(use => ({ credits: use.fetch, ...passOf(start, i.card, use), program: use.program.cardCode, ...(use.trash ? { trash: start.index.get(use.trash.instanceId) } : {}) }))] as const] : [];
     }));
     return ice.length ? [{ idx, ice: Object.fromEntries(ice) }] : [];
   });
@@ -635,7 +638,7 @@ function keptOf(state: GameState, start: WalkStart, targets: WalkTarget[]): Pick
 function fromGripOf(state: GameState, start: WalkStart, targets: WalkTarget[]): Pick<WalkBoard, 'fromGrip'> {
   const ice = targets.flatMap(t => t.ice.flatMap(i => {
     const use = i.rezzed ? gripUse(state, i.card) : undefined;
-    return use ? [[i.id, { credits: use.credits, program: use.program.cardCode, worth: use.worth, ...(use.trash ? { trash: start.index.get(use.trash.instanceId) } : {}) }] as const] : [];
+    return use ? [[i.id, { credits: use.fetch, ...passOf(start, i.card, use), program: use.program.cardCode, worth: use.worth, ...(use.trash ? { trash: start.index.get(use.trash.instanceId) } : {}) }] as const] : [];
   }));
   return ice.length ? { fromGrip: Object.fromEntries(ice) } : {};
 }
@@ -740,9 +743,10 @@ function runBegins(state: GameState, start: WalkStart): RunBegin[] {
 /**
  * breakPlans for `z` of the ice's subroutines, as the walk spends them (rig indexes). A plan's discards are bounded by
  * the cards the Runner can come to hold this turn, the grip and the stack (PlanView): the walk draws before a run and
- * checks the grip as it spends (Walk.usable).
+ * checks the grip as it spends (Walk.usable). `fetched`: a program installed on the way (passOf), no card of the walk's rig:
+ * its breaker index is -1 and the counters it comes with are its own, not those of a copy in the rig.
  */
-function planFor(board: GameState, start: WalkStart, card: CardInstance, z: number): WalkPlan[] {
+function planFor(board: GameState, start: WalkStart, card: CardInstance, z: number, fetched?: string): WalkPlan[] {
   // The lowering cards' counters at the walk's start (Leech), spent by the walk as it goes (Walk.usable)
   const lowers = lowerView(start.rig, (_, i) => start.virus[i]);
   // The copy-breakers' faceup copies at the walk's start (walkStart's power slot), and a turn's run is not the
@@ -750,9 +754,10 @@ function planFor(board: GameState, start: WalkStart, card: CardInstance, z: numb
   const copies = new Map(start.rig.flatMap((c, i) => (CARDS[c.cardCode]?.runFacts?.breaker?.breakByHostedCopy ? [[c.instanceId, start.power[i]] as const] : [])));
   const view = { gripCards: board.runner.grip.length + board.runner.stack.length, lowers, ...(copies.size ? { copies } : {}), ...(start.runnerTurn ? { nextRun: true as const } : {}) };
   return breakPlans(withIce(board, card), card, z, view).flatMap(({ plan: p, spends }) => {
-    const breaker = start.index.get(p.breaker.instanceId);
+    const own = p.breaker.instanceId === fetched;
+    const breaker = own ? -1 : start.index.get(p.breaker.instanceId);
     if (breaker === undefined) return [];
-    const c = spends.counters;
+    const c = spends.counters?.cardId === fetched ? undefined : spends.counters;
     const idx = c ? start.index.get(c.cardId) : undefined;
     return [{
       breaker,
@@ -761,7 +766,7 @@ function planFor(board: GameState, start: WalkStart, card: CardInstance, z: numb
       counter: c && idx !== undefined ? { idx, kind: c.kind, n: c.n } : undefined,
       ...(spends.lowers ? { lower: { idxs: spends.lowers.cards.flatMap(id => start.index.get(id) ?? []), n: spends.lowers.n } } : {}),
       grip: spends.gripCards ?? 0,
-      mayfly: !!spends.trashesBreaker,
+      mayfly: !own && !!spends.trashesBreaker,
       spike: !!spends.oncePerRun,
     }];
   });
