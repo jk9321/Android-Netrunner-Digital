@@ -86,6 +86,8 @@ const FAULT_CODES: Record<string, string> = {
   '35080': 'R-389: Lamplighter, "Give the Runner 1 tag unless they pay 3 credits" on paysOr (the cheaper of 3 credits and the tag)',
   // R-396: an agenda's damage as it is scored counts on the damage clock only when the Corp can score it; on the table's
   // boards nothing is advanced, so the clock is lower and a core-damage subroutine is cheaper
+  '30062': "R-128: Ballista, the Corp's choice of a trash or the end is the end with programs installed too (1.14.5)",
+  '35074': "R-128: Biawak, the Corp's choice of a trash or the end is the end with programs installed too (1.14.5)",
   '35041': 'R-396: Bumi, its core damage reads a clock without the unscorable agenda threat',
 };
 

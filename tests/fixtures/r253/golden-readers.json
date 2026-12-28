@@ -33,6 +33,24 @@
    "corpRez": "pass"
   }
  },
+ "Malandragem / threat 4, no counter (remove from game)": {
+  "readers": {
+   "iceCost": "Inf",
+   "iceCreditNeed": "Inf"
+  },
+  "twin": {
+   "iceCost": "Inf",
+   "iceCreditNeed": "Inf",
+   "corpRez": "rez"
+  }
+ },
+ "Malandragem / counter, ice of strength 4 (does not fit)": {
+  "readers": {
+   "iceCost": "Inf",
+   "iceCreditNeed": "Inf",
+   "corpRez": "rez"
+  }
+ },
  "Curupira / 2 counters": {
   "readers": {
    "corpRez": "rez"
@@ -69,6 +87,8 @@
  },
  "Laser Pointer / destroyer ice": {
   "readers": {
+   "iceCost": "Inf",
+   "iceCreditNeed": "Inf",
    "corpRez": "pass"
   },
   "twin": {
@@ -845,11 +865,11 @@
    "rankMainActions": [
     {
      "a": "PLAY_OPERATION_OR_EVENT:Window of Opportunity",
-     "score": 14.0144
+     "score": 13.0144
     },
     {
      "a": "INSTALL_CARD:Mayfly",
-     "score": 12.8294
+     "score": 11.8294
     },
     {
      "a": "INITIATE_RUN:rd",
@@ -878,7 +898,7 @@
    "rankMainActions": [
     {
      "a": "INSTALL_CARD:Mayfly",
-     "score": 12.8294
+     "score": 11.8294
     },
     {
      "a": "INITIATE_RUN:rd",

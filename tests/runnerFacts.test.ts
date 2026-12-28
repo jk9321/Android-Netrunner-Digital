@@ -312,6 +312,7 @@ describe("the golden boards (leg 1c)", () => {
   // the other boards by at most 0.6
   // The Runner's own run averages (effectValues.ts RUNNER_PACE: fewer runs on HQ, more on R&D): Botulus's installs on HQ's ice fall
   // (8.92 -> 3.92) and still lead their boards; the prices of a bypass fall by up to 0.5; the other scores move by at most 0.6
+  // "or end the run" (subroutineCosts.ts orEndRun) is the end with a program installed too (1.14.5): the boards beside a Ballista move
   const R253_FILE = new URL("./fixtures/r253/golden-readers.json", import.meta.url);
   const R253_READERS: Record<string, { readers?: Record<string, unknown>; twin?: Record<string, unknown> }> = process.env.WRITE_R253 ? {} : JSON.parse(readFileSync(R253_FILE, "utf8"));
   const r253 = (part: "readers" | "twin", name: string, r: Record<string, any>) => ({ ...r, ...R253_READERS[name]?.[part] });
@@ -381,8 +382,10 @@ describe("the golden boards (leg 1c)", () => {
       const rezMoved = U7B_READERS[name] !== undefined || R253_READERS[name]?.readers?.corpRez !== undefined || R253_READERS[name]?.twin?.corpRez !== undefined;
       // R-389: iceCost moved by the overlay is live by the same rule
       const costMoved = R253_READERS[name]?.readers?.iceCost !== undefined || R253_READERS[name]?.twin?.iceCost !== undefined;
+      // R-515: iceCreditNeed too
+      const needMoved = R253_READERS[name]?.readers?.iceCreditNeed !== undefined || R253_READERS[name]?.twin?.iceCreditNeed !== undefined;
       const moved = (k: string) =>
-        k === "serverHold" || k === "serverHoldNextTurn" || (k === "rankMainActions" && stops.some((x) => x.startsWith(`${name}:`))) || (k === "corpRez" && rezMoved) || (k === "iceCost" && costMoved);
+        k === "serverHold" || k === "serverHoldNextTurn" || (k === "rankMainActions" && stops.some((x) => x.startsWith(`${name}:`))) || (k === "corpRez" && rezMoved) || (k === "iceCost" && costMoved) || (k === "iceCreditNeed" && needMoved);
       const w0bLive = Object.keys(readers).filter((k) =>
         moved(k)
           ? JSON.stringify(readers[k]) !== JSON.stringify(twin[k])
