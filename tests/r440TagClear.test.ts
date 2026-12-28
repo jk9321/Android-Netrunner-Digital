@@ -22,12 +22,12 @@ const NO_FREE_LUNCH = '33020';
 type Recorded = { seed: number; corp: string; runner: string; moves: GameAction[] };
 const deck = (id: string) => STANDARD_POOL_DECKS.find(d => d.id === id) as never;
 
-/** The recorded board after its moves, and a Runner agent that watched every board on the way (its memory). */
-function recorded(name: string): { s: GameState; ai: HeuristicRunnerAI } {
+/** The recorded board after its moves (the first `upTo`), and a Runner agent that watched every board on the way (its memory). */
+function recorded(name: string, upTo?: number): { s: GameState; ai: HeuristicRunnerAI } {
   const g = JSON.parse(readFileSync(new URL(`./fixtures/r440/${name}.json`, import.meta.url), 'utf8')) as Recorded;
   const ai = createAgent('runner') as HeuristicRunnerAI;
   let s: GameState = { ...createInitialGameState(deckGameSetup(g.seed, deck(g.corp), deck(g.runner))), stops: { corp: 'ai', runner: 'ai' } };
-  for (const m of g.moves) {
+  for (const m of g.moves.slice(0, upTo)) {
     ai.observe(s);
     s = executeAction(s, m);
   }
@@ -68,13 +68,13 @@ describe('R-440: a card clear goes in the basic clear\'s place, and nowhere else
     });
   }
 
-  it('Ribbon Factory 700378 #158 (T10, 3 clicks, 20 credits, 1 tag): no basic clear picked, so Vic\'s clear displaces no run', () => {
-    const { s, ai } = recorded('ribbon-700378');
+  // (Ribbon Factory 700378 #158 stood here: with the breakers paid once with the ice they open, iceValues.ts paidOnIce, the
+  // Runner clears with Vic there and runs R&D by Bahia Bands after it)
+  it('Vic 700289 #35 (T3, 2 clicks, 11 credits, 1 tag): no basic clear picked, so Vic\'s clear displaces no run', () => {
+    const { s, ai } = recorded('vic-700289', 35);
     expect(s.runner.tags).toBe(1);
     expect(getLegalActions(s, 'runner').some(a => isVic(s, a))).toBe(true);
-    const pick = ai.chooseAction(structuredClone(s));
-    expect(pick.type).not.toBe('REMOVE_TAG');
-    expect(isVic(s, pick)).toBe(false);
+    expect(ai.chooseAction(structuredClone(s)).type).toBe('INITIATE_RUN');
   });
 
   it('No Free Lunch\'s clear (no click) keeps the free-action cut in the ranking, and REMOVE_TAG its flat', () => {
