@@ -1,5 +1,6 @@
 import { activePrompt, cardDef, findCardAnywhere, getLegalActions, isLegalAction, type CardInstance, type GameAction, type GameState } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
+import { rezCost } from '../../core/engine/cardEffects';
 import { canPaySteal, serverDeny, stealHit, stealWorth, trapCost, unseenAgendas } from '../accessPrices';
 import { builtBoard } from '../boards';
 import { CARDS, stolenPointsOf } from '../cards';
@@ -76,6 +77,16 @@ export interface HeldSteal {
   answered?: { prompt: string; answer: GameAction | null };
   /** What the Runner sees of the Corp's side when the line was judged (seenTable). */
   table: string;
+}
+
+/** Measurement: a turn with no line is searched again on the guessed boards with a click spent and the Corp poorer. */
+export type DrainArm = 'click' | 'cheap' | 'dear' | 'zero';
+export const DRAIN: { on?: (state: GameState, ran: string | undefined, again: (arm: DrainArm) => { line: Steal | null; drains: number[]; capped: boolean }) => void } = {};
+function drained(b: GameState, arm: DrainArm, drains: number[]): GameState {
+  const costs = Object.values(b.corp.servers).filter(v => !v.isRemote).flatMap(v => v.ice).filter(c => !c.isRezzed).map(c => rezCost(b, c)).filter(c => c > 0 && c <= b.corp.credits);
+  const by = arm === 'click' ? 0 : arm === 'zero' ? b.corp.credits : !costs.length ? 0 : arm === 'cheap' ? Math.min(...costs) : Math.max(...costs);
+  drains.push(by);
+  return { ...b, runner: { ...b.runner, clicks: b.runner.clicks - 1 }, corp: { ...b.corp, credits: b.corp.credits - by } };
 }
 
 /** The work cap reached: the search ends with no line. */
@@ -173,7 +184,7 @@ function picksOwn(state: GameState): boolean {
 }
 
 /** The search on `state` (the real board), for lines on the remotes not in `skip`; `only`: judges that one line. */
-function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory, only?: Steal): Steal | null {
+function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory, only?: Steal, arm?: { arm: DrainArm; drains: number[]; capped: boolean }): Steal | null {
   const players = replyAgents();
   if (!players) throw new Error('stealLine.ts: no reply agents registered (index.ts registers them as the AI loads)');
   const started = performance.now();
@@ -186,7 +197,11 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
   const dealt = new Map<number, GameState>();
   const board = (j: number): GameState => {
     let b = dealt.get(j);
-    if (!b) dealt.set(j, (b = as(j, () => guessRunnerView(state, HIDDEN_DRAW_SAMPLE, known))));
+    if (!b) {
+      b = as(j, () => guessRunnerView(state, HIDDEN_DRAW_SAMPLE, known));
+      if (arm) b = drained(b, arm.arm, arm.drains);
+      dealt.set(j, b);
+    }
     return b;
   };
 
@@ -391,6 +406,7 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
     }
     return told(null);
   } catch (e) {
+    if (arm && e instanceof OverWork) arm.capped = true;
     if (e instanceof OverWork) return told(null, true);
     throw e;
   }
@@ -448,6 +464,14 @@ export function stealLines(memory: PlanMemory, known: RunnerMemory): StealLines 
       if (memory.steal?.turn === turnOf(state) || !atMain(state)) return null;
       const line = search(state, new Set(ran ? [ran] : []), known);
       memory.steal = { turn: turnOf(state), at: 0, answers: [], table: seenTable(state), ...(line ? { line } : {}) };
+      if (!line && DRAIN.on) {
+        const mark = memory.steal;
+        DRAIN.on(state, ran, arm => {
+          const out = { arm, drains: [] as number[], capped: false };
+          return { line: search(state, new Set(ran ? [ran] : []), known, undefined, out), drains: out.drains, capped: out.capped };
+        });
+        memory.steal = mark;
+      }
       return step(state);
     },
   };
