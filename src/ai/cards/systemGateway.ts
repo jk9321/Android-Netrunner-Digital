@@ -1,11 +1,10 @@
 import { cardDef, CardInstance, GameState } from '../../core';
 import { counters, rezCost, TurnFlag, turnFlag } from '../../core/engine/cardEffects';
-import { findInstalledCorpCard } from '../../core/engine/helpers';
 import { boostCostOf, breakerScript, isIcebreaker } from '../../core/engine/ice';
 import { assetRisk, inIcedServer } from '../cardProfiles';
 import { turnStartDamage } from './answers';
 
-import { counterWorth, paidOutRate, paidOneATurn, trojanHostWorth } from '../counterValues';
+import { counterWorth, openerWorth, paidOutRate, paidOneATurn, trojanHostWorth } from '../counterValues';
 import { cardRate, payoutClick, payoutSlide, turnsLeft, lock, perTurn } from '../valueModel';
 import { archivedAgendaLoss, hiddenCardOdds, tagsWorth } from '../evaluate';
 import { RunnerMemory } from '../runs';
@@ -15,7 +14,6 @@ import { damageAfterClock, damageWorth, slotsWonBack } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { CardAI, TagUse } from './types';
 import { allottedClicks } from '../nextTurnMoney';
-import { trojanRelief } from '../iceValues';
 import { pricing } from '../pricing';
 import { runnerPorts } from '../runnerPorts';
 import { corpKnowsRd } from '../oracle';
@@ -43,17 +41,6 @@ function pennyshaverCredit(card: CardInstance): number {
 
 /** Botulus: "When you install this program, place 1 virus counter on it." */
 const BOTULUS_ENTERS = 1;
-
-/**
- * Botulus: what it takes off its host's price (iceValues.ts trojanRelief), only where no price of the ice carries it: on ice
- * the Runner can't see, or held in the grip with the counter it enters with. On rezzed ice the ice's own price has it.
- */
-function botulusWorth(state: GameState, card: CardInstance): number {
-  const host = card.hostedOnId ? findInstalledCorpCard(state, card.hostedOnId)?.card : undefined;
-  if (host?.isRezzed) return 0;
-  const held = host ? counters(card, 'virus') : BOTULUS_ENTERS;
-  return trojanHostWorth(state, card, h => trojanRelief(state, card, h, held), `${card.instanceId}:${held}`);
-}
 
 /** Leech: -1 strength on an encounter, what boosting a breaker by 1 costs (cheapest in the rig). */
 function leechVirus(state: GameState): number {
@@ -136,7 +123,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
     runFacts: { trojan: { second: 'adds' } },
     value: { rig: 2 },
     // With no card to ask about: a credit a turn for about 3 turns
-    runner: (state, _code, card) => (card ? botulusWorth(state, card) : perTurn(state, 1, 'runner', 0, 3, virusWait())),
+    runner: (state, _code, card) => (card ? openerWorth(state, card, card.hostedOnId ? counters(card, 'virus') : BOTULUS_ENTERS) : perTurn(state, 1, 'runner', 0, 3, virusWait())),
     // Its counters are in its host's price (iceValues.ts standingCost, heldRelief for a run that spends them), so not here
     counters: { virus: () => 0 },
   },

@@ -1,6 +1,6 @@
 import { cardDef, GameState, getCardScript, PromptChoice } from '../../core';
 import { counters, threatLevel } from '../../core/engine/cardEffects';
-import { paidOutRate, paidOneATurn } from '../counterValues';
+import { openerWorth, paidOutRate, paidOneATurn } from '../counterValues';
 import { cardRate, RATES, lock, perTurn } from '../valueModel';
 import { accessWorth, centralSuccess, counterWorthOf, deckCount, deckShare, muWorth, optionalTerm, PACE, runSuccess } from '../effectValues';
 import { threatReach, damageWorth } from '../damageClock';
@@ -668,8 +668,9 @@ export const LIBERATION: Record<string, CardAI> = {
   '34082': {
     synergy: { gives: { runs: 1 }, wants: { econ: 0.5 } },
     value: { rig: 1.5 },
-    // Its host bypassed for a credit a subroutine (not barriers)
-    runner: state => perTurn(state, PACE.runs * 0.3 * 1.5, 'runner', 0, 4),
+    // Its host bypassed for a credit a subroutine (not barriers): its price has that once rezzed (iceValues.ts). In the grip
+    // a flat rate a turn
+    runner: (state, _code, card) => (card?.hostedOnId ? openerWorth(state, card) : perTurn(state, PACE.runs * 0.3 * 1.5, 'runner', 0, 4)),
     // "Whenever you encounter host ice, if it is not a barrier, you may pay 1 credit for each subroutine it has. If you do,
     // bypass that ice. When the Corp purges virus counters, trash this program." (6.5.8a)
     // hostBypass is read by both sides: the walk, and the Runner's physarumCost (iceCosts.ts); trashedOnPurge Corp-only

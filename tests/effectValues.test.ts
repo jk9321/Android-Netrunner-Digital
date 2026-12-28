@@ -170,7 +170,7 @@ describe('the last hand-set cards, priced by what they do (Jeff, 2026-10-28)', (
   });
 
   // ---- Runner programs ----
-  it('Chromatophores: worth more on costly rezzed ice', () => {
+  it('Chromatophores: a flat worth with no card to ask about', () => {
     expect(rig('35030')).toBe(1.5);
   });
 
