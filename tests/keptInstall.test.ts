@@ -130,7 +130,8 @@ describe('a kept search card is the answer to one piece of ice', () => {
   it('is worth no more on the table than the best program it can reach, installed for free, and lowers one ice at most', () => {
     let seen = 0;
     for (const g of games) for (const s0 of boards(g.seed).starts) for (const [code, zone, from] of [[SMC, 'programs', 'stack'], [SIMULCHIP, 'hardware', 'heap']] as const) {
-      const s = structuredClone(without(s0, zone, code));
+      // The trojans of the grip open ice of their own (handTrojan.test.ts), and take another one where the card takes theirs
+      const s = structuredClone(without({ ...s0, runner: { ...s0.runner, grip: s0.runner.grip.filter(c => !hasKeyword(c, 'trojan')) } }, zone, code));
       const up = rezzed(s);
       if (!up.length) continue;
       seen++;

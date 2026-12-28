@@ -2,15 +2,17 @@ import { type CardInstance, type GameState, cardDef, hasKeyword } from '../core'
 import { counters, memoryLimit, TurnFlag, turnFlag } from '../core/engine/cardEffects';
 import { findInstalledCorpCard } from '../core/engine/helpers';
 import { iceStrength, iceSubtypes, isIcebreaker } from '../core/engine/ice';
+import { firstsThisTurn } from '../core/engine/triggers';
 import { bestBreakPlan } from './breakPlans';
 import { CARDS, CARD_VALUES } from './cards';
 import type { KeptInstall } from './cards/types';
-import { breakerTypesNow, coverageLost } from './evaluate';
+import { breakerTypesNow, coverageLost, evaluate } from './evaluate';
 import { heldWorth } from './handValues';
 import { usedUpPrice } from './iceCosts';
+import { loweringFlag, loweringSpent } from './iceTrash';
 import { K } from './params';
 import { P, runnerFrame } from './pricing';
-import { memo, RATES } from './valueModel';
+import { cardRate, memo, RATES } from './valueModel';
 import { plannedSubroutines } from './subroutineCosts';
 
 /**
@@ -19,8 +21,9 @@ import { plannedSubroutines } from './subroutineCosts';
  * after it take. Read by
  *  - the standing ice price (iceValues.ts iceWorthOf), for the ONE ice the kept cards save most on (keptIce), beside one
  *    for each trojan in the grip that a breaker on the table needs on the ice (openedIce), and
- *  - the walk (WalkBoard.kept), as a way past an ice whose credits are paid and whose card is gone after it.
- * The run then plays the planned fetch at that ice (runner/runInstall.ts).
+ *  - the walk (WalkBoard.kept), as a way past an ice whose credits are paid and whose card is gone after it. A program of
+ *    the grip is such a way too where a card in play installs one during a run (gripUse, WalkBoard.fromGrip: Arissana).
+ * The run then plays the planned install at that ice (runner/runInstall.ts).
  *
  * Named approximations: the fetched program is read for this ice alone (it may break ice further in too); it breaks every
  * subroutine the ice has; Simulchip's extra cost is the program whose loss costs least, never one on this server's ice,
@@ -140,11 +143,55 @@ export function handTrojans(state: GameState): CardInstance[] {
 const handUse = (state: GameState, ice: CardInstance, card: CardInstance): KeptUse | undefined =>
   memo(state, `handUse:${card.cardCode}:${ice.instanceId}:${iceStrength(state, ice)}`, () => useOf(state, ice, card, cardDef(card).cost ?? 0, [undefined, ...losable(state, ice)]));
 
-/** Whether a card in play installs a program from the grip during a run, once a turn and for no click (Arissana). */
-const installsFromGrip = (state: GameState): boolean => {
+/** The installed card or identity that installs a program from the grip during a run, once a turn and for no click (Arissana). */
+const installsFromGrip = (state: GameState): CardInstance | undefined => {
   const { identity, rig } = state.runner;
-  return [identity, ...rig.programs, ...rig.hardware, ...rig.resources].some(c => factOf(c)?.from === 'grip');
+  return [identity, ...rig.programs, ...rig.hardware, ...rig.resources].find(c => factOf(c)?.from === 'grip');
 };
+/** installsFromGrip, its use of the turn not spent; the Runner's own view. */
+export function gripInstaller(state: GameState): CardInstance | undefined {
+  const card = runnerFrame() ? installsFromGrip(state) : undefined;
+  return card && !loweringSpent(state, card) ? card : undefined;
+}
+/** The board with the turn's use of `card` spent. */
+export const gripUseSpent = (state: GameState, card: CardInstance): GameState => ({ ...state, turnFlags: { ...state.turnFlags, [loweringFlag(card)]: 1 } });
+
+/** What the turn's first program install draws, in cards' worth: nothing once a program was installed this turn (LilyPAD). */
+function installDraws(state: GameState): number {
+  const cards = state.runner.rig.hardware.reduce((n, h) => n + (firstsThisTurn(state, h.cardCode) ? 0 : CARDS[h.cardCode]?.runFacts?.firstInstallDraws ?? 0), 0);
+  return cards && cards * cardRate(state, 'runner', 'now');
+}
+
+/** A program of the grip installed at an ice met in a run. */
+export interface GripUse extends KeptUse {
+  /**
+   * What the board after the run is worth more by it: the program on its ice and out of the hand (one that isn't a trojan
+   * is trashed as the run ends), and installDraws. The lower price of the ice, the program's own entry and the cover it
+   * adds are all in that one evaluate difference; the credits of the install and of this run's breaks are not: the walk
+   * pays those. A program trashed for memory is in neither: the walk's `gone` prices it.
+   */
+  worth: number;
+}
+/** The program of the grip that gets past the rezzed `ice` for the least, its worth after the run counted, with gripInstaller's use; undefined: none it can pay for. */
+export function gripUse(state: GameState, ice: CardInstance): GripUse | undefined {
+  if (!ice.isRezzed || !gripInstaller(state)) return undefined;
+  return memo(state, `gripUse:${ice.instanceId}:${iceStrength(state, ice)}`, () => {
+    let best: GripUse | undefined;
+    const names = new Set<string>();
+    for (const card of state.runner.grip) {
+      if (cardDef(card).type_code !== 'program' || names.has(card.cardCode) || !names.add(card.cardCode) || !changesIce(state, ice, card)) continue;
+      const use = handUse(state, ice, card);
+      if (!use) continue;
+      const { rig } = state.runner;
+      const load = CARDS[card.cardCode]?.installLoads;
+      const down = hasKeyword(card, 'trojan') ? [{ ...card, isRezzed: true, faceUp: true, tokens: load ? { [load.counter]: load.n } : {}, hostedOnId: ice.instanceId }] : [];
+      const after: GameState = { ...state, runner: { ...state.runner, grip: state.runner.grip.filter(c => c !== card), rig: { ...rig, programs: [...rig.programs, ...down] } } };
+      const worth = evaluate(after, 'runner') - evaluate(state, 'runner') + installDraws(state);
+      if (!best || use.price - worth < best.price - best.worth) best = { ...use, worth };
+    }
+    return best;
+  });
+}
 
 /**
  * The rezzed ice the Runner's cards at hand are read as opening, each with the price of doing it, an ice counted as at

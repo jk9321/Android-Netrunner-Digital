@@ -8,7 +8,7 @@ import { approachAhead, beginCard } from './walkView';
 import { damageMark } from './walkWorth';
 import { translate, type LineAt } from './walkTranslate';
 import { type HeldInstall, heldInstallAnswer, plannedFetch, runInstall } from './runInstall';
-import { keptCards } from '../keptInstall';
+import { gripInstaller, gripUseSpent, keptCards } from '../keptInstall';
 
 /** The access board's purse (runner/walkWorth.ts accessPurse), read by the access decision through runnerPorts. */
 export { accessPurse } from './walkWorth';
@@ -104,10 +104,12 @@ export function walkRunAction(state: GameState, legal: GameAction[], memory: Run
   const met = run.encounter?.iceId;
   const options = inRunOptions(state, memory);
   const fetches = (l: ReturnType<typeof runLine>) => (l.refused ? undefined : l.line.find(x => x.kind === 'fetch' && x.ice === met));
-  const line = met && keptCards(state).length ? runLine(state, run.server, options) : undefined;
+  const installer = gripInstaller(state);
+  const line = met && (installer || keptCards(state).length) ? runLine(state, run.server, options) : undefined;
   const step = line && fetches(line);
-  const fetch = line && step?.kind === 'fetch' ? { card: line.rig[step.card], program: step.program, trash: step.trash === undefined ? undefined : line.rig[step.trash] } : undefined;
-  const without = fetch ? withoutCard(state, fetch.card) : state;
+  const fetch = line && step?.kind === 'fetch' ? { card: step.card === null ? installer?.instanceId ?? '' : line.rig[step.card], program: step.program, trash: step.trash === undefined ? undefined : line.rig[step.trash] } : undefined;
+  const unspent = (b: GameState) => (installer ? gripUseSpent(b, installer) : b);
+  const without = !fetch ? state : fetch.card === installer?.instanceId ? unspent(state) : withoutCard(state, fetch.card);
   const other = fetch && runLine(without, run.server, options);
   // Another kept card in its place here is no way in without one
   const spare = other && !other.refused && other.reaches && !fetches(other) ? other : undefined;
@@ -119,7 +121,7 @@ export function walkRunAction(state: GameState, legal: GameAction[], memory: Run
   }
   note('asked');
   // A fetch that can't be played is no way past: the line is read again without the kept cards
-  const board = fetch ? keptCards(state).reduce((b, c) => withoutCard(b, c.instanceId), state) : state;
+  const board = fetch ? keptCards(state).reduce((b, c) => withoutCard(b, c.instanceId), unspent(state)) : state;
   const a = spare ?? (line && !fetch ? line : runLine(board, run.server, options));
   // No toll at the server's approach, nothing left to choose: continue (6.9.4e-g, past 6.9.4c's jack-out)
   const go = a.refused === 'past' && run.phase === 'approach_server' ? translate(state, legal, { line: [], rig: [], plans: {} })?.action : undefined;

@@ -4,7 +4,7 @@ import { breakBlocker, iceScript, iceStrength, iceSubroutines, iceSubtypes } fro
 import { iceHushed } from '../../core/engine/lostAbilities';
 import { bioroidBreakClicks, bypassModes, rezzableAside, runFirstIceUses } from '../iceCosts';
 import { loweringSpent } from '../iceTrash';
-import { keptCards, keptUse } from '../keptInstall';
+import { gripUse, keptCards, keptUse } from '../keptInstall';
 import { breakPlans, breakRoom, lowerView } from '../breakPlans';
 import { approachFacts, asRezzed, selfBreakCredits, clickBreaks, iceFacts, plannedSubroutines, runnerTurnToBegin, subroutineFacts, SWAP_LABEL } from '../subroutineCosts';
 import { CARDS, programRunCreditsOf, runnerTurnStartCountersOf } from '../cards';
@@ -553,6 +553,7 @@ export function walkBoard(state: GameState, start: WalkStart, targets: WalkTarge
     }),
     ...breakCardsOf(start),
     ...keptOf(state, start, targets),
+    ...fromGripOf(state, start, targets),
     ...iceTrashersOf(state, start),
     ...fullBreakGainsOf(start),
     lenders: borrows ? lenders(state, targets, start.derezzed) : [],
@@ -628,6 +629,15 @@ function keptOf(state: GameState, start: WalkStart, targets: WalkTarget[]): Pick
     return ice.length ? [{ idx, ice: Object.fromEntries(ice) }] : [];
   });
   return kept.length ? { kept } : {};
+}
+
+/** The rezzed ice of the targets a program of the grip opens in the run (WalkBoard.fromGrip). */
+function fromGripOf(state: GameState, start: WalkStart, targets: WalkTarget[]): Pick<WalkBoard, 'fromGrip'> {
+  const ice = targets.flatMap(t => t.ice.flatMap(i => {
+    const use = i.rezzed ? gripUse(state, i.card) : undefined;
+    return use ? [[i.id, { credits: use.credits, program: use.program.cardCode, worth: use.worth, ...(use.trash ? { trash: start.index.get(use.trash.instanceId) } : {}) }] as const] : [];
+  }));
+  return ice.length ? { fromGrip: Object.fromEntries(ice) } : {};
 }
 
 /** The strength an ice trasher meets `ice` at (WalkIce.trash), and with its server's other ice gone where that differs. */

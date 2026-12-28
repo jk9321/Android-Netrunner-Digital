@@ -320,8 +320,10 @@ export interface KeptInstall {
 export interface RunFacts {
   /** Its ability installs a program and may be used during a run (Self-modifying Code, Simulchip; Arissana only then). Read by runner/runInstall.ts. */
   installsInRun?: true;
-  /** The same ability on an installed card, kept until the ice is known (Self-modifying Code, Simulchip). Read by keptInstall.ts. */
+  /** The same ability on an installed card, kept until the ice is known (Self-modifying Code, Simulchip), or from the grip during a run (Arissana). Read by keptInstall.ts. */
   keptInstall?: KeptInstall;
+  /** Cards drawn the first time each turn the Runner installs a program (LilyPAD). Read by the card's own entry and, for an install planned in a run, by keptInstall.ts. */
+  firstInstallDraws?: number;
   breaker?: BreakerFacts;
   bypass?: Bypass[]; // in order: the first whose `when` and cost apply is the card's use (Malandragem's two modes)
   firstIce?: FirstIceBypass;
