@@ -7,7 +7,7 @@ import { cardSynergy } from './synergyTags';
 import { RootPlace, corpKeepValue, runnerCardValue } from './cardValues';
 import { countersWorth, firstCounterPriced } from './counterValues';
 import { boardPlansWorth, hasBoardPlan } from './cardPlans';
-import { breakerTypeWorth, heldRelief, hqRunStake, iceTypeCounts, iceTypeOdds, iceWorth, paidOnIce } from './iceValues';
+import { breakerRelief, breakerTypeWorth, heldRelief, hqRunStake, iceTypeCounts, iceTypeOdds, iceWorth, paidOnIce } from './iceValues';
 import { inIcedServer, payoutWait, payoutWorth, profileOf } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { withHostedInstalled } from '../core/engine/actions/install';
@@ -345,19 +345,44 @@ const ICE_TYPES = ['barrier', 'code gate', 'sentry'] as const;
 /** A breaker trashed when its run ends (Mayfly): it saves one stop, not the three a lasting breaker is counted for. */
 export const isOneUse = (card: CardInstance): boolean => !!CARDS[card.cardCode]?.oneUse;
 
-/** The rig's breaker coverage (runnerRigValue's first term): each ice type by the stops it saves; an AI breaker covers the rest at a discount, a one-ice breaker its share. */
-export function coverageWorth(state: GameState, programs: CardInstance[]): number {
+/** The part of each ice type's worth that `programs` cover: all of it for a type broken wherever it stands, else an AI breaker's discount or a one-ice breaker's share, the larger. */
+function coverShares(state: GameState, programs: CardInstance[]): (type: string) => number {
   const { covered, anyBreakers, shares } = rigCoverage(state, programs, state.runner.grip);
   const aiShare = anyBreakers === 0 ? 0 : Math.max(...programs.filter(p => breakerScript(p)?.breaks === 'any' && !oneIceBreaker(p) && covers(p, state.runner.grip)).map(p => (isOneUse(p) ? P(K.aiBreakerShare) / P(K.oneUseDivisor) : P(K.aiBreakerShare))));
+  return t => (covered.has(t) ? 1 : Math.max(aiShare, shares.get(t) ?? 0));
+}
+
+/** The rig's breaker coverage (runnerRigValue's first term): each ice type by the stops it saves, as far as the rig covers it (coverShares). */
+export function coverageWorth(state: GameState, programs: CardInstance[]): number {
+  const share = coverShares(state, programs);
   const odds = iceTypeOdds(state);
-  return ICE_TYPES.reduce((n, t) => n + (covered.has(t) ? 1 : Math.max(aiShare, shares.get(t) ?? 0)) * breakerTypeWorth(state, t, odds), 0);
+  return ICE_TYPES.reduce((n, t) => n + share(t) * breakerTypeWorth(state, t, odds), 0);
+}
+
+/**
+ * The part of coverageWorth that is for ice rezzed already, which the ice's own price pays too (iceValues.ts paidOnIce): of each
+ * type's cover the rezzed share of the ice of it to open (iceToOpen), the rest being for ice still to come; a one-ice breaker's
+ * cover (Slap Vandal) is all for its rezzed host.
+ */
+export function rezzedCover(state: GameState, programs: CardInstance[]): number {
+  const share = coverShares(state, programs);
+  const hosts = oneIceShares(state, programs);
+  const toOpen = iceToOpen(state);
+  const up = installedIce(state).filter(i => i.isRezzed).map(i => iceSubtypes(i));
+  const odds = iceTypeOdds(state);
+  return ICE_TYPES.reduce((n, t) => {
+    const s = share(t);
+    if (s === 0) return n;
+    const rezzed = toOpen[t] > 0 ? (s * up.filter(ts => ts.includes(t)).length) / toOpen[t] : 0;
+    return n + Math.max(rezzed, Math.min(s, hosts.get(t) ?? 0)) * breakerTypeWorth(state, t, odds);
+  }, 0);
 }
 
 /**
  * The coverage the rig loses with `card` and the cards hosted on it, which are trashed with it (rules 1.13.13: a breaker on
  * Muse) (coverageWorth with and without them, `coverage` = with): 0 where they hold no breaker or another still covers its
- * ice types. Read by rigCardLost and the subroutines'
- * trashed-card price (subroutineCosts.ts trashedCardCost).
+ * ice types. What the ice's price gets back past it is breakerRelief's (iceValues.ts), which rigCardLost adds; the subroutines'
+ * trashed-card price (subroutineCosts.ts trashedCardCost) reads the coverage alone, being inside that price.
  */
 export function coverageLost(state: GameState, card: CardInstance, coverage = coverageWorth(state, state.runner.rig.programs)): number {
   const programs = state.runner.rig.programs;
@@ -378,7 +403,7 @@ export function runnerRigValue(state: GameState, viewer: SideCode = 'runner'): n
 /**
  * What trashing the best of `cards` (installed Runner cards) costs the Runner: runnerRigValue's terms that move when the
  * card goes (the coverage without it and the installed cards hosted on it, their own terms, the board plans without them) and
- * what a rezzed host's price gets back with a trojan it carries (iceValues.ts heldRelief), the most of them; 0 with none. The other cards' own terms are read as staying (each is priced on the board, not on its neighbours). The Corp's
+ * what the ice's price gets back with a trojan, a breaker or a card acting on ice (iceValues.ts heldRelief, breakerRelief), the most of them; 0 with none. The other cards' own terms are read as staying (each is priced on the board, not on its neighbours). The Corp's
  * card plans read it for a rig card they trash (cardPlans.ts Retribution, Trust Operation), the owner the tag clock's
  * resource trash reads too (addRigCard, inside runnerRigValue).
  */
@@ -392,7 +417,7 @@ export function rigCardLost(state: GameState, cards: readonly CardInstance[]): n
       const gone = withHostedInstalled(state, [c]);
       const stays = (x: CardInstance) => !gone.includes(x);
       const without: GameState = { ...state, runner: { ...state.runner, rig: { ...rig, programs: rig.programs.filter(stays), hardware: rig.hardware.filter(stays), resources: rig.resources.filter(stays) } } };
-      return coverageLost(state, c, coverage) + gone.reduce((n, x) => addRigCard(state, x, n) + heldRelief(state, x, counters(x, 'virus')), 0) + (plans === undefined ? 0 : plans - boardPlansWorth(without, 'runner'));
+      return coverageLost(state, c, coverage) + gone.reduce((n, x) => addRigCard(state, x, n) + heldRelief(state, x, counters(x, 'virus')) + breakerRelief(state, x), 0) + (plans === undefined ? 0 : plans - boardPlansWorth(without, 'runner'));
     };
     return Math.max(0, ...cards.map(lost));
   });

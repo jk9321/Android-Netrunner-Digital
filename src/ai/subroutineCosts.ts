@@ -344,8 +344,8 @@ const SUB_ROWS: Record<string, SubRow> = {
   endRunUnlessClick: { for: ['End the run unless the Runner spends [click].'], fits: f => f.unless?.clicks !== undefined && !f.when && plain({ does: f.does }, 'endRun'), price: (state, sel) => (clickShort(state, sel) ? BLOCK : clickRate() * sel.facts.unless!.clicks!), blocks: (state, sel) => clickShort(state, sel) },
   // Anvil: the Runner's choice, its cheapest card (trashedCardCost's measure), nothing with an empty rig
   ownTrash: { for: ['The Runner trashes 1 of their installed cards.'], fits: f => plain(f, 'runnerTrashesInstalled'), price: state => cheapestRigCard(state), blocks: never },
-  // Ballista, Biawak: the Corp's choice (kept: priced on the programs count whatever the card trashes)
-  orEndRun: { for: ['Trash 1 installed program or end the run.', 'Trash 1 installed resource or end the run.'], fits: f => !!f.orEndRun && !f.when && !f.unless && f.does.length === 1 && f.does[0].kind === 'trashInstalled', price: state => (state.runner.rig.programs.length > 0 ? P(K.subOrEndRun) : BLOCK), blocks: state => state.runner.rig.programs.length === 0 },
+  // Ballista, Biawak: the Corp chooses (rule 1.14.5), so it can always end the run, whatever the Runner has installed
+  orEndRun: { for: ['Trash 1 installed program or end the run.', 'Trash 1 installed resource or end the run.'], fits: f => !!f.orEndRun && !f.when && !f.unless && f.does.length === 1 && f.does[0].kind === 'trashInstalled', price: () => BLOCK, blocks: always },
   // Diviner: half the time it ends the run (kept: its damage not priced)
   diviner: { for: ['Do 1 net damage. If the trashed card has an odd cost, end the run.'], fits: f => plain(f, 'damage', 'endRun') && first(f, 'endRun').if?.kind === 'trashedOddCost', price: state => (state.runner.grip.length <= 1 ? BLOCK : P(K.subDiviner)), blocks: state => state.runner.grip.length <= 1 },
   // Whitespace: the price's look-ahead (the 3 credits its first subroutine takes) against the card's "n or less"
