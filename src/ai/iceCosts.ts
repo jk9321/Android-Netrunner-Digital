@@ -181,7 +181,8 @@ function keptPrice(state: GameState, ice: CardInstance, kept: { cost: number; la
  * than the grip). BLOCKED where no limit is the reason (no breaker at all, or one that breaks none).
  */
 function limitedBreak(state: GameState, ice: CardInstance, kept: { cost: number; label: string; i: number }[], funhouse: number): IcePrice {
-  const room = Math.max(0, ...installedIcebreakers(state).map(b => breakRoom(state, ice, b)));
+  const rooms = installedIcebreakers(state).map(b => Math.min(breakRoom(state, ice, b), (b.hostedOnId === ice.instanceId && CARDS[b.cardCode]?.runFacts?.breaker?.breaksPerEncounter) || Infinity)).filter(n => n < kept.length);
+  const room = Math.max(0, ...rooms);
   if (room <= 0 || room >= kept.length) return BLOCKED;
   const plan = bestBreakPlan(state, ice, room);
   if (!plan) return BLOCKED;
