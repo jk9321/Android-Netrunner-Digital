@@ -137,7 +137,7 @@ export function keptUse(state: GameState, ice: CardInstance, card: CardInstance)
 
 /** The trojans in the grip while a breaker that works only on the ice they are hosted on is installed (Umbrella); the Runner's own view. */
 export function handTrojans(state: GameState): CardInstance[] {
-  if (!runnerFrame()) return [];
+  if ((globalThis as any).noHand || !runnerFrame()) return [];
   const hosts = state.runner.rig.programs.flatMap(p => CARDS[p.cardCode]?.runFacts?.breaker?.worksOnIceHosting ?? []);
   return hosts.length ? state.runner.grip.filter(c => cardDef(c).type_code === 'program' && hosts.some(w => hasKeyword(c, w))) : [];
 }
@@ -148,6 +148,7 @@ const handUse = (state: GameState, ice: CardInstance, card: CardInstance): KeptU
 
 /** The installed card or identity that installs a program from the grip during a run, once a turn and for no click (Arissana). */
 const installsFromGrip = (state: GameState): CardInstance | undefined => {
+  if ((globalThis as any).noGrip) return undefined;
   const { identity, rig } = state.runner;
   return [identity, ...rig.programs, ...rig.hardware, ...rig.resources].find(c => factOf(c)?.from === 'grip');
 };

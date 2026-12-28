@@ -85,6 +85,19 @@ function play(Arm: any, seed: number, corp: any, runner: any) {
 
 const want = new Set(arg('seeds', '').split(',').filter(Boolean).map(Number)), some = Number(arg('some', '0'));
 const picked = want.size || some ? [...order.filter(i => want.has(from + i)), ...order.filter(i => !want.has(from + i)).slice(0, some)] : order;
+// arms=4: beta, then src/ with the two builds off, with the trojans of the hand only, whole; one line a deal
+const flag = (noHand: boolean, noGrip: boolean) => { (globalThis as any).noHand = noHand; (globalThis as any).noGrip = noGrip; };
+if (arg('arms', '')) {
+  for (const i of picked.filter((_, k) => k % shards === shard).slice(0, max)) {
+    const { corp, runner } = deals[i];
+    const one: [string, () => any][] = [['base', () => play(trees.base, from + i, corp, runner)], ['r508', () => { flag(true, true); return play(trees.new, from + i, corp, runner); }], ['r503', () => { flag(false, true); return play(trees.new, from + i, corp, runner); }], ['new', () => { flag(false, false); return play(trees.new, from + i, corp, runner); }]];
+    const got: any = {};
+    // The order turns with the deal, so a warm-up falls on every arm
+    for (let k = 0; k < 4; k++) { const [n, f] = one[(i + k) % 4]; got[n] = f(); flag(false, false); }
+    console.log(JSON.stringify({ seed: from + i, corp: corp.id, runner: runner.id, ...Object.fromEntries(one.map(([n]) => [n, { ...got[n].out, same: JSON.stringify(got[n].moves) === JSON.stringify(got.base.moves), moves: got[n].moves.map((m: string) => JSON.parse(m)) }])) }));
+  }
+  process.exit(0);
+}
 for (const i of picked.filter((_, k) => k % shards === shard).slice(0, max)) {
   const { corp, runner } = deals[i];
   // The arms take turns going first, so a warm-up falls on both
