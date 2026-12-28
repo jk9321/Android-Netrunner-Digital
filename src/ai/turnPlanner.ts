@@ -484,18 +484,26 @@ export function replyRounds(ai: PlannerAI, budget: ReplyBudget, meter: () => num
  * discarding (5.6.3b, 5.7.2b) closes, and every candidate must be scored at the same point of the turn.
  * Under the limit, or with clicks left, the end state is left as it is.
  */
+/** Scratch (count only): how often the end of a turn played the identity's install from the discard out. */
+export const r521 = { on: true, played: 0 };
 export function discardStep(state: GameState, side: SideCode, ai: PlannerAI): GameState {
   if (state.activePlayer !== side || state.activeRun || activePrompt(state) || state.turnStep || clicksOf(state, side) > 0) return state;
   const hand = side === 'corp' ? state.corp.hq.length : state.runner.grip.length;
   if (hand <= Math.max(0, maxHandSize(state, side))) return state;
   try {
-    let next = builtBoard(state, { type: 'END_TURN', player: side } as GameAction);
+    let installed = false; let next = builtBoard(state, { type: 'END_TURN', player: side } as GameAction);
     for (let i = 0; i < 8 && !next.winner; i++) {
       const prompt = activePrompt(next);
-      if (!prompt || prompt.kind !== 'discard' || prompt.side !== side) break;
+      if (!prompt || prompt.side !== side) break;
+      if (prompt.kind !== 'discard') {
+        // R-521 scratch: an install the identity offers from the discarded cards, played out with its host prompts
+        if (side !== 'runner' || (prompt as any).source?.instanceId !== state.runner.identity.instanceId) break;
+        r521.played++; installed = true;
+      }
       next = builtBoard(next, ai.answer(next));
     }
     if (next.winner) return next;
+    if (installed && !activePrompt(next)) return { ...state, corp: { ...state.corp, servers: next.corp.servers }, runner: { ...next.runner, clicks: state.runner.clicks } };
     return side === 'corp'
       ? { ...state, corp: { ...state.corp, hq: next.corp.hq, archives: next.corp.archives } }
       : { ...state, runner: { ...state.runner, grip: next.runner.grip, heap: next.runner.heap } };
