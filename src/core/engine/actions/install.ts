@@ -22,10 +22,9 @@ import {
   removeCard,
   requireActionPhase,
   requireClicks,
-  trashInstalledCorpCard,
   turnKey,
 } from '../helpers';
-import { installedRunnerCards, trashInstalledRunnerCard } from '../damage';
+import { installedRunnerCards, trashInstalledCorpCard, trashInstalledRunnerCard } from '../damage';
 import { signalCardFired } from '../signals';
 
 export function installCard(state: GameState, action: InstallCardAction): void {
@@ -229,7 +228,7 @@ export function trashFirst(state: GameState, trash: CardInstance[]): void {
     if (cardDef(card).side_code === 'runner') {
       // Already gone with its host, trashed earlier in this list (rules 1.13.13): a card is in one zone only (4.1.1c)
       if (!installedRunnerCards(state).includes(card)) continue;
-      trashInstalledRunnerCard(state, card);
+      trashInstalledRunnerCard(state, card, 'runner');
       addLog(state, 'runner', `Runner trashed ${cardDef(card).title} to make room.`);
       continue;
     }

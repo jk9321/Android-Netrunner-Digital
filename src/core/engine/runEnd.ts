@@ -24,7 +24,7 @@ export function endRun(state: GameState): void {
   for (const id of run.trashAtRunEnd) {
     const card = state.runner.rig.programs.find(c => c.instanceId === id);
     if (card) {
-      trashInstalledRunnerCard(state, card);
+      trashInstalledRunnerCard(state, card, 'runner');
       addLog(state, 'runner', `${cardDef(card).title} was trashed as the run ended.`);
     }
   }

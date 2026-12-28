@@ -142,7 +142,7 @@ describe('R&D trashes into Archives: looked or blind (10.2.2b)', () => {
     expect(found).toEqual({
       'src/core/engine/actions/prompt.ts': 1, // the Corp's hand-size discard: from HQ, chosen
       'src/core/engine/cardEffects.ts': 2, // corpTrashFromRD itself
-      'src/core/engine/helpers.ts': 1, // an installed card trashed unrezzed: from the board
+      'src/core/engine/damage.ts': 1, // an installed card trashed unrezzed: from the board
       'src/core/scripts/downfall/runner/resources.ts': 1, // The Nihilist: blind
       'src/core/scripts/effects.ts': 3, // resolveSabotage: blind from R&D
       'src/core/scripts/elevation/corp/identities.ts': 1, // AU Co.: looked

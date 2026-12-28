@@ -194,39 +194,6 @@ export function removeCard(cards: CardInstance[], card: CardInstance): boolean {
   return true;
 }
 
-/**
- * Trashes an installed Corp card to Archives (faceup if it was rezzed or faceup).
- * Runner programs hosted on it (Botulus, Tranquilizer) are trashed too.
- */
-export function trashInstalledCorpCard(state: GameState, server: ServerState, card: CardInstance): void {
-  beforeCorpCardUninstalled(state, card);
-  removeCard(server.root, card) || removeCard(server.ice, card);
-  for (const hostedId of card.hostedCardIds) {
-    const hosted = state.runner.rig.programs.find(c => c.instanceId === hostedId);
-    if (!hosted) continue;
-    removeCard(state.runner.rig.programs, hosted);
-    state.runner.memoryUnitsUsed -= cardDef(hosted).memory_cost || 0;
-    hosted.hostedOnId = undefined;
-    hosted.tokens = {};
-    state.runner.heap.push(hosted);
-    addLog(state, 'runner', `${cardDef(hosted).title} was trashed along with its host.`);
-  }
-  card.hostedCardIds = [];
-  card.tokens = {};
-  delete card.runnerKnows;
-  // Faceup if the Runner could see it (rezzed, or an agenda installed faceup with BANGUN): rules 4.4.6b
-  const visible = card.isRezzed || !!card.faceUp;
-  card.isRezzed = false;
-  delete card.faceUp;
-  card.advancementCounters = 0;
-  noteArchived(state);
-  if (visible) {
-    state.corp.archives.faceUp.push(card);
-  } else {
-    state.corp.archives.faceDown.push(card);
-  }
-}
-
 /** Runner cards just trashed from the grip or the stack: "when this is trashed from your grip or stack" (Strike Fund). */
 export function noteTrashedFromHand(state: GameState, cards: CardInstance[]): void {
   for (const card of cards) {

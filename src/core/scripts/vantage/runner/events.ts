@@ -50,7 +50,7 @@ const chainFlow = prompts({
   corp: cards(({ state }, a) => {
     const card = installedRunnerCards(state).find(c => c.instanceId === a.ids[0]);
     if (!card) return;
-    trashInstalledRunnerCard(state, card);
+    trashInstalledRunnerCard(state, card, 'corp');
     addLog(state, 'corp', `Corp trashed ${cardDef(card).title} (Chain Reaction).`);
   }),
 });
