@@ -239,7 +239,7 @@ set's `index.ts` and `helpers.ts`. Where things live and which helper to reach f
 
 - `iceScript(ice)`
 - `breakerScript(card)`
-- `iceSubtypes(ice, state?)` The ice's subtypes, including ones granted by programs hosted on it (Chromatophores) when `state` is given.
+- `iceSubtypes(ice, state?)` The ice's subtypes: with `state`, every one it has now, incl.
 - `boostCostOf(state, breaker)` The cost of one use of a breaker's strength ability (Sang Kancil's depends on the run).
 - `breakUseCost(state, breaker, subCount)` The credits one break use pays for `subCount` subroutines: the printed breakCost, or the script's cheaper second ability where it is usable now and covers th...
 - `canBreakSubroutinesWith(ice, breaker)` Can a subroutine on this ice be broken by this breaker (null: by a card ability that is not an icebreaker's, like Botulus)?

@@ -155,11 +155,15 @@ const helperAtHand = (state: GameState, card: CardInstance): boolean => {
   return state.runner.rig.programs.some(p => p.hostedOnId && hasKeyword(p, keyword)) || state.runner.grip.some(c => hasKeyword(c, keyword));
 };
 
-/** The ice of each subtype the Runner has to open in the turns left: the rezzed ice of it, and the ice still to be rezzed (PACE.rezzes a turn, iceTypeOdds). */
+/**
+ * The ice of each subtype the Runner has to open in the turns left: the rezzed ice of it, and the ice still to be rezzed
+ * (PACE.rezzes a turn, iceTypeOdds). Rezzed ice counts for the subtypes it has by itself (iceSubtypes with no state): one
+ * that a hosted Chromatophores makes all three is still one ice to open, not one of each.
+ */
 export function iceToOpen(state: GameState): Record<string, number> {
   return memo(state, 'iceToOpen', () => {
     const odds = iceTypeOdds(state);
-    const up = installedIce(state).filter(i => i.isRezzed).map(i => iceSubtypes(i, state));
+    const up = installedIce(state).filter(i => i.isRezzed).map(i => iceSubtypes(i));
     return Object.fromEntries(ICE_TYPES.map(t => [t, up.filter(ts => ts.includes(t)).length + PACE.rezzes * turnsLeft(state) * odds[t]]));
   });
 }
@@ -227,7 +231,8 @@ function countersAnIce(state: GameState, card: CardInstance): number {
 /**
  * The share of the ice of each subtype that a breaker working only on ice hosting another program (Umbrella) covers, by
  * the programs it can use:
- *  - the rezzed ice that hosts one and has the breaker's own subtype now counts for every subtype that ice has;
+ *  - the rezzed ice that hosts one and has the breaker's own subtype now, given ones too, counts for the subtypes that ice has
+ *    by itself (as iceToOpen counts it);
  *  - each such program in the grip opens one ice more, each in the stack the chance it is drawn in the turns left
  *    (PACE.drawTurns a turn);
  *  - the ice to open is the rezzed ice of the subtype and the ice still to be rezzed (PACE.rezzes a turn, iceTypeOdds).
@@ -246,8 +251,8 @@ function hostedShares(state: GameState, card: CardInstance, covered: ReadonlySet
   const drawn = stack.length ? Math.min(1, (PACE.drawTurns * turns) / stack.length) : 0;
   const spare = (is: (c: CardInstance) => boolean) => grip.filter(is).length + drawn * stack.filter(is).length;
   const hosts = new Set(rig.programs.filter(p => p.hostedOnId && helps(p)).map(p => p.hostedOnId));
-  const up = installedIce(state).filter(i => i.isRezzed).map(i => ({ types: iceSubtypes(i, state), hosts: hosts.has(i.instanceId) }));
-  const works = up.filter(i => i.hosts && (own === 'any' || i.types.includes(own)));
+  const up = installedIce(state).filter(i => i.isRezzed).map(i => ({ types: iceSubtypes(i), now: iceSubtypes(i, state), hosts: hosts.has(i.instanceId) }));
+  const works = up.filter(i => i.hosts && (own === 'any' || i.now.includes(own)));
   // The ice of each subtype still to open
   const toOpen = iceToOpen(state);
   const open = new Map(ICE_TYPES.map(t => [t, toOpen[t] - works.filter(i => i.types.includes(t)).length]));
@@ -285,8 +290,8 @@ export function oneIceHost(state: GameState, card: CardInstance): CardInstance |
 
 /**
  * The share of the ice of each subtype the Runner should expect to meet (iceTypeCounts) that the one-ice breakers among
- * `cards` work on; empty with none. More of the subtype can come while the decklist holds any, so another breaker of it
- * still adds the rest.
+ * `cards` work on, by the subtypes that ice has by itself (as iceToOpen counts it); empty with none. More of the subtype can
+ * come while the decklist holds any, so another breaker of it still adds the rest.
  */
 export function oneIceShares(state: GameState, cards: CardInstance[]): Map<string, number> {
   const shares = new Map<string, number>();
@@ -295,8 +300,8 @@ export function oneIceShares(state: GameState, cards: CardInstance[]): Map<strin
   const hosts = new Set(tied.map(c => oneIceHost(state, c)));
   const expected = iceTypeCounts(state);
   for (const t of ICE_TYPES) {
-    const on = [...hosts].filter(i => i && iceSubtypes(i, state).includes(t)).length;
-    // A subtype an effect gives the host is not in the count of printed ones: at most all of it
+    const on = [...hosts].filter(i => i && iceSubtypes(i).includes(t)).length;
+    // A subtype chosen as the host was rezzed (Lycian Multi-Munition) is not in the count of printed ones: at most all of it
     if (on > 0) shares.set(t, Math.min(1, on / expected[t]));
   }
   return shares;
