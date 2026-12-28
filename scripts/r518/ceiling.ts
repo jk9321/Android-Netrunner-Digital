@@ -1,7 +1,7 @@
 /**
  * R-518 step 1b, a ceiling: beta plays the open lists; on a Runner turn where its steal search finds no line, the same search is asked
  * again on the same guessed boards with one click spent (the control) and, beside it, the Corp poorer by its cheapest payable unrezzed
- * central ice, by the dearest, and at 0 credits. Also: how often the Corp rezzes ice it can pay for on a central, and
+ * central ice, by the dearest (`any`: ice on a remote without an agenda too), and at 0 credits. Also: how often the Corp rezzes ice it can pay for on a central, and
  * the turns that already do it. ARGS "from=51600000 per=1"
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -14,13 +14,13 @@ const pool: any[] = P.STANDARD_POOL_DECKS.filter((d: any) => !P.STANDARD_HELD_BA
 const corps = pool.filter((d: any) => d.side === 'corp'), runners = pool.filter((d: any) => d.side === 'runner');
 const T = (c: any) => C.cardDef(c).title;
 // Each round pairs every Runner with a new stretch of Corps, so a part of the deals is spread over both
-const deals = Array.from({ length: per * corps.length }, (_, i) => i).flatMap(i => runners.map((runner: any, ri: number) => ({ runner, corp: corps[(i + ri * 5) % corps.length], seed: from + i * 100 + ri }))).slice(skipTo).filter((_, i) => i % of === k).slice(0, max);
-const ARMS = ['click', 'cheap', 'dear', 'zero'] as const;
+const deals = Array.from({ length: per * corps.length }, (_, i) => i).flatMap(i => runners.map((runner: any, ri: number) => ({ runner, corp: corps[(i + ri * 5) % corps.length], seed: from + i * 100 + ri }))).slice(skipTo).filter((_, i) => i % of === k).slice(Number(process.env.SKIP ?? 0)).slice(0, max);
+const ARMS = ['click', 'cheap', 'dear', 'any', 'zero'] as const;
 const unrezzed = (s: any, v: any) => v.ice.filter((c: any) => !c.isRezzed).map((c: any) => E.rezCost(s, c)).filter((c: number) => c > 0 && c <= s.corp.credits);
 for (const { runner, corp, seed } of deals) {
   const s0 = { ...C.createInitialGameState(D.deckGameSetup(seed, corp, runner)), stops: { corp: 'ai', runner: 'ai' } };
   const g: any = new L.GameRunner(s0, { corp: A.createAgent('corp', 'normal'), runner: A.createAgent('runner', 'normal') });
-  const row: any = { game: 1, seed, corp: corp.id, runner: runner.id, turns: 0, lines: 0, fit: 0, none: 0, hit: { click: 0, cheap: 0, dear: 0, zero: 0 }, capped: { click: 0, cheap: 0, dear: 0, zero: 0 }, payable: 0, rezzed: 0, own: 0, ownSteal: 0, armMs: 0 };
+  const row: any = { game: 1, seed, corp: corp.id, runner: runner.id, turns: 0, lines: 0, fit: 0, none: 0, hit: { click: 0, cheap: 0, dear: 0, any: 0, zero: 0 }, capped: { click: 0, cheap: 0, dear: 0, any: 0, zero: 0 }, payable: 0, rezzed: 0, own: 0, ownSteal: 0, armMs: 0 };
   let turn = -1, runs: any[] = [];
   const flush = () => { const i = runs.findIndex((r, x) => x > 0 && r.remote && r.ok && runs.slice(0, x).some(q => q.rez)); if (i > 0) { row.own++; if (runs[i].pts) row.ownSteal++; } runs = []; };
   DRAIN.on = (s, ran, again) => {

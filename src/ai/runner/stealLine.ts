@@ -80,10 +80,10 @@ export interface HeldSteal {
 }
 
 /** Measurement: a turn with no line is searched again on the guessed boards with a click spent and the Corp poorer. */
-export type DrainArm = 'click' | 'cheap' | 'dear' | 'zero';
+export type DrainArm = 'click' | 'cheap' | 'dear' | 'any' | 'zero';
 export const DRAIN: { on?: (state: GameState, ran: string | undefined, again: (arm: DrainArm) => { line: Steal | null; drains: number[]; capped: boolean }) => void } = {};
 function drained(b: GameState, arm: DrainArm, drains: number[]): GameState {
-  const costs = Object.values(b.corp.servers).filter(v => !v.isRemote).flatMap(v => v.ice).filter(c => !c.isRezzed).map(c => rezCost(b, c)).filter(c => c > 0 && c <= b.corp.credits);
+  const costs = Object.values(b.corp.servers).filter(v => !v.isRemote || (arm === 'any' && !v.root.some(isAgenda))).flatMap(v => v.ice).filter(c => !c.isRezzed).map(c => rezCost(b, c)).filter(c => c > 0 && c <= b.corp.credits);
   const by = arm === 'click' ? 0 : arm === 'zero' ? b.corp.credits : !costs.length ? 0 : arm === 'cheap' ? Math.min(...costs) : Math.max(...costs);
   drains.push(by);
   return { ...b, runner: { ...b.runner, clicks: b.runner.clicks - 1 }, corp: { ...b.corp, credits: b.corp.credits - by } };
