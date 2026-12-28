@@ -3,13 +3,17 @@
  * same, and an install she offers is always taken). srcbase plays The Emerald Tablet v each open Corp list. At each main decision of
  * the Runner's own turn and at her two prompts, src and srctake are asked beside the pick played (and srcbase again, the control, one
  * decision in five). At a turn's first changed pick of an arm the rest of the turn is played on by each, `seeds` id variants, for
- * `rounds` Corp turns, read after each. The other side is srcbase throughout. Measurement only. ARGS "per=16 seeds=8 cap=3 rounds=3"
+ * `rounds` Corp turns, read after each. The other side is srcbase throughout. ARGS "arms=chain" asks srcchain alone (`fix`, and the discard is picked with the install it opens played out). Measurement only. ARGS "per=16 seeds=8 cap=3 rounds=3"
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const load = async (at: string) => { const [C, A, D, P, L, TP] = await Promise.all(['core', 'ai', 'data/decks', 'data/testDecks/standardPool', 'ai/playout', 'ai/turnPlanner'].map(m => import(`${process.cwd()}/${at}/${['core', 'ai'].includes(m) ? m + '/index' : m}.ts`))); return { C, A, D, P, L, TP } as any; };
-const T: Record<string, any> = { now: await load('srcbase'), fix: await load('src'), take: await load('srctake') };
-const { C, D, P, L } = T.now;
 const arg = (name: string) => (process.env.ARGS ?? '').match(new RegExp(`(?:^|\\s)${name}=(\\S+)`))?.[1];
+// arms=chain asks the third tree alone: srcchain, `fix` plus the discard pick that follows her install (promptChain.ts followChain)
+const TREES: Record<string, string> = { fix: 'src', take: 'srctake', chain: 'srcchain' }, arms = (arg('arms') ?? 'fix,take').split(','), lead = arms[0];
+const T: Record<string, any> = { now: await load('srcbase') };
+for (const n of arms) T[n] = await load(TREES[n]);
+const { C, D, P, L } = T.now;
+const zero = () => Object.fromEntries(arms.map(n => [n, 0])) as Record<string, number>;
 const [k, of] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const seeds = Number(arg('seeds') ?? 8), per = Number(arg('per') ?? 1), from = Number(arg('from') ?? 52100000), cap = Number(arg('cap') ?? 3), rounds = Number(arg('rounds') ?? 3);
 const pool: any[] = P.STANDARD_POOL_DECKS.filter((d: any) => !P.STANDARD_HELD_BACK.includes(d.id));
@@ -52,8 +56,8 @@ for (const { corp, seed } of jobs) {
   const s0 = { ...C.createInitialGameState(D.deckGameSetup(seed, corp, runner)), stops: { corp: 'ai', runner: 'ai' } };
   const now: any = { corp: T.now.A.createAgent('corp', 'normal'), runner: T.now.A.createAgent('runner', 'normal') };
   const who = { corp: corp.id, seed };
-  const row: any = { game: 1, ...who, mains: 0, asks: 0, planned: 0, control: 0, again: 0, picks: { fix: 0, take: 0 }, turns: { fix: 0, take: 0 }, br5: -1 };
-  const done: any = { fix: -1, take: -1 };
+  const row: any = { game: 1, ...who, mains: 0, asks: 0, planned: 0, control: 0, again: 0, picks: zero(), turns: zero(), br5: -1 };
+  const done: any = {};
   const g: any = new L.GameRunner(s0, now);
   // The game as record.ts writes it, for the turn-end count
   const moves: any[] = [], step = () => { const ok = g.step(); if (ok) moves.push(g.last); return ok; };
@@ -69,16 +73,16 @@ for (const { corp, seed } of jobs) {
     if (!step()) break;
     const q: any = { now: g.last };
     // The end of turn no line plays an install at is the same for both arms
-    T.fix.TP.r521.played = 0;
+    T[lead].TP.r521.played = 0;
     const ask = (n: string) => { try { return copy(T[n], 'runner', base).chooseAction(structuredClone(before)); } catch (e: any) { return { type: 'ERR ' + e.message }; } };
-    q.fix = ask('fix');
-    const planned = T.fix.TP.r521.played > 0;
+    q[lead] = ask(lead);
+    const planned = T[lead].TP.r521.played > 0;
     if (planned) row.planned++;
-    q.take = hers || planned ? ask('take') : q.fix;
+    for (const n of arms.slice(1)) q[n] = hers || planned ? ask(n) : q[lead];
     if (row.asks % 5 === 0) { row.again++; if (j(ask('now')) !== j(q.now)) row.control++; }
-    if (hers) console.log(j({ prompt: 1, ...who, t: before.turnNumber, kind: p.kind, cr: before.runner.credits, mu: before.runner.memoryUnitsUsed, offered: (p.candidateIds ?? before.runner.grip.map((c: any) => c.instanceId)).map((i: string) => C.cardDef(C.findCardAnywhere(before, i)).title), now: f(before, q.now), fix: f(before, q.fix), take: f(before, q.take) }));
+    if (hers) console.log(j({ prompt: 1, ...who, t: before.turnNumber, kind: p.kind, cr: before.runner.credits, mu: before.runner.memoryUnitsUsed, offered: (p.candidateIds ?? before.runner.grip.map((c: any) => c.instanceId)).map((i: string) => C.cardDef(C.findCardAnywhere(before, i)).title), now: f(before, q.now), ...Object.fromEntries(arms.map(n => [n, f(before, q[n])])) }));
     const same: any = {};
-    for (const n of ['fix', 'take']) {
+    for (const n of arms) {
       if (j(q[n]) === j(q.now)) continue;
       row.picks[n]++;
       const note = { ...who, arm: n, t: before.turnNumber, hers: +hers, clicks: before.runner.clicks, cr: before.runner.credits, grip: before.runner.grip.length, score: [before.runner.score, before.corp.score], now: f(before, q.now), new: f(before, q[n]) };
