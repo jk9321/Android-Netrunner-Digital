@@ -955,8 +955,9 @@ describe("the run term's correction: a program trash priced by the rig's movemen
     expect([pick(corpMove(s))].flat().map(id => title(s, id))).toEqual(['30025']);
   });
 
-  // THE DEBT (registry V5 and V22, docs/ai-priced-quantities.md): the correction is deleted only when the guard on cause 1
-  // fails. Cause 2, Ballista's price jumping with the last program, is fixed at its owner: the first test states it.
+  // The board counts a breaker once (iceValues.ts paidOnIce), and Ballista's price does not jump with the last program (the
+  // first test). The correction stays while a trash's ice gets back more than the breaker's cover (the second): without it
+  // deals 1601 T6 and T7 above trash a program with an agenda in the root.
   it("Ballista's own Corp-view worth stands when the last program leaves (the Corp can end the run either way, 1.14.5)", () => {
     let ballista!: CardInstance;
     const s = pinBoard((st, mk, agenda) => {
@@ -981,7 +982,7 @@ describe("the run term's correction: a program trash priced by the rig's movemen
     clearCaches();
     const now = inCorp(s, () => iceWorth(s, palisade, 'corp'));
     const gone = inCorp(without, () => iceWorth(without, palisade, 'corp'));
-    expect(gone, "cause 1 is fixed at its owner (an ice's worth no longer moves with the Runner's breakers that the rig's own value prices). Delete the run term's correction (promptChain.ts rigMove) and turn this guard into a plain statement of the fixed owner").toBeGreaterThan(now);
+    expect(gone, "an ice's worth no longer moves with the Runner's breakers: see if the run term's correction (promptChain.ts rigMove) is still needed").toBeGreaterThan(now);
   });
 
   // Red team M6: the correction reads installed programs (public) and the Corp-view board only, never the grip, the stack or

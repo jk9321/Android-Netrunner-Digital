@@ -79,15 +79,12 @@ describe('plan.hiddenDraws for the Runner', () => {
   // GameRunner (Normal Corp and Runner) to the first Runner board where the real stack's order changes the pick again
   // R-C1 W2: with the runs priced by the walk, T5's pick no longer turns on the real stack's order (both orders draw),
   // so T5 keeps only the view's half. T6 also draws from both orders since the damage clock reads the Corp's hand
-  // chance, so the control that the real stack's order can change a pick is T4's board
-  for (const [name, fixture, control] of [['deal 1001 T4', runnerT4, true], ['deal 1001 T5', runnerT5, false], ['deal 1001 T6', runnerT6, false]] as const) {
-    it(`${name}: ${control ? "from the real stack the stack's order changes the pick; " : ''}from the Runner's view it does not (10.2.2a)`, () => {
+  // chance. T4 too since the icebreakers are paid once with the ice they open (iceValues.ts paidOnIce). The control that the
+  // real stack's order reaches the scores is the draw's score below
+  for (const [name, fixture] of [['deal 1001 T4', runnerT4], ['deal 1001 T5', runnerT5], ['deal 1001 T6', runnerT6]] as const) {
+    it(`${name}: from the Runner's view the stack's order does not change the pick (10.2.2a)`, () => {
       const s = fixture as unknown as GameState;
       expect(s.activePlayer).toBe('runner');
-      if (control) {
-        sideOff.runner = [...shipped, 'hiddenDraws'];
-        expect(runnerPick(reversed(s))).not.toBe(runnerPick(s));
-      }
       sideOff.runner = [...shipped];
       expect(runnerPick(reversed(s))).toBe(runnerPick(s));
     }, 60000);
