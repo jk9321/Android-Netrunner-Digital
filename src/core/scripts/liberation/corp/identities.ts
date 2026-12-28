@@ -113,7 +113,7 @@ const thunderboltFlow = prompts({
   etr: choice(({ state }, a) => {
     const target = installedRunnerCards(state).find(c => c.instanceId === a.optionId);
     if (!target) return endTheRun(state);
-    trashInstalledRunnerCard(state, target);
+    trashInstalledRunnerCard(state, target, 'runner');
     addLog(state, 'runner', `Runner trashed ${title(target)} (Thunderbolt Armaments).`);
   }),
 });

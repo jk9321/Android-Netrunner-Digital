@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest';
 import { GameState } from '../src/core';
 import { cont, installIceForTest, newGame, run } from './helpers';
-import { iceAtPosition, trashInstalledCorpCard } from '../src/core/engine/helpers';
+import { trashInstalledCorpCard } from '../src/core/engine/damage';
+import { iceAtPosition } from '../src/core/engine/helpers';
 
 const PALISADE = '30072';
 const VICSEK = '36042';

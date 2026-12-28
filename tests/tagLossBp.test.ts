@@ -236,6 +236,8 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // rezzed ice, whose price carries it), 96 with it in the deck (at most 16%, the average card)
   // report-114 holds 8 passes more (Simulchip can be used with no program in the heap, rules 9.5.7b-c, so its window opens):
   // from its board 50 on every sixth move is another board, no value moves
+  // report-106 holds 1 pass more (Botulus went with its host on the Corp's turn, so Simulchip can be used there: rules 1.13.13);
+  // no value moves
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();
