@@ -68,14 +68,16 @@ const reach = (state: GameState, from: 'stack' | 'heap'): CardInstance[] =>
  * What a program trashed as the additional cost is worth: the cover it takes along, or its flat worth on the table. Not
  * rigCardLost: a card's own formula may ask what a run gets past (Stowaway), and this is read inside that answer.
  */
-const trashPrice = (state: GameState, card: CardInstance): number => coverageLost(state, card) + (isIcebreaker(card) ? 0 : RATES.rigCardScale * (CARD_VALUES[card.cardCode]?.rig ?? P(K.defaultRig)));
+const trashPrice = (state: GameState, card: CardInstance): number =>
+  memo(state, `trashPrice:${card.instanceId}`, () => coverageLost(state, card) + (isIcebreaker(card) ? 0 : RATES.rigCardScale * (CARD_VALUES[card.cardCode]?.rig ?? P(K.defaultRig))));
 
 const memoryOf = (card: CardInstance): number => cardDef(card).memory_cost ?? 0;
 
 /** The installed programs that may be trashed for an install at `ice`, the cheapest to lose first: none on this server's ice. */
 function losable(state: GameState, ice: CardInstance): CardInstance[] {
   const route = new Set(findInstalledCorpCard(state, ice.instanceId)?.server.ice.map(i => i.instanceId));
-  return state.runner.rig.programs.filter(p => !route.has(p.hostedOnId ?? '')).sort((a, b) => trashPrice(state, a) - trashPrice(state, b));
+  const byPrice = memo(state, 'losable', () => [...state.runner.rig.programs].sort((a, b) => trashPrice(state, a) - trashPrice(state, b)));
+  return byPrice.filter(p => !route.has(p.hostedOnId ?? ''));
 }
 
 /**
