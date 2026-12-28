@@ -80,7 +80,7 @@ export interface HeldSteal {
 }
 
 /** Measurement: a turn with no line is searched again on the guessed boards with a click spent and the Corp poorer. */
-export type DrainArm = 'click' | 'cheap' | 'dear' | 'any' | 'zero';
+export type DrainArm = 'click' | 'cheap' | 'dear' | 'any' | 'zero' | 'none';
 export const DRAIN: { on?: (state: GameState, ran: string | undefined, again: (arm: DrainArm) => { line: Steal | null; drains: number[]; capped: boolean }) => void } = {};
 function drained(b: GameState, arm: DrainArm, drains: number[]): GameState {
   const costs = Object.values(b.corp.servers).filter(v => !v.isRemote || (arm === 'any' && !v.root.some(isAgenda))).flatMap(v => v.ice).filter(c => !c.isRezzed).map(c => rezCost(b, c)).filter(c => c > 0 && c <= b.corp.credits);
@@ -199,7 +199,7 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
     let b = dealt.get(j);
     if (!b) {
       b = as(j, () => guessRunnerView(state, HIDDEN_DRAW_SAMPLE, known));
-      if (arm) b = drained(b, arm.arm, arm.drains);
+      if (arm && arm.arm !== 'none') b = drained(b, arm.arm, arm.drains);
       dealt.set(j, b);
     }
     return b;
@@ -431,6 +431,14 @@ function made(s: GameState, play: GameAction | undefined, was: Mark): boolean {
   if (!play) return now.runs > was.runs;
   if (play.type === 'INSTALL_CARD' || play.type === 'PLAY_OPERATION_OR_EVENT') return !s.runner.grip.some(c => c.instanceId === play.cardInstanceId);
   return play.type === 'GAIN_CREDIT' ? now.clicks < was.clicks : now.own !== was.own;
+}
+
+/** Measurement: the search asked now, on every remote, whatever was asked before this turn. */
+export function searchNow(state: GameState, known: RunnerMemory): { held: HeldSteal | null; capped: boolean; work: number } {
+  const out = { arm: 'none' as DrainArm, drains: [] as number[], capped: false };
+  const work = decisionWork();
+  const line = atMain(state) ? search(state, new Set(), known, undefined, out) : null;
+  return { held: line && { turn: turnOf(state), at: 0, answers: [], table: seenTable(state), line }, capped: out.capped, work: work() };
 }
 
 export function stealLines(memory: PlanMemory, known: RunnerMemory): StealLines {

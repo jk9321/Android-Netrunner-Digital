@@ -19,7 +19,7 @@ import { clickOrder, withClicks } from './bestClick';
 import { honestPromptAnswer, honestPromptView } from './runner/prompt';
 import { type RunAsk, type RunRow, bestLine, rankRunRows, runOutcome, runRow } from './runner/read';
 import type { LineHolder } from './runner/inRun';
-import { heldStealAnswer, stealLines } from './runner/stealLine';
+import { heldStealAnswer, searchNow, stealLines } from './runner/stealLine';
 import { searchAnswer } from './runner/searchLine';
 // The Runner's walk readers for prompts.ts and the card entries (runnerPorts.ts), filled as runner/ports.ts loads
 import './runner/ports';
@@ -105,6 +105,14 @@ export class HeuristicRunnerAI implements Agent {
 
   chooseAction(state: GameState): GameAction {
     return agentDecision('runner', () => this.decide(state));
+  }
+
+  /** Measurement: the steal search asked now (R-520), with this agent's memory. */
+  askSteal(state: GameState) {
+    return agentDecision('runner', () => {
+      this.remember(state);
+      return searchNow(state, this.memory);
+    });
   }
 
   /**
