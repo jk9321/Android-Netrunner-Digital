@@ -5,7 +5,7 @@
  * of the turn is played on by each for the side that picks (base for the other side), with `seeds` id variants, to the end of the
  * Corp's next turn; the first variant prints that side's moves of the turn both ways.
  * Several `fix` trees, comma-separated, each on the same deals.
- * ARGS "base=src fix=srcor[,srcr] corps=orend|open per=<rounds> from=<seed> seeds=8 cap=2 near=0|1"
+ * ARGS "base=src fix=srcor[,srcr] corps=orend|open per=<rounds> from=<seed> seeds=8 cap=2 near=0|1 side=corp|runner"
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const load = async (at: string) => { const [C, A, D, P, L] = await Promise.all(['core', 'ai', 'data/decks', 'data/testDecks/standardPool', 'ai/playout'].map(m => import(`${process.cwd()}/${at}/${['core', 'ai'].includes(m) ? m + '/index' : m}.ts`))); return { C, A, D, P, L } as any; };
@@ -72,7 +72,7 @@ for (const { runner, corp, seed, fx } of jobs) {
     const open = !w?.holder || rez.length > 0;
     const near = arg('near') !== '1' || [...r.rig.programs, ...(side === 'runner' ? r.grip : [])].some((c: any) => isIcebreaker(c));
     let before: any, agents: any;
-    if (near && open) { before = structuredClone(s); agents = { base: copy(T.now, side, now[side]), now: copy(T.now, side, now[side]), again: copy(T.now, side, now[side]), fix: copy(T.fix, side, now[side]) }; }
+    if (near && open && (!arg('side') || side === arg('side'))) { before = structuredClone(s); agents = { base: copy(T.now, side, now[side]), now: copy(T.now, side, now[side]), again: copy(T.now, side, now[side]), fix: copy(T.fix, side, now[side]) }; }
     if (open && (side === 'corp' || p || s.activePlayer === 'runner')) row.all[side]++;
     if (!g.step()) break;
     if (!before || (side === 'runner' && !(p || s.activePlayer === 'runner'))) continue;
