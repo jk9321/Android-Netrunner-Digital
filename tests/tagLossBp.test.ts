@@ -240,6 +240,8 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // boards move, all with a Chromatophores on the ice: report-143 with Umbrella out (44 boards, down 4% to 11%), and report-101,
   // -121 and -144 with Propeller (up 4% to 8%: fewer barriers to open, so its counters open more of them); the
   // rewrite also added the two reports filed since (report-146 and report-147, 76 boards)
+  // Chromatophores and Physarum Entangler priced once, by their host's ice (counterValues.ts openerWorth): 247 of 3,244 boards
+  // move, all down by 1.3 to 8.1 (the most in report-143), in the 15 games with one of the two on an ice
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();
