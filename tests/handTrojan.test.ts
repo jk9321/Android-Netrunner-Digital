@@ -4,7 +4,7 @@ import { createAgent } from '../src/ai';
 import { evaluate } from '../src/ai/evaluate';
 import { inDecision } from '../src/ai/handValues';
 import { iceWorth } from '../src/ai/iceValues';
-import { gripInstaller, gripUse, handTrojans } from '../src/ai/keptInstall';
+import { gripInstaller, gripUse, gripUseSpent, handTrojans } from '../src/ai/keptInstall';
 import { K } from '../src/ai/params';
 import { GameRunner } from '../src/ai/playout';
 import { P, asSide } from '../src/ai/pricing';
@@ -83,25 +83,48 @@ describe('a program of the grip installed during a run', () => {
     expect(g.state.runner.score).toBeGreaterThan(boards[at].runner.score);
   });
 
-  /** The recorded encounters where the step would install a trojan with nothing trashed, and the boards the engine leaves. */
-  const met = [142, 143, 146].flatMap(game => {
+  /** The recorded encounters where the step would install a trojan, and the boards the engine leaves. */
+  const played = [142, 143, 144, 146].flatMap(game => {
     const seen = new Set<string>();
     return boardsOf(game).flatMap(s => {
       const id = s.activeRun?.encounter?.iceId;
       if (!id || activePrompt(s) || seen.has(`${s.turnNumber}${id}`)) return [];
       return asked(s, 'runner', () => {
         const use = gripUse(s, findCardAnywhere(s, id)!);
-        if (!use || use.trash || !hasKeyword(use.program, 'trojan')) return [];
+        if (!use || !hasKeyword(use.program, 'trojan')) return [];
         seen.add(`${s.turnNumber}${id}`);
-        const plan = plannedFetch(s, getLegalActions(s, 'runner'), id, { card: s.runner.identity.instanceId, program: use.program.cardCode });
+        const plan = plannedFetch(s, getLegalActions(s, 'runner'), id, { card: s.runner.identity.instanceId, program: use.program.cardCode, trash: use.trash?.instanceId });
         let b = executeAction(s, plan!.action);
         for (const a of plan!.answers) {
-          const answer = getLegalActions(b, 'runner').find(x => x.type === 'RESOLVE_PROMPT' && (a.card ? x.choice.kind === 'effect_cards' && !x.choice.trashFirst?.length && x.choice.cardInstanceIds.some(c => findCardAnywhere(b, c)?.cardCode === a.card) : x.choice.kind === 'effect_choice' && x.choice.optionId === a.option));
+          const answer = getLegalActions(b, 'runner').find(x => x.type === 'RESOLVE_PROMPT' && (a.card ? x.choice.kind === 'effect_cards' && JSON.stringify(x.choice.trashFirst ?? []) === JSON.stringify(a.trash) && x.choice.cardInstanceIds.some(c => findCardAnywhere(b, c)?.cardCode === a.card) : x.choice.kind === 'effect_choice' && x.choice.optionId === a.option));
           b = executeAction(b, answer!);
         }
         return [{ game, s, b, ice: findCardAnywhere(s, id)!, use }];
       });
     });
+  });
+  /** With nothing trashed: the run prices a program trashed apart. */
+  const met = played.filter(m => !m.use.trash);
+
+  it('trashes for its memory the program the line chose, no other', () => {
+    const full = played.filter(m => m.use.trash);
+    expect(full.length).toBeGreaterThanOrEqual(3);
+    for (const { game, s, b, use } of full) {
+      const gone = s.runner.rig.programs.filter(c => !b.runner.rig.programs.some(x => x.instanceId === c.instanceId));
+      expect(gone.map(c => c.instanceId), `#${game} T${s.turnNumber}`).toEqual([use.trash!.instanceId]);
+    }
+  });
+
+  it('is left out first where the run has too many lines to walk: never worth less than the run without it', () => {
+    const { s } = met[0];
+    const server = s.activeRun!.server;
+    let coarse = 0;
+    for (let budget = 1; budget <= 4096; budget *= 2) {
+      const [with_, without] = [s, gripUseSpent(s, s.runner.identity)].map(b => asked(b, 'runner', () => runLine(b, server, {}, { budget })));
+      expect(with_.worth, `budget ${budget}`).toBeGreaterThanOrEqual(without.worth - 1e-9);
+      if (with_.worth === without.worth) coarse++;
+    }
+    expect(coarse).toBeGreaterThan(0);
   });
 
   it('is worth what the board the engine leaves is worth more, the credits apart', () => {
