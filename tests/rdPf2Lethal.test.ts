@@ -4,12 +4,12 @@ import '../src/ai';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
 import { cardRate, clearBuildTargets, creditNeed, creditSlide, flatlineWorth } from '../src/ai/valueModel';
-import { certainHit, damageWorth, flatlineOdds, lifeGrip, ownTurnDamage, threatReach } from '../src/ai/damageClock';
+import { certainHit, damageMark, damageWorth, flatlineOdds, lifeGrip, ownTurnDamage, threatReach } from '../src/ai/damageClock';
 import { creditCost } from '../src/ai/subroutineCosts';
 import { winNowAction } from '../src/ai/winNow';
 import { giveCard, installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
-import { damageMark, openedStep } from '../src/ai/runner/walkWorth';
+import { openedStep } from '../src/ai/runner/walkWorth';
 
 /**
  * PF2 (R-145, R-278): the Corp's certain hits on its next turn as an input to the damage clock (effectValues.ts

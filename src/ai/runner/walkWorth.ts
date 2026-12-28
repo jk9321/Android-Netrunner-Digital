@@ -22,8 +22,8 @@
  *   the breach       serverValue on the end board (its pool, tags, rig and the Corp's credits; the grip it holds; its purse
  *                    for the access's steal and trash costs: BreachRest.purse), the
  *                    rig's extra accesses less their cost (breachAccesses), the success credits and bonus (RunOptions)
- *   unknown ice      unknownRoutePrice (icePrice's credits for each unknown unrezzed ice ahead, their damage risk
- *                    together on the grip the rezzed ice leaves; rezTax's share), the wasted-credit share (outsidePrice); a known one is walked
+ *   unknown ice      icePrice's credits (unknownIcePrice: for each unknown unrezzed ice ahead, their damage risk
+ *                    together on top of the line's own damage; rezTax's share), the wasted-credit share (outsidePrice); a known one is walked
  * A flatline is the game lost (flatlineWorth). The no-steal breach (row 19) is worth no breach; the discards' owner is
  * damage and the bounced card's bouncedCardPrice (the rig-wide card). A
  * noBreach or no-steal end prices the success riders (6.9.5a); a no-steal end still prices no trap's downside (row 19,
@@ -33,18 +33,18 @@ import { CardInstance, GameState } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
 import { availableCredits, counters } from '../../core/engine/cardEffects';
 import { runnerEffect } from '../effectValues';
-import { coreStep, damageWorth, flatlineOdds, lifeGrip } from '../damageClock';
+import { coreStep, damageMark, drawBackBoard, flatlineOdds, lifeGrip } from '../damageClock';
 import { counterSteps, counterWorth, countersWorth, firstCounterPriced } from '../counterValues';
 import { RATES, cardRate, creditsLessCost, flatlineWorth, memo, stealWinWorth } from '../valueModel';
 import { runnerCardValue } from '../cardValues';
 import { profileOf } from '../cardProfiles';
 import { offeredValueWin, serverValue } from '../breachWorth';
 import { accessTrash, arrangeLineWorth, breachAccesses } from '../accessPrices';
-import { corpRezzes, creditNeeds, unknownRoutePrice } from '../iceCosts';
+import { corpRezzes, creditNeeds, unknownIcePrice, unrezzedRouteRisk } from '../iceCosts';
 import { runBudget } from '../breakPlans';
 import { heldRelief } from '../iceValues';
 import { asRezzed, bouncedCardPrice, creditCost, knownSubroutineCost, runClick, spendCost, tagCost, trashedCardCost } from '../subroutineCosts';
-import { runPrices, type OffClock, type RunOptions } from '../runs';
+import type { OffClock, RunOptions } from '../runs';
 import type { BreachPurse } from '../accessPrices';
 import { iceSubroutines } from '../../core/engine/ice';
 import type { RunnerQuestion } from './walkView';
@@ -97,6 +97,9 @@ export interface Outside {
   credits: number;
   lost: number;
   waste: number;
+  /** The ice whose damage risk the end's price adds (endParts), at `share`. */
+  unknown: CardInstance[];
+  share: number;
 }
 
 /**
@@ -109,26 +112,20 @@ export interface Outside {
 export const corpCanRez = (state: GameState, options: RunOptions): boolean => corpRezzes(state, 1 + (options.rezTax ?? 0));
 
 export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOptions): Outside {
-  const out: Outside = { credits: 0, lost: 0, waste: 0 };
+  const out: Outside = { credits: 0, lost: 0, waste: 0, unknown: [], share: 1 };
   const sv = state.corp.servers[q.server];
   if (!sv) return out;
   const planning = q.entry.kind === 'start';
   const skip = planning && options.bypassFirst && q.unrezzed[0] && q.unrezzed[0] === sv.ice[sv.ice.length - 1] ? q.unrezzed[0] : undefined;
   const share = options.rezTax ? P(K.rezTaxShare) : 1;
   const from = q.entry.kind === 'start' || q.entry.kind === 'begin' ? sv.ice.length - 1 : q.entry.pos;
-  // The unknown ice together (unknownRoutePrice), on the grip the rezzed ice ahead leaves: their tanks as the Runner's own
-  // way past prices them (runPrices; none when no way past keeps the grip, which the walk then finds). A named
-  // approximation: the walk's line may break an ice this read tanks, or the reverse
+  // The unknown ice together, their damage risk apart: it depends on the line's own damage and the clicks it leaves (endParts)
   const unknown = q.unrezzed.filter(ice => ice !== skip);
-  if (unknown.length > 0) {
-    const taken = memo(state, `outsideTaken:${sv.id}:${from}`, () => {
-      const known = runPrices(state, sv.ice.filter((c, i) => c.isRezzed && i <= from));
-      return known ? [...known.values()].reduce((n, p) => n + (p.damage ?? 0), 0) : 0;
-    });
-    const price = unknownRoutePrice(state, unknown, taken);
-    out.credits += share * price.credits;
-    out.lost += share * price.value;
-  }
+  const price = unknownIcePrice(state, unknown);
+  out.credits += share * price.credits;
+  out.lost += share * price.value;
+  out.unknown = unknown;
+  out.share = share;
   // A run event's bonus is the plan's only: mid-run runBudget (availableCredits) holds
   // the run's credits already
   const budget = (options.poolLocked ? 0 : runBudget(state)) + (planning ? (options.bonusCredits ?? 0) : 0);
@@ -154,33 +151,6 @@ export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOp
   return out;
 }
 
-/**
- * The asked board as the end board's prices read it once the line is played (one copy per board, on its memo).
- * The draw-back (5.2.7c: a click draws a card) reads the clicks the line leaves, at most one a card the stack holds;
- * a counter kept is priced without this encounter's and run's boosts, which expire with them (3.9.5b and c, 10.3.1b:
- * else Botulus's counter reads the breaker as boosted). A line that lands on `landed` carries its successful run in
- * runsThisTurn, as the end board's record does (read.ts), so the Corp's "successful run during their last turn" cards
- * (ranSuccessfully) read open on its prices and closed on a line that doesn't land.
- */
-function drawBackBoard(state: GameState, clicks: number, landed?: string): GameState {
-  const at = Math.max(0, Math.min(clicks, state.runner.stack.length)) + (state.activeRun ? 0 : 1);
-  const record = landed !== undefined && !state.runsThisTurn.some(r => r.successful);
-  if (at === state.runner.clicks && !record) return state;
-  return memo(state, `walkDrawBack:${at}${record ? `|${landed}` : ''}`, () => ({
-    ...state,
-    ...(record ? { runsThisTurn: [...(state.activeRun ? state.runsThisTurn.slice(0, -1) : state.runsThisTurn), { server: landed, successful: true }] } : {}),
-    runner: { ...state.runner, clicks: at },
-  }));
-}
-/**
- * The walk's damage mark, the one owner of a grip card lost to damage or by chance in the run under way:
- * `cards` lost on the line and `lost` before it (promptOutcome.ts walkDamage; still counted in the grip the damage lands on),
- * drawn back with the clicks the line leaves (`clicks`, drawBackBoard).
- */
-export function damageMark(state: GameState, cards: number, clicks: number, lost = 0, landed?: string): number {
-  const n = cards + lost;
-  return n > 0 ? damageWorth(drawBackBoard(state, clicks, landed), n, state.activePlayer === 'runner', state.runner.grip.length + lost, true) : 0;
-}
 /**
  * The clock's step (registry V18, flatlineOdds) from a line that lands opening the Corp's "successful run during their
  * last turn" cards (ranSuccessfully: Measured Response, Complete Image) for its next turn, at the line's start grip
@@ -289,7 +259,7 @@ export interface EndParts {
   counters: number;
   lostCards: number;
   labels: number;
-  /** The unknown ice's outside price (lost and the wasted credits' spend). */
+  /** The unknown ice's outside price (lost, the damage risk and the wasted credits' spend). */
   outside: number;
   /**
    * The Corp's credits the line moved, as the Runner prices the Corp's credits (creditsLessCost,
@@ -508,7 +478,11 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
   for (const l of e.labels) labels += labelPrice(state, l);
   const moved = first.corp - e.corp;
   const corpMoney = moved !== 0 ? memo(state, `walkCorpMoney:${moved}`, () => -creditsLessCost(state, 'corp', 'runner', moved)) : 0;
-  const outsideCost = outside.lost + (outside.waste > 0 ? spendCost(state, outside.waste) : 0);
+  // The unknown ice's damage on top of the line's own, both drawn back once with the clicks the line leaves. On every end,
+  // also one that stops short of that ice (a named approximation: the end board doesn't say how far the line got)
+  const taken = e.damage + e.discard;
+  const risk = outside.unknown.length === 0 ? 0 : outside.share * memo(state, `walkUnseen:${outside.unknown.length}|${taken}|${e.clicks}|${lost}|${landed ?? ''}`, () => unrezzedRouteRisk(state, outside.unknown, t => damageMark(state, taken + t, e.clicks, lost, landed)));
+  const outsideCost = outside.lost + risk + (outside.waste > 0 ? spendCost(state, outside.waste) : 0);
   let corpLoss = 0;
   for (const u of e.stop ?? []) {
     const [si, ui] = u.split('.').map(Number);
@@ -519,7 +493,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     const ice = q.target.ice.find(i => l.startsWith(`${i.id}:`));
     corpLoss += (l.endsWith(':z') ? ice?.trashLoss : ice?.anvilLoss) ?? 0;
   }
-  const sure = win >= 1 && outside.credits === 0 && outside.lost === 0 && outside.waste === 0;
+  const sure = win >= 1 && outside.credits === 0 && outside.lost === 0 && risk === 0 && outside.waste === 0;
   // The card's credits at the owner's slide from the end's pool (the question's credits less the line's spend)
   const g = cardGain(options, e);
   let payoff = 0;

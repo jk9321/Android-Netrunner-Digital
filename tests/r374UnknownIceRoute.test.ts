@@ -3,16 +3,19 @@ import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { GameState, cardDef, createCardInstance, findCardAnywhere } from '../src/core';
 import { createAgent } from '../src/ai';
-import { icePrice, unrezzedRouteRisk, unseenIcePool } from '../src/ai/iceCosts';
+import { icePrice, unknownRoutePrice, unseenIcePool } from '../src/ai/iceCosts';
 import { gatherRun } from '../src/ai/runner/walkView';
-import { outsidePrice } from '../src/ai/runner/walkWorth';
+import { runLine } from '../src/ai/runner/runLine';
+import { type EndBoard, endParts, outsidePrice } from '../src/ai/runner/walkWorth';
+import { damageMark } from '../src/ai/damageClock';
+import { flatlineWorth } from '../src/ai/valueModel';
 import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { installIceForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 
 /**
- * R-374: the damage risk of the unknown unrezzed ice on a route (iceCosts.ts unrezzedRouteRisk), read by the walk's outside
+ * R-374: the damage risk of the unknown unrezzed ice on a route (iceCosts.ts unrezzedRouteRisk), read by the walk's end
  * price, runRestWorth and the Corp's steal gate. Rules: 6.9.2c (an unrezzed ice may be rezzed on approach), 9.8.7b and
  * 10.4.4 (net damage more than the grip flatlines), 1.16.11 and 9.3.6f (Attini's threat ability: no credits spent while its
  * subroutines resolve from threat 3).
@@ -35,7 +38,7 @@ function position(code: string, n: number, grip: number, o: { credits?: number; 
   s.id = `r374-${code}-${n}-${grip}-${JSON.stringify(o)}`;
   return s;
 }
-const risk = (s: GameState, n = s.corp.servers['remote-9'].ice.length, taken = 0) => asSide('runner', () => unrezzedRouteRisk(s, s.corp.servers['remote-9'].ice.slice(0, n), taken));
+const risk = (s: GameState, n = s.corp.servers['remote-9'].ice.length, taken = 0) => asSide('runner', () => unknownRoutePrice(s, s.corp.servers['remote-9'].ice.slice(0, n), taken).value);
 
 const fixture = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8')).state;
 const pick = (s: GameState): string => {
@@ -56,26 +59,46 @@ describe('R-374: the unknown ice of a route priced together', () => {
     expect(two).toBeGreaterThan(2 * one);
   });
 
-  it('the damage the known ice already does comes off the grip first: one unknown Karunā after 2 taken from a 5-card grip flatlines', () => {
+  it('the damage the known ice already does counts first: one unknown Karunā after 2 taken from a 5-card grip flatlines, at the price of the game less the 2', () => {
     const s = position(KARUNA, 1, 5);
     expect(risk(s, 1, 2)).toBeGreaterThan(risk(s, 1, 0));
-    expect(risk(s, 1, 2)).toBeCloseTo(risk(position(KARUNA, 1, 3), 1, 0), 6);
+    honest(s, () => expect(unknownRoutePrice(s, s.corp.servers['remote-9'].ice, 2).value).toBeCloseTo(flatlineWorth(s) - damageMark(s, 2, s.runner.clicks - 1), 6));
   });
 
-  it("the walk's outside price reads the grip a rezzed damage ice ahead leaves (runPrices' tank of Karunā outward)", () => {
-    const s = position(KARUNA, 1, 5);
-    const inner = s.corp.servers['remote-9'].ice[0];
-    installIceForTest(s, KARUNA, 'remote-9', true);
-    s.id = `${s.id}-rezzed-outer`;
+  /** The asked line of a run on remote-9 and the parts of its end with `clicks` left and `damage` taken. */
+  const priced = (s: GameState, change: (e: EndBoard) => Partial<EndBoard>) => {
+    const view = runnerDecisionView(s);
+    const q = gatherRun(view, 'remote-9');
+    if (typeof q === 'string') throw new Error(q);
+    const end = runLine(view, 'remote-9').end!;
+    return { view, parts: endParts(view, q, {}, outsidePrice(view, q, {}), q.pool, { ...end, ...change(end) }) };
+  };
+
+  it('known and unknown damage on one line: together they cost what their sum costs, so each click draws one card back once (5.2.7c)', () => {
+    const s = position(ANEMONE, 1, 5);
     honest(s, () => {
-      const view = runnerDecisionView(s);
-      const q = gatherRun(view, 'remote-9');
-      if (typeof q === 'string') throw new Error(q);
-      expect(q.unrezzed.map(c => c.instanceId)).toEqual([inner.instanceId]);
-      const o = outsidePrice(view, q, {});
-      const fresh = unrezzedRouteRisk(view, q.unrezzed, 0);
-      expect(o.lost).toBeGreaterThan(fresh);
-      expect(o.lost).toBeCloseTo(unrezzedRouteRisk(view, q.unrezzed, 4), 6);
+      const { view, parts } = priced(s, () => ({ damage: 2, clicks: 1 }));
+      expect(parts.damage + parts.outside).toBeCloseTo(damageMark(view, 5, 1, 0, 'remote-9'), 6);
+      // The one click is taken by the known damage: the unknown 3 (its rez and its subroutines) cost more than alone
+      expect(parts.outside).toBeGreaterThan(damageMark(view, 3, 1, 0, 'remote-9'));
+    });
+  });
+
+  it('with no click left, or no card in the stack to draw, the unknown damage is not drawn back; with clicks it costs less', () => {
+    const s = position(ANEMONE, 1, 5);
+    const bare = structuredClone(s);
+    bare.runner.stack = [];
+    bare.id = `${s.id}-bare`;
+    const at = (b: GameState, clicks: number) => honest(b, () => priced(b, () => ({ damage: 0, clicks })).parts.outside);
+    expect(at(s, 3)).toBeLessThan(at(s, 0));
+    expect(at(bare, 3)).toBeCloseTo(at(bare, 0), 6);
+  });
+
+  it('known and unknown damage over the grip together is the game lost whatever the clicks (10.4.4)', () => {
+    const s = position(KARUNA, 1, 5);
+    honest(s, () => {
+      const { view, parts } = priced(s, () => ({ damage: 2, clicks: 3 }));
+      expect(parts.damage + parts.outside).toBeCloseTo(flatlineWorth(view), 6);
     });
   });
 
