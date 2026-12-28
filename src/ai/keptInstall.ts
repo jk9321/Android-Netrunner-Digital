@@ -204,7 +204,7 @@ export function gripUse(state: GameState, ice: CardInstance): GripUse | undefine
  */
 export function openedIce(state: GameState, stop: number, standing: (ice: CardInstance) => number): ReadonlyMap<string, number> {
   const hand = handTrojans(state);
-  if (!hand.length && !keptCards(state).length) return NONE;
+  if (!hand.length && !keptCards(state).length) return new Map();
   return memo(state, 'openedIce', () => {
     const out = new Map<string, number>();
     const first = keptIce(state, stop, standing);
@@ -230,7 +230,6 @@ export function openedIce(state: GameState, stop: number, standing: (ice: CardIn
     return out;
   });
 }
-const NONE: ReadonlyMap<string, number> = new Map();
 
 /**
  * The one rezzed ice the kept cards are read as opening, with the price of doing it: the ice they save most on, an ice
