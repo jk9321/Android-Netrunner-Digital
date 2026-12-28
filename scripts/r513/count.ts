@@ -3,15 +3,16 @@
  * an answer puts a card it names into the rig or the grip (a search, an install, its host step): each different answer is settled on
  * the Runner's own view (its next question, a host mostly, tried both ways too), and the best run from that board this turn is priced
  * by the Runner's own ranking, also after a click to install the card found. A hit: another answer's board with its best run is worth
- * more than the pick's with its own, and its run is worth more. Hits are played on by both, `seeds` id variants, to the end of the
+ * more than the pick's with its own, and its run is worth more. Hits, and the answer with the best run where that is `gap` better, are played on beside the pick, `seeds` id variants, to the end of the
  * Corp's next turn. One line a prompt, one a game. Measurement only.
- *   ARGS="from=50400000 per=2 seeds=8" | ARGS="boards=b168,b72 seeds=8"
+ *   ARGS="from=50400000 per=2 seeds=8 [gap=1] [lists=umbrella,esa] [deals=seed,seed]" | ARGS="boards=b168,b72 seeds=8"
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { readFileSync } from 'node:fs';
 const arg = (k: string, d: string): string => (process.env.ARGS ?? '').match(new RegExp(`(?:^|\\s)${k}=(\\S+)`))?.[1] ?? d;
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const from = Number(arg('from', '50400000')), per = Number(arg('per', '2')), seeds = Number(arg('seeds', '8')), max = Number(arg('max', '1000000')), only = arg('boards', '');
+const gap = Number(arg('gap', '1')), lists = arg('lists', ''), picked = arg('deals', '');
 const [C, A, L, D, P, R, Pr, H, Ev, Rd, Vw, Rp, O, K, W] = await Promise.all(['core', 'ai', 'ai/playout', 'data/decks', 'data/testDecks/standardPool', 'ai/runnerAI', 'ai/pricing', 'ai/handValues', 'ai/evaluate', 'ai/runner/read', 'ai/runner/prompt', 'ai/runnerReply', 'ai/promptOutcome', 'ai/cards', 'ai/prompts'].map(m => import(`../../src/${m}`))) as any[];
 const j = (x: any) => JSON.stringify(x), r2 = (x: number) => Math.round(x * 100) / 100;
 const titled = (s: any) => (i?: string) => { const c = i && C.findCardAnywhere(s, i); return c ? C.cardDef(c).title : i; };
@@ -117,12 +118,15 @@ function row(s: any, seen: any, pick: any, before: any, note: any) {
   if (!own) return null;
   const alt = seen.leaves.reduce((a: any, b: any) => (b.v > a.v ? b : a)), run = seen.leaves.reduce((a: any, b: any) => (b.run > a.run ? b : a));
   const show = (l: any) => ({ say: l.say, v: r2(l.v), e: r2(l.e), run: r2(l.run), at: l.at, via: l.via });
-  const hit = alt.v > own.v + 0.01 && alt.run > own.run + 0.01;
+  const hit = alt.v > own.v + 0.01 && alt.run > own.run + 0.01, big = run.run >= own.run + gap;
   const out: any = { prompt: 1, ...note, t: s.turnNumber, clicks: s.runner.clicks, cr: s.runner.credits, src: C.cardDef({ cardCode: seen.p.source.cardCode }).title, step: seen.p.source.step, n: seen.leaves.length, own: show(own), alt: show(alt), topRun: show(run), hit: +hit, runMore: +(run.run > own.run + 0.01) };
-  if (hit) {
-    const a: any[] = [], b: any[] = [];
-    for (let v = 0; v < seeds; v++) { const x = play(s, [pick], before, v), y = play(s, alt.line, before, v); if (x && y) { a.push(x); b.push(y); } }
-    if (a.length) Object.assign(out, { played: a.length, was: mean(a), now: mean(b) }); else out.played = 0;
+  if (hit || big) {
+    const a: any[] = [], b: any[] = [], c: any[] = [], also = big && run !== alt;
+    for (let v = 0; v < seeds; v++) {
+      const x = play(s, [pick], before, v), y = hit ? play(s, alt.line, before, v) : x, z = also ? play(s, run.line, before, v) : y;
+      if (x && y && z) { a.push(x); b.push(y); c.push(z); }
+    }
+    Object.assign(out, { played: a.length }, a.length ? { was: mean(a), ...(hit ? { now: mean(b) } : {}), ...(big ? { top: mean(c) } : {}) } : {});
   }
   return out;
 }
@@ -135,10 +139,11 @@ if (only) {
   }
 } else {
   const open = (P.STANDARD_POOL_DECKS as any[]).filter(d => !P.STANDARD_HELD_BACK.includes(d.id));
-  const deals = open.filter(d => d.side === 'corp').flatMap(corp => open.filter(d => d.side === 'runner').flatMap(runner => Array.from({ length: per }, () => ({ corp, runner }))));
+  const deals = open.filter(d => d.side === 'corp').flatMap(corp => open.filter(d => d.side === 'runner' && (!lists || lists.split(',').some(x => d.id.includes(x)))).flatMap(runner => Array.from({ length: per }, () => ({ corp, runner }))));
   const stride = [101, 103, 107].find(p => deals.length % p !== 0)!;
-  for (let i = shard, done = 0; i < deals.length && done < max; i += shards, done++) {
-    const at = (i * stride) % deals.length, { corp, runner } = deals[at], seed = from + at;
+  const places = picked ? picked.split(',').map(x => Number(x) - from) : deals.map((_, i) => (i * stride) % deals.length);
+  for (let i = shard, done = 0; i < places.length && done < max; i += shards, done++) {
+    const at = places[i], { corp, runner } = deals[at], seed = from + at;
     const a: any = { corp: A.createAgent('corp', 'normal'), runner: A.createAgent('runner', 'normal') };
     const g: any = { game: 1, seed, corp: corp.id, runner: runner.id, prompts: 0, hits: 0, err: 0, ms: 0 };
     let chain = '';
