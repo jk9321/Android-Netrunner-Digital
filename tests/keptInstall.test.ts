@@ -108,7 +108,7 @@ describe('a kept search card is the answer to one piece of ice', () => {
     const { s: s0, runner } = boards(48280625);
     const g = new GameRunner({ ...s0 }, { corp: createAgent('corp', 'normal'), runner });
     while (!(g.state.activeRun?.phase === 'encounter_ice' && !activePrompt(g.state)) && g.step());
-    // Abaasy beside the kept card: the line still fetches, since Abaasy costs more
+    // Abaasy beside the kept card: the line still fetches, since Abaasy costs more. Not Mayfly: the program to fetch is picked at Mayfly's list price, while the walk charges the whole card, so the line breaks with it
     const s = withCard(g.state, 'programs', { cardCode: '33070' });
     const line = asked(s, () => runLine(s, s.activeRun!.server, {}));
     expect(line.refused === undefined && line.line.map(x => x.kind)).toEqual(['fetch']);

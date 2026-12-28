@@ -199,6 +199,24 @@ describe('a program of the grip installed during a run', () => {
     }
   });
 
+  it('charges the program trashed for it, and what that one hosts, once: in its worth', () => {
+    // Propeller with GAMEDRAGON Pro on it is trashed for Chromatophores
+    const g = JSON.parse(readFileSync('tests/fixtures/hand-trashed-host.json', 'utf8')) as { seed: number; corp: string; runner: string; server: string; moves: GameAction[] };
+    const deck = (id: string) => STANDARD_POOL_DECKS.find(d => d.id === id) as never;
+    let s: GameState = { ...createInitialGameState(deckGameSetup(g.seed, deck(g.corp), deck(g.runner))), stops: { corp: 'ai', runner: 'ai' } };
+    for (const m of g.moves) s = executeAction(s, m);
+    asked(s, 'runner', () => {
+      const line = runLine(s, g.server, {});
+      expect(line.refused).toBeUndefined();
+      const step = line.refused === undefined ? line.line.find(x => x.kind === 'fetch') : undefined;
+      if (line.refused !== undefined || step?.kind !== 'fetch') throw new Error('no install planned');
+      expect(step.trash).toBeDefined();
+      const use = gripUse(s, findCardAnywhere(s, step.ice)!)!;
+      expect(s.runner.rig.hardware.some(h => h.hostedOnId === use.trash!.instanceId)).toBe(true);
+      expect(line.parts!.lostCards).toBeCloseTo(-use.worth, 5);
+    });
+  });
+
   it("is on the board a planned run leaves the rest of the turn: out of the hand, on its ice, the turn's use spent", () => {
     const before = boardsOf(147).find(b => b.turnNumber === 11 && b.activePlayer === 'runner' && !b.activeRun && !b.pendingPrompts.length && asked(b, 'runner', () => Object.keys(b.corp.servers).some(id => planned(b, id))))!;
     const server = Object.keys(before.corp.servers).find(id => asked(before, 'runner', () => planned(before, id)))!;
