@@ -73,6 +73,8 @@ export interface EndBoard {
   virus: number[];
   power: number[];
   gone: number[];
+  /** The ice a program of the grip was installed at (WalkState.gripAt). */
+  gripAt?: string;
   bounced: number[];
   noSteal: boolean;
   /** The effects the walk cannot carry, `${ice}#${sub}|${kind}|${text}`, sorted. */
@@ -497,6 +499,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     // rig worth as the board loses it, the hook plus the counters it holds (countersWorth, as addRigCard sums)
     else lostCards += memo(state, `walkLostCard:${rig[i].instanceId}|${e.virus[i]}|${e.power[i]}`, () => lostCardPrice(state, rig[i], e.virus[i], e.power[i]));
   }
+  if (e.gripAt !== undefined) lostCards -= q.board.fromGrip?.[e.gripAt]?.worth ?? 0;
   let labels = 0;
   for (const l of e.labels) labels += labelPrice(state, l);
   const moved = first.corp - e.corp;

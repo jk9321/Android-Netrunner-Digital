@@ -65,6 +65,7 @@ export function rigReadsOf(board: WalkBoard, targets: SearchTarget[], counted: n
     out.add(c.idx);
     for (const use of Object.values(c.ice)) if (use.trash !== undefined) out.add(use.trash);
   }
+  for (const use of Object.values(board.fromGrip ?? {})) if (use.trash !== undefined) out.add(use.trash);
   for (const c of [...(board.iceTrashers?.crews ?? []), ...(board.iceTrashers?.charms ?? [])]) out.add(c.idx);
   for (const b of board.runBegins) {
     out.add(b.idx);
@@ -345,6 +346,8 @@ export interface WalkBoard {
    * gone after one ice; the fetched program is not read on the ice further in (a named approximation). Absent: none.
    */
   kept?: { idx: number; ice: Record<string, { credits: number; program: string; trash?: number }> }[];
+  /** A program of the grip installed at the ice met, one a walk (keptInstall.ts gripUse), by ice: its credits, `worth` (GripUse.worth), and the installed one trashed for its memory. Not once a card of the grip was lost on the way: it may be this one. */
+  fromGrip?: Record<string, { credits: number; program: string; worth: number; trash?: number }>;
   /**
    * The rig's cards that place a power counter on themselves when they fully break an ice (RunFacts.fullBreakGains:
    * Curupira; Lobisomem on a code gate, `subtype`), by rig index. Fully: every subroutine of the encounter broken by
@@ -472,6 +475,8 @@ export interface WalkState {
   /** Counters on each rig card (by rig index). */
   virus: number[];
   power: number[];
+  /** The ice WalkBoard.fromGrip was used at. */
+  gripAt?: string;
   /** Rig indexes trashed during the walk. */
   gone: number[];
   /** Ice rezzed during the walk. */
@@ -856,8 +861,8 @@ export type LineStep =
   | { kind: 'bypass'; ice: string; card: number | 'run'; mode: number }
   | { kind: 'toll'; ice: string; answer: 'toll' | 'tags' | 'net' | 'clicks' | 'credits' }
   | { kind: 'break'; ice: string; broken: number[]; botulus: number; clicks: number; self: number; plan?: { key: string; i: number }; lowers?: number; byCards?: number }
-  /** The kept card `card` (WalkBoard.kept), `trash` trashed with it, fetches `program` and every open subroutine is broken with it. */
-  | { kind: 'fetch'; ice: string; card: number; program: string; trash?: number }
+  /** The kept card `card` (WalkBoard.kept), or null, the use of WalkBoard.fromGrip, installs `program`, `trash` trashed for it, and every open subroutine is broken with it. */
+  | { kind: 'fetch'; ice: string; card: number | null; program: string; trash?: number }
   | { kind: 'unless'; ice: string; sub: number; answer: 'pay' | 'net' | 'jack' | 'trash' | 'click'; idx?: number }
   /** A trace subroutine's answer (10.8.6d): `pay`, the least that beats the trace; else nothing spent. */
   | { kind: 'trace'; ice: string; sub: number; pay: boolean }
@@ -1067,7 +1072,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
   /** The bypass uses spent, for a memo key, where read (`run`: the once-per-run flags and the run's encounters too). */
   private useKey(ws: S, run: boolean): string {
     const f = this.firstUses(ws);
-    return `${this.keyUse ? `|u${ws.used}${run ? `/${ws.usedRun}` : ''}` : ''}${run && f ? `|e${Math.min(ws.enc, f.cap)}` : ''}`;
+    return `${this.board.fromGrip ? `|i${ws.gripAt ?? ''}` : ''}${this.keyUse ? `|u${ws.used}${run ? `/${ws.usedRun}` : ''}` : ''}${run && f ? `|e${Math.min(ws.enc, f.cap)}` : ''}`;
   }
 
   /** The first-ice uses of the run under way: the turn-start run's, else the board's ('thisRun'). */
@@ -1768,7 +1773,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     return best;
   }
 
-  /** The ways past the ice with a kept card (WalkBoard.kept): its credits paid, the card and what it trashes gone, no subroutine left to resolve. */
+  /** The ways past the ice with a kept card (WalkBoard.kept), its credits paid, the card and what it trashes gone, or with a program of the grip (WalkBoard.fromGrip); no subroutine left to resolve. */
   private fetchPast(ws: S, ice: SearchIce, types: string[], next: (w: S) => V, at: Step, from: V): V {
     let best = from;
     for (const c of this.board.kept ?? []) {
@@ -1778,6 +1783,12 @@ export class Traversal<V, S extends WalkState = WalkState> {
       const gone = this.taken(ws.gone, use.trash === undefined ? [c.idx] : [c.idx, use.trash]);
       const v = this.pay({ ...ws, gone }, use.credits, w => this.resolve(w, ice, types, [], 0, next, at));
       best = this.r.runner(best, this.st ? this.r.step!({ kind: 'fetch', ice: ice.id, card: c.idx, program: use.program, ...(use.trash === undefined ? {} : { trash: use.trash }) }, v) : v);
+    }
+    const g = this.board.fromGrip?.[ice.id];
+    if (g && ws.gripAt === undefined && ws.grip >= this.board.grip && !(g.trash !== undefined && ws.gone.includes(g.trash)) && !this.atFloor(best)) {
+      const w = { ...ws, gripAt: ice.id, grip: ws.grip - 1, ...(g.trash === undefined ? {} : { gone: this.taken(ws.gone, [g.trash]) }) };
+      const v = this.pay(w, g.credits, x => this.resolve(x, ice, types, [], 0, next, at));
+      best = this.r.runner(best, this.st ? this.r.step!({ kind: 'fetch', ice: ice.id, card: null, program: g.program, ...(g.trash === undefined ? {} : { trash: g.trash }) }, v) : v);
     }
     return best;
   }

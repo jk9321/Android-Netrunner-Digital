@@ -1,11 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { createAgent } from '../src/ai';
 import { evaluate } from '../src/ai/evaluate';
 import { inDecision } from '../src/ai/handValues';
 import { iceWorth } from '../src/ai/iceValues';
-import { handTrojans } from '../src/ai/keptInstall';
-import { asSide } from '../src/ai/pricing';
-import { GameState, cardDef, createInitialGameState, executeAction, findCardAnywhere, getLegalActions, hasKeyword } from '../src/core';
+import { gripInstaller, gripUse, handTrojans } from '../src/ai/keptInstall';
+import { K } from '../src/ai/params';
+import { GameRunner } from '../src/ai/playout';
+import { P, asSide } from '../src/ai/pricing';
+import { runLine } from '../src/ai/runner/runLine';
+import { plannedFetch } from '../src/ai/runner/runInstall';
+import { cardRate } from '../src/ai/valueModel';
+import { GameAction, GameState, activePrompt, cardDef, createInitialGameState, executeAction, findCardAnywhere, getLegalActions, hasKeyword } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 
 /**
@@ -13,12 +19,13 @@ import { deckGameSetup } from '../src/data/decks';
  * rezzed ice in the standing price (keptInstall.ts openedIce). The board: a person's game #147 at Muse's search on turn 6.
  */
 const UMBRELLA = '34027';
-function atSearch(): GameState {
-  const r = JSON.parse(readFileSync('tests/fixtures/human-games/report-147.json', 'utf8'));
+/** Every board of a person's recorded game, the first after its first move. */
+function boardsOf(game: number): GameState[] {
+  const r = JSON.parse(readFileSync(`tests/fixtures/human-games/report-${game}.json`, 'utf8'));
   let s: GameState = { ...createInitialGameState(deckGameSetup(r.config.seed, r.config.corpDeck, r.config.runnerDeck)), stops: r.startStops };
-  for (const m of r.moves.slice(0, 78)) s = executeAction(s, m);
-  return s;
+  return r.moves.map((m: GameAction) => (s = executeAction(s, m)));
 }
+const atSearch = (): GameState => boardsOf(147)[77];
 /** The board after the search takes the program titled `name`. */
 function taking(s: GameState, name: string): GameState {
   const a = getLegalActions(s, 'runner').find(x => x.type === 'RESOLVE_PROMPT' && x.choice.kind === 'effect_cards' && x.choice.cardInstanceIds.some(id => cardDef(findCardAnywhere(s, id)!).title === name));
@@ -54,5 +61,82 @@ describe('a trojan in the grip with Umbrella installed', () => {
   it("is not read in the Corp's decision: the grip is hidden from it", () => {
     const s = taking(atSearch(), 'Umbrella');
     expect(asked(s, 'corp', () => handTrojans(s))).toEqual([]);
+  });
+});
+
+/** Arissana: "Once per turn, 0 credits: Install 1 program from your grip. Use this ability only during a run", trashed as the run ends unless it is a trojan. */
+describe('a program of the grip installed during a run', () => {
+  const ARISSANA_USED = 'Runner used Arissana Rocha Nahu';
+
+  it("runs first and puts the trojan on the ice it meets, once a turn: game #147's last turn", () => {
+    const boards = boardsOf(147);
+    const runner = createAgent('runner', 'normal') as ReturnType<typeof createAgent> & { runnerContext(): { remember(s: GameState): void } };
+    const at = boards.findIndex(s => s.turnNumber === 11 && s.activePlayer === 'runner' && s.runner.clicks > 0 && !activePrompt(s));
+    for (const s of boards.slice(0, at + 1)) if (s.activePlayer === 'runner') runner.runnerContext().remember(s);
+    const s = structuredClone(boards[at]);
+    const g = new GameRunner(s, { corp: createAgent('corp', 'normal'), runner });
+    while (!g.state.winner && g.state.turnNumber === 11 && g.state.activePlayer === 'runner' && g.step());
+    const log = g.state.log.slice(boards[at].log.length).map(l => l.message);
+    const run = log.findIndex(m => m.startsWith('Runner initiated a run'));
+    expect(log.findIndex(m => m.startsWith(ARISSANA_USED))).toBeGreaterThan(run);
+    expect(log.filter(m => m.startsWith(ARISSANA_USED))).toHaveLength(1);
+    expect(g.state.runner.score).toBeGreaterThan(boards[at].runner.score);
+  });
+
+  /** The recorded encounters where the step would install a trojan with nothing trashed, and the boards the engine leaves. */
+  const met = [142, 143, 146].flatMap(game => {
+    const seen = new Set<string>();
+    return boardsOf(game).flatMap(s => {
+      const id = s.activeRun?.encounter?.iceId;
+      if (!id || activePrompt(s) || seen.has(`${s.turnNumber}${id}`)) return [];
+      return asked(s, 'runner', () => {
+        const use = gripUse(s, findCardAnywhere(s, id)!);
+        if (!use || use.trash || !hasKeyword(use.program, 'trojan')) return [];
+        seen.add(`${s.turnNumber}${id}`);
+        const plan = plannedFetch(s, getLegalActions(s, 'runner'), id, { card: s.runner.identity.instanceId, program: use.program.cardCode });
+        let b = executeAction(s, plan!.action);
+        for (const a of plan!.answers) {
+          const answer = getLegalActions(b, 'runner').find(x => x.type === 'RESOLVE_PROMPT' && (a.card ? x.choice.kind === 'effect_cards' && !x.choice.trashFirst?.length && x.choice.cardInstanceIds.some(c => findCardAnywhere(b, c)?.cardCode === a.card) : x.choice.kind === 'effect_choice' && x.choice.optionId === a.option));
+          b = executeAction(b, answer!);
+        }
+        return [{ game, s, b, ice: findCardAnywhere(s, id)!, use }];
+      });
+    });
+  });
+
+  it('is worth what the board the engine leaves is worth more, the credits apart', () => {
+    let same = 0;
+    for (const { game, s, b, use } of met) {
+      // A card drawn is priced at the rate, not as the card it turned out to be
+      if (b.runner.stack.length < s.runner.stack.length) continue;
+      const left: GameState = { ...b, runner: { ...b.runner, credits: s.runner.credits } };
+      const gain = asked(s, 'runner', () => evaluate(left, 'runner') - evaluate(s, 'runner'));
+      expect(Math.abs(use.worth - gain), `#${game} T${s.turnNumber}`).toBeLessThanOrEqual(asked(s, 'runner', () => P(K.click)));
+      same++;
+    }
+    expect(same).toBeGreaterThanOrEqual(5);
+  });
+
+  it("counts LilyPAD's card for the turn's first program only", () => {
+    const { s, ice, use } = met.find(m => m.b.runner.stack.length < m.s.runner.stack.length)!;
+    const later = structuredClone({ ...s, turnFlags: { ...s.turnFlags, 'first:34023': 1 } });
+    const without = asked(later, 'runner', () => gripUse(later, ice)!);
+    expect(use.worth - without.worth).toBeCloseTo(asked(s, 'runner', () => cardRate(s, 'runner', 'now')), 5);
+  });
+
+  it("is not offered again once used, in this run or the turn's next", () => {
+    const { b, ice } = met[0];
+    const next: GameState = { ...b, activeRun: null };
+    for (const s of [b, next]) {
+      expect(asked(s, 'runner', () => gripInstaller(s))).toBeUndefined();
+      expect(asked(s, 'runner', () => gripUse(s, ice))).toBeUndefined();
+    }
+    const line = asked(next, 'runner', () => runLine(next, b.activeRun!.server, {}));
+    expect(line.refused === undefined && line.line.some(x => x.kind === 'fetch' && x.card === null)).toBe(false);
+  });
+
+  it("is not read in the Corp's decision", () => {
+    const { s, ice } = met[0];
+    expect(asked(s, 'corp', () => gripUse(s, ice))).toBeUndefined();
   });
 });

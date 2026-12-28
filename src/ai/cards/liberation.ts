@@ -227,6 +227,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { draw: 1 }, wants: { install: 1 } },
     value: { rig: 2.5, draws: 1 },
     // +2 MU; a card the first time each turn it installs a program
+    runFacts: { firstInstallDraws: 1 },
     runner: state => perTurn(state, PACE.programInstalls * cardRate(state, 'runner', 'later'), 'runner'),
   },
   // Living Mural
