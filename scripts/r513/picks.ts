@@ -1,0 +1,80 @@
+/**
+ * R-513 commit 1: srcbase (beta) v src (Slap Vandal's host read past its one break, iceCosts.ts limitedBreak). srcbase plays the
+ * `lists` Runners v each open Corp list; src, and srcbase again as the control, are asked beside it at every decision of both sides
+ * while a Slap Vandal is in the grip, in play or among a prompt's cards (the Corp's: outside the heap). At a turn's first changed pick, at most `cap` turns a side and
+ * game, the rest of the turn is played on by each for the side that picks (srcbase for the other side), with `seeds` id variants,
+ * to the end of the Corp's next turn. Measurement only. ARGS "per=16 seeds=8 cap=3 lists=umbrella"
+ */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const load = async (at: string) => { const [C, A, D, P, L] = await Promise.all(['core', 'ai', 'data/decks', 'data/testDecks/standardPool', 'ai/playout'].map(m => import(`${process.cwd()}/${at}/${['core', 'ai'].includes(m) ? m + '/index' : m}.ts`))); return { C, A, D, P, L } as any; };
+const T: Record<string, any> = { now: await load('srcbase'), fix: await load('src') };
+const { C, D, P, L } = T.now;
+const SLAP = '34026';
+const arg = (name: string) => (process.env.ARGS ?? '').match(new RegExp(`(?:^|\\s)${name}=(\\S+)`))?.[1];
+const [k, of] = (process.env.SHARD ?? '0/1').split('/').map(Number);
+const seeds = Number(arg('seeds') ?? 8), per = Number(arg('per') ?? 1), from = Number(arg('from') ?? 51200000), cap = Number(arg('cap') ?? 2);
+const pool: any[] = P.STANDARD_POOL_DECKS.filter((d: any) => !P.STANDARD_HELD_BACK.includes(d.id));
+const corps = pool.filter((d: any) => d.side === 'corp'), runners = pool.filter((d: any) => d.side === 'runner' && (arg('lists') ?? '').split(',').some(x => d.id.includes(x)));
+const j = (x: any) => JSON.stringify(x);
+const f = (s: any, a: any) => { const n = (i?: string) => { const c = i && C.findCardAnywhere(s, i); return c ? C.cardDef(c).title : i; }; return !a ? '-' : [a.type, n(a.cardInstanceId), a.targetServerId ?? a.serverId ?? '', (a.choice?.cardInstanceIds ?? []).map(n).join('+'), a.choice?.optionId ? n(a.choice.optionId) : '', ...(a.trashFirst ?? []).map((x: string) => '-' + n(x))].filter(Boolean).join(' '); };
+const copy = (X: any, side: string, a: any) => {
+  const c = X.A.createAgent(side, 'normal');
+  for (const key of Object.keys(a)) {
+    if (typeof a[key] === 'function') continue;
+    try {
+      const v = structuredClone(a[key]), d = Object.getOwnPropertyDescriptor(c, key), pr = c[key] && typeof c[key] === 'object' ? Object.getPrototypeOf(c[key]) : null;
+      if (d?.writable && (!pr || [Object.prototype, Array.prototype, Map.prototype, Set.prototype].includes(pr))) c[key] = v; else Object.assign(c[key], v);
+    } catch { /* keeps the fresh agent's own */ }
+  }
+  return c;
+};
+const agendas = (s: any) => [s.runner.score, s.corp.score];
+function play(s0: any, side: 'runner' | 'corp', n: string, from: any, v: number) {
+  const st = structuredClone(s0); if (v) st.id += '-v' + v;
+  const other = side === 'runner' ? 'corp' : 'runner';
+  const g: any = new L.GameRunner(st, { [other]: T.now.A.createAgent(other, 'normal'), [side]: copy(T[n], side, from) } as any);
+  // To the end of the Corp's next turn: from a Runner turn the one after it, from a Corp turn the one after the Runner's
+  let corpTurns = 0, was = st.activePlayer, steps = 0;
+  const [r0, c0] = agendas(st);
+  while (!g.state.winner && steps++ < 1500) {
+    if (!g.step()) break;
+    const x = g.state;
+    if (x.activePlayer !== was) { if (was === 'corp' && (side === 'runner' || corpTurns++ > 0)) break; was = x.activePlayer; }
+  }
+  const x = g.state, [r1, c1] = agendas(x);
+  return { r: r1 - r0, c: c1 - c0, dead: +(x.winner === 'corp' && x.corp.score < 7), win: x.winner ?? '', cr: [x.runner.credits, x.corp.credits] };
+}
+const jobs = Array.from({ length: per }, (_, i) => i).flatMap(i => runners.flatMap((runner: any, ri: number) => corps.map((corp: any, ci: number) => ({ runner, corp, seed: from + i * 10000 + ri * 100 + ci })))).filter((_: any, i: number) => i % of === k);
+for (const { runner, corp, seed } of jobs) {
+  const s0 = { ...C.createInitialGameState(D.deckGameSetup(seed, corp, runner)), stops: { corp: 'ai', runner: 'ai' } };
+  const now: any = { corp: T.now.A.createAgent('corp', 'normal'), runner: T.now.A.createAgent('runner', 'normal') };
+  const who = { runner: runner.id, corp: corp.id, seed };
+  const row: any = { game: 1, ...who, asks: { runner: 0, corp: 0 }, all: { runner: 0, corp: 0 }, control: 0, picks: { runner: 0, corp: 0 }, changedTurns: { runner: 0, corp: 0 }, played: { runner: 0, corp: 0 } };
+  const done: any = { runner: -1, corp: -1 };
+  const g: any = new L.GameRunner(s0, now);
+  while (!g.state.winner && row.steps !== 3000) {
+    row.steps = (row.steps ?? 0) + 1;
+    const s = g.state, r = s.runner, p = C.activePrompt(s), side = C.actingSide(s) as 'runner' | 'corp';
+    const near = [...r.rig.programs, ...r.grip, ...(side === 'corp' ? r.stack : (p?.candidateIds ?? []).map((i: string) => C.findCardAnywhere(s, i)))].some((c: any) => c?.cardCode === SLAP);
+    let before: any, agents: any;
+    if (near && !s.priority?.holder) { before = structuredClone(s); agents = { base: copy(T.now, side, now[side]), now: copy(T.now, side, now[side]), again: copy(T.now, side, now[side]), fix: copy(T.fix, side, now[side]) }; }
+    if (!s.priority?.holder && (side === 'corp' || p || s.activePlayer === 'runner')) row.all[side]++;
+    if (!g.step()) break;
+    if (!before || (side === 'runner' && !(p || s.activePlayer === 'runner'))) continue;
+    const q: any = {};
+    for (const n of ['now', 'again', 'fix']) { try { q[n] = agents[n].chooseAction(structuredClone(before)); } catch (e: any) { q[n] = { type: 'ERR ' + e.message }; } }
+    row.asks[side]++;
+    if (j(q.now) !== j(q.again)) row.control++;
+    if (j(q.now) === j(q.fix)) continue;
+    row.picks[side]++;
+    const own = before.activePlayer === side, note = { ...who, side, t: before.turnNumber, own, clicks: before[side].clicks, cr: before[side].credits, score: agendas(before), slap: +r.rig.programs.some((c: any) => c.cardCode === SLAP), now: f(before, q.now), fix: f(before, q.fix) };
+    console.log(j({ pick: 1, ...note }));
+    if (!own || done[side] === before.turnNumber) continue;
+    done[side] = before.turnNumber; row.changedTurns[side]++;
+    if (row.played[side] >= cap) continue;
+    row.played[side]++;
+    for (let v = 0; v < seeds; v++) console.log(j({ turn: 1, ...note, v, a: play(before, side, 'now', agents.base, v), b: play(before, side, 'fix', agents.base, v) }));
+  }
+  row.winner = g.state.winner; row.t = g.state.turnNumber;
+  console.log(j(row));
+}

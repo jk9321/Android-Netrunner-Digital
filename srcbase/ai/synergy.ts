@@ -1,0 +1,339 @@
+import { CardInstance, GameState, SideCode, cardDef } from '../core';
+import { THEMES, Theme, cardSynergy } from './synergyTags';
+import { P, pricing } from './pricing';
+import { K, type Table } from './params';
+
+/**
+ * Deck-aware hand-keeping for the rule-based AI, and the plan switches.
+ *
+ * Each side keeps a profile of what its own cards do and reward (see
+ * each card's `synergy` in src/ai/cards/), counting the identity most, cards in hand or installed
+ * next and cards still in the deck least; trashed cards don't count. So
+ * the profile follows the game: it shifts as cards are drawn, installed or
+ * lost. keepBonus reads it when choosing which cards to keep in hand.
+ */
+
+/** Weights and plan switches, measured with AI-vs-AI batches (scripts/corp-losses.ts). */
+export const tuning = {
+  /** Plan switches: each can be switched off for batches (PLAN_OFF). */
+  plan: {
+    /** On the Corp's turn, with a click and 2 credits, a tag's worth leaves out this turn's resource trash, which the trash action itself takes (else the Corp never trashes Sebastião's connections). */
+    tagTrashNow: true,
+    /** The cards from HQ that trashing a resource also costs (Sebastião, Manuel at threat 3) are priced as the Corp's least useful ones, not the flat worth of a card in hand. */
+    hqTrashCost: true,
+    /**
+     * The tag clock prices a tag punisher by what its tag use does (CardAI tagUse.does, tagUse.ts punisherWorth over tagUseWorth), and the
+     * Corp's view also counts a punisher its next draw may bring (R&D's contents, never the order). Off: a punisher is
+     * the Runner's best rig card trashed, and the Corp counts only the ones in HQ (Jeff's rule, Behold!). On: the first
+     * pair's loss was the Runner's view dodging tags (a Runner gain); on the Standard pair with the read folded it is
+     * +0.4 +- 0.5 for the Corp.
+     */
+    tagUseWorth: true,
+    /** The Corp's planner plays the Runner's next turn out (Jeff's rule; the Runner AI on the board, hidden cards guessed) and scores what it leaves (runnerReply.ts). An off switch for ablations; delete it when they are done. */
+    runnerReply: true,
+    /** The Runner (Jeff's rule): Normal plays its best few actions through to the end of the turn and picks the best turn (turnPlanner.ts). The Corp's look-ahead is SimpleCorpAI's own (its `search`). An off switch for ablations; delete it when they are done. */
+    turnPlanner: { runner: true },
+    /**
+     * The Corp prices its installed ice by what it protects (iceValues.ts protects): the break cost is the cap, scaled by
+     * the server's stake. Corp only.
+     */
+    iceProtects: true,
+    /**
+     * An exact search of the Corp's turn for a line that wins the game, played before any judgement (winNow.ts; rules
+     * 1.17.2, 1.17.3). Off: the planner plays on with the rule ranking. scoreNow does not cover it:
+     * winNow also wins by flatline and by a 7th point that does not come from scoring an agenda. An off switch for ablations; delete it
+     * when they are done.
+     */
+    winNow: true,
+    /**
+     * The same exact search as winNow with the target "score an agenda this turn" (winNow.ts scoreNowAction; rules
+     * 1.17.3a-c, 1.18.1, 5.2.6f), played after winNow and before any judgement. Off: the rule ranking and planner.
+     * An off switch for ablations; delete it when they are done.
+     */
+    scoreNow: true,
+    /**
+     * The Corp's own unrezzed ice is priced as it knows it (effectValues.ts ownIce: the real ice when its rez budget covers
+     * it, passed when not; rules 3.4.3a, 6.9.2b-c) in runSuccess and stealOdds. Off: the Runner-side pass rates, so an
+     * agenda behind ice the Corp can't pay to rez reads as defended. Corp only.
+     */
+    ownIceKnown: true,
+    /**
+     * The planner plays its candidate turns from a guess of R&D, not R&D itself, so a playout that draws (a click to draw,
+     * Hedge Fund's riders, Petty Cash) never draws the real top cards (rule 10.2.2a: the cards in R&D are hidden
+     * information). The guess is runnerReply.ts guessHidden at the decision's own seed (the same deal for every
+     * candidate), so R&D positions both players saw stay put (knownRdSlots) and the Runner's grip is the reply's guess. The
+     * plan memory then re-decides after a real draw (its key holds HQ). One deal per decision: every candidate and its held
+     * line start from it, and later or multi-card draws take its next cards. Corp only. On by Jeff's rule (the honest version).
+     */
+    hiddenDraws: true,
+    /**
+     * Measurement oracles. Each gives the Corp an answer it can't honestly have, one at a time in a batch
+     * (plan_off=+oracle.<name>), to measure what that knowledge is worth before anything is built for it. Every hidden read
+     * lives in oracle.ts. Never a default (codeHealth test); off for the Runner (sideOff.runner). grip: the Runner's whole
+     * grip counts as seen. safestRemote: the Corp is told whether the Runner AI steals a remote's agenda on its next turn.
+     * rd: the Corp knows its own R&D order. think (a decision-quality ceiling, not knowledge): the Corp planner plays 8
+     * candidates, the best agenda install and advance always among them, against 4 Runner-reply samples. gripThreat /
+     * gripReply: grip's knowledge in one channel only, the threat's deal or the planner's
+     * played-out Runner reply, to find where grip's worth flows.
+     */
+    oracle: { grip: false, safestRemote: false, rd: false, think: false, gripThreat: false, gripReply: false },
+    /**
+     * The Runner's overrides kept as learned-round debts (RULE-NUMBERS-SWITCHES), each with its off switch,
+     * its deletion arm: on in play (on is today's play), off in a learned round's training batches
+     * (plan_off=runnerDebts.<name>). Each is removed with its override: after every learned round it is re-tested on over
+     * the new numbers and deleted once it no longer adds strength at 2 SE.
+     *   hqRepeat         A same-turn HQ re-run is worth half per earlier run (breachWorth.ts serverWorth), covering for a
+     *                    re-run of a seen HQ with nothing new (sureCount does not price it); off: no discount
+     *   mulliganRule     the Runner's mulligan by its own rule (promptCards.ts mulligan); off: the answer chain decides
+     *   fullShareShuffle a full Read-Write Share is trashed to shuffle its 4 back (runnerAI.ts readWriteFullShuffle); off: ranked
+     *   tag              REMOVE_TAG's flat score (runnerAI.ts scoreMain; RUNNER_TERMS tagRemoval*), covering for the clear's
+     *                    price on the tag clock (the clock's flat clear; its regime A per-turn and 0.1 an
+     *                    extra tag); its deletion lost people's clears; off: the board's difference
+     *   dig              digValue's Runner half on a draw below the hand size (runnerAI.ts scoreMain), covering for the
+     *                    grip's draw value, which nothing else prices; off: a draw is the board's difference (its deletion
+     *                    lost people's draws)
+     *   dominated        The Runner's planner drops the credit click while Telework pays more (turnPlanner.ts order
+     *                    and intake); its deletion lost strength in Telework decks: it covers for the intake of four
+     *                    (a near-transposition) and the cRoot cliff on money moves; off: the credit click joins the
+     *                    intake. With it, a money event in the hand is played where the pick is the credit click
+     *                    (runnerAI.ts moneyInstead), covering for the hand's worth of an unplayed money card; off: the
+     *                    credit click stays
+     */
+    runnerDebts: { hqRepeat: true, dominated: true, mulliganRule: true, fullShareShuffle: true, tag: true, dig: true },
+  },
+};
+
+/**
+ * Plan switches off for one side only (Jeff's rule), on top of tuning.plan, as PLAN_OFF writes them (name or name.key). The Runner's
+ * list is the Corp's own pieces (its scoring searches, its trash and ice pricing, its knowledge of its own ice) and the
+ * measurement oracles. The folded Corp pieces that the frozen Runner reads differently are split by frame in
+ * pricing.ts runnerFrame, not here.
+ */
+export const sideOff: Record<SideCode, string[]> = {
+  corp: [],
+  runner: ['scoreNow', 'tagTrashNow', 'hqTrashCost', 'iceProtects', 'ownIceKnown', 'oracle'],
+};
+
+/**
+ * Switches folded into the code: always on, their off paths deleted. A PLAN_OFF or planWith naming one throws, so a batch
+ * written before the fold can't silently test nothing. Each name's history: docs/ai-history.md. The folded Corp pieces
+ * (hqExposure to orderPriced, last line) were off in the Runner's frames: those keep the off path there
+ * (pricing.ts runnerFrame).
+ */
+export const FOLDED: readonly string[] = [
+  'shortCentral',
+  'bypassHold', 'assetReserve',
+  'tagThreat', 'breakerFocus', 'saveUp', 'icePlacement', 'agendaStakes', 'lethalHq', 'readWriteFull',
+  'archivesChosen', 'centralIce', 'iceDepth', 'oneRemote', 'identities', 'runnerIdentities', 'exposure',
+  'assetRezTiming', 'turnStartRez', 'stealCosts', 'rezPaid', 'tagNoClear', 'knownHq', 'hqNoSafer', 'readAssetTrash',
+  'castWhileAble', 'clickMoneyRez', 'drawBackLife', 'answerCorpChoice', 'payoutSlide', 'liquidity', 'spareLastClick',
+  'transferOfWealth', 'clearinghouseLethal', 'keepKnownHand', 'spinDoctorWait', 'spentSpinDoctor', 'freeInstallPick',
+  'measuredAssetRisk', 'promptChains', 'leoValue', 'bangunFaceUp', 'bangunNoBareBait', 'bangunEarlyBait',
+  'fundedDepth', 'icePacing', 'iceTrash', 'centralsFirst', 'stopperPlacement', 'mulliganRez', 'purgeValue',
+  'affordIce', 'runBudget', 'rezAllowance', 'drawValue', 'blindDraws', 'dig', 'idleUpgrades', 'pettyCash', 'rezToll',
+  'saveForOps', 'trojans', 'bioroidClicks', 'clickRate', 'oneClickPrice', 'measuredNov6', 'drawWorthCredits',
+  'creditSlide', 'handFilter', 'counterEffects', 'cardProfiles', 'payoutRisk', 'effectValues', 'cardFixes',
+  'counterFormulas', 'damageClock', 'corpTurnDamage', 'runOpenness', 'muNeed', 'stealOdds', 'agendaCredits',
+  'moneyReach', 'fermenterBank', 'heldMoney', 'brokeSlope', 'agendaBudget', 'agendaClicks', 'holoManMove',
+  'plannerScores', 'plannerRunEvents', 'runRest', 'drawCap', 'breakerReach', 'emptyGripRuns', 'plannerRunCredits',
+  'keepKnownRd', 'runnerKnown', 'measuredRunShares', 'rezWhenUsed', 'rezToUse', 'flatRates', 'tagClock', 'vicTags',
+  'rdMemory', 'sourdough', 'cardPlans', 'madaniClick', 'tankIce', 'digPastLimit', 'freeRez', 'plannerHand',
+  'subCosts', 'iceInCredits', 'breakerCredits',
+  'oneSetupRule',
+  'plannerHold',
+  'scoringNoAsset', 'assetCover', 'assetPartner',
+  'matchPointRez', 'rdOwnOdds',
+  'terminalClock',
+  'corpCore', 'rolloutLines', 'agendaTiming', 'tankProtection', 'tankNoEtr', 'moneyTarget', 'plannerBuild', 'plannerAgenda',
+  'holdWalk', 'holdWalkTags', 'holdWalkCredits', 'holdWalkSequence', 'holdWalkTolls',
+  'ownTrashRisk',
+  'modelRez', 'iceGripCap', 'pointClock', 'oneRezMoney', 'rezBudget', 'measuredTurnsLeft', 'clickByPlay',
+  'bypass', 'openSteal', 'openStealUnrun', 'iceStopRunner', 'iceStopAnchor', 'plannerSearch', 'plannerSeed', 'plannerDiscard',
+  'corpTurnDamageOwn',
+  'takeGrain',
+  'hqExposure', 'supportSlot', 'supportPickable', 'linePlacers', 'supportMoneyYield', 'assetRootOpen', 'iceCounters', 'archivesFound',
+  'rootTrades', 'hqSlotDensity', 'orderPriced',
+  'iceOffers',
+  'simpleCorp', 'clearinghouseRez', 'rezPlacement',
+];
+
+/**
+ * Off switches deleted with every path only they reached: each lost its batch and never shipped on. A PLAN_OFF or planWith
+ * naming one throws, as a folded name does. Each name's history: docs/ai-history.md.
+ */
+export const DELETED: readonly string[] = [
+  'threatLeaf', 'threatSpend', 'calibratedRun', 'measuredPass',
+  'plannerPatchesOff',
+  'reach', 'reachStrength', 'reachTime',
+  'searchSamples', 'icePacingPriced',
+  'oneCurrency',
+  'icePosition', 'hqHeld',
+  'pettyCashFirst',
+  'replyContenders',
+  'runCreditsSlide',
+  'rezMoney', 'rigEffects', 'rdTurnsLeft', 'handByCard', 'oneAgendaGuess',
+];
+
+/**
+ * On switches deleted with the code they switched on. Unlike DELETED, the path left is the one they turned off
+ * (history: docs/ai-history.md).
+ */
+export const DELETED_ON: readonly string[] = ['threatModel', 'threatValues', 'alarmClockThreat', 'threatKey', 'threatKeyPricing', 'runRecord', 'tollStops', 'scoreInTwo'];
+
+/**
+ * Parts of an object switch deleted with the code they switched (runnerDebts.taoFloor, with entryCost's floor). The five
+ * rezPlacement parts: the Corp's path left is the one they turned off; assetRisk and runnerPlace stay on in the Runner's
+ * frames (pricing.ts runnerFrame). corpDebts.placementRules: the counted destination as the sole offer is gone (the
+ * gameplan order offers every legal install); its other two rules stay as plain rules. The old Corp's parts
+ * (HeuristicCorpAI, deleted): corpDebts.moneyStep and corpDebts.tagFirst with its order and money step, turnPlanner.corp
+ * with its planner (the Corp's look-ahead is SimpleCorpAI's own).
+ */
+export const DELETED_PARTS: readonly string[] = [
+  'runnerDebts.taoFloor', 'corpDebts.cohortTrash', 'corpDebts.placementRules', 'corpDebts.assetCover',
+  'rezPlacement.assetRisk', 'rezPlacement.upgradeJoins', 'rezPlacement.rezThenUse', 'rezPlacement.coverWorth', 'rezPlacement.runnerPlace',
+  'corpDebts.moneyStep', 'corpDebts.tagFirst', 'turnPlanner.corp',
+];
+
+/** Parts of an object switch folded into the code: always on, their off paths deleted (their object switch is gone). */
+export const FOLDED_PARTS: readonly string[] = ['rezPlacement.upgradeWorth', 'rezPlacement.rootReads', 'corpDebts.untaianPick'];
+
+/** Throws on a name that isn't a plan switch (a typo, a switch folded into the code, or one deleted), and on a part that
+ *  isn't its object switch's own key (else a debt could stay on). */
+function checkSwitch(name: string, part?: string) {
+  if (part !== undefined && DELETED_PARTS.includes(`${name}.${part}`)) throw new Error(`plan.${name}.${part} was deleted with its code: only one path is left`);
+  if (part !== undefined && FOLDED_PARTS.includes(`${name}.${part}`)) throw new Error(`plan.${name}.${part} was folded into the code: it is always on`);
+  if (!(name in tuning.plan)) {
+    if (FOLDED.includes(name)) throw new Error(`plan.${name} was folded into the code (review item 6): it is always on`);
+    if (DELETED_ON.includes(name)) throw new Error(`plan.${name} was deleted with the code it switched on: its off path is what is left`);
+    if (DELETED.includes(name)) throw new Error(`plan.${name} was deleted (audit Step 3, Step 4 Stage C7): only the path it shipped with is left`);
+    throw new Error(`no plan switch named ${name}`);
+  }
+  const v: unknown = tuning.plan[name as keyof typeof tuning.plan];
+  if (part === undefined || (typeof v === 'object' && v !== null && part in v)) return;
+  throw new Error(`no plan switch named ${name}.${part}`);
+}
+
+/** A switch key (no + or side) checked and split: name, or name.part; three parts throw. */
+function switchKey(key: string): [string, string | undefined] {
+  const parts = key.split('.');
+  if (parts.length > 2) throw new Error(`no plan switch named ${key}`);
+  checkSwitch(parts[0], parts[1]);
+  return [parts[0], parts[1]];
+}
+
+/** The plan with `keys` switched off (a key written +name turns it on). A bare object switch's name sets every part
+ *  (writing `true` over the object would leave every part undefined: off). */
+export function planWith(plan: typeof tuning.plan, keys: string[]): typeof tuning.plan {
+  const out = { ...plan } as Record<string, unknown>;
+  for (const key of keys) {
+    const on = key.startsWith('+');
+    const [name, part] = switchKey(key.replace(/^\+/, ''));
+    const v = out[name];
+    if (part) out[name] = { ...(v as object), [part]: on };
+    else out[name] = typeof v === 'object' && v !== null ? Object.fromEntries(Object.keys(v).map(k => [k, on])) : on;
+  }
+  return out as typeof tuning.plan;
+}
+
+/**
+ * Batch scripts' PLAN_OFF (comma-separated): name or name.key switches a
+ * piece off for both sides, +name turns one on, and corp:name / runner:name
+ * (corp:+name) changes only that side's sideOff list.
+ */
+export function applyPlanOff(list: string) {
+  for (const key of list.split(',').filter(Boolean)) {
+    const m = key.match(/^(corp|runner):(.*)$/);
+    if (!m) {
+      tuning.plan = planWith(tuning.plan, [key]);
+      continue;
+    }
+    const side = m[1] as SideCode;
+    const name = m[2];
+    switchKey(name.replace(/^\+/, ''));
+    sideOff[side] = name.startsWith('+') ? sideOff[side].filter(k => k !== name.slice(1)) : [...sideOff[side], name];
+  }
+}
+
+// The deciding side and its plan live in the pricing context (pricing.ts)
+export { actingSide, asSide } from './pricing';
+
+/** 0 for nothing, about 0.5 for a few cards' worth, approaching 1 for a deck built on it. */
+const sat = (x: number) => (x <= 0 ? 0 : x / (x + 4));
+
+export interface Profile {
+  /** How much of each theme the side's cards do (enablers), deck included. */
+  supply: Record<Theme, number>;
+  /** How much the side's cards reward each theme (payoffs), deck included. */
+  demand: Record<Theme, number>;
+}
+
+const empty = (): Record<Theme, number> => Object.fromEntries(THEMES.map(t => [t, 0])) as Record<Theme, number>;
+
+function add(profile: Profile, card: CardInstance, weight: number) {
+  const { gives, wants } = cardSynergy(cardDef(card));
+  for (const [t, w] of Object.entries(gives ?? {})) profile.supply[t as Theme] += w * weight;
+  for (const [t, w] of Object.entries(wants ?? {})) profile.demand[t as Theme] += w * weight;
+}
+
+const blank = (): Profile => ({ supply: empty(), demand: empty() });
+
+const corpInstalled = (state: GameState) => Object.values(state.corp.servers).flatMap(s => [...s.root, ...s.ice]);
+const runnerInstalled = (state: GameState) => {
+  const rig = [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources];
+  return [...rig, ...rig.flatMap(c => c.hostedCards ?? [])];
+};
+
+/**
+ * `side`'s own profile in this position: each card weighted by where it is, the entries synergyIdentity (the identity),
+ * synergyLive (in hand or installed) and synergyDeck (still in the deck).
+ */
+function buildOwn(state: GameState, side: SideCode): Profile {
+  const p = blank();
+  const [identity, hand, installed, deck] =
+    side === 'corp'
+      ? [state.corp.identity, state.corp.hq, corpInstalled(state), state.corp.rd]
+      : [state.runner.identity, state.runner.grip, runnerInstalled(state), state.runner.stack];
+  const live = P(K.synergyLive);
+  add(p, identity, P(K.synergyIdentity));
+  for (const c of installed) add(p, c, live);
+  for (const c of hand) add(p, c, live);
+  for (const c of deck) add(p, c, P(K.synergyDeck));
+  return p;
+}
+
+/** Profiles by the table their weights came from (the frame's table), side and position. */
+let ownCache = new WeakMap<Table, Record<SideCode, WeakMap<GameState, Profile>>>();
+/** Empties the profiles (between games of a training run: scripts/cache-clears.ts). */
+export const clearOwnCache = (): void => {
+  ownCache = new WeakMap();
+};
+
+/** `side`'s own deck profile in this position. */
+export function deckProfile(state: GameState, side: SideCode): Profile {
+  const table = pricing().table;
+  let byTable = ownCache.get(table);
+  if (!byTable) ownCache.set(table, (byTable = { corp: new WeakMap(), runner: new WeakMap() }));
+  let p = byTable[side].get(state);
+  if (p && ownAudit.on) {
+    // The audit (test-only): a profile served from the map, worked out again in the asking frame
+    ownAudit.checked++;
+    if (JSON.stringify(buildOwn(state, side)) !== JSON.stringify(p)) ownAudit.mismatches++;
+  }
+  if (!p) byTable[side].set(state, (p = buildOwn(state, side)));
+  return p;
+}
+/** On-hit audit of deckProfile's map (test-only: scripts/learn/proofs). */
+export const ownAudit = { on: false, checked: 0, mismatches: 0 };
+
+/** Extra reason to keep a Runner card in hand: how well it fits the deck's plan (0 to about 1). */
+export function keepBonus(state: GameState, card: CardInstance): number {
+  const side = cardDef(card).side_code as SideCode;
+  // The Runner's only: the Corp's hand-keeping lost its batch; docs/ai-history.md tuning.keep
+  if (side === 'corp') return 0;
+  const own = deckProfile(state, side);
+  const syn = cardSynergy(cardDef(card));
+  let v = 0;
+  for (const [t, w] of Object.entries(syn.gives ?? {})) v += (w ?? 0) * sat(own.demand[t as Theme] - (syn.wants?.[t as Theme] ?? 0) * P(K.synergyLive));
+  for (const [t, w] of Object.entries(syn.wants ?? {})) v += (w ?? 0) * sat(own.supply[t as Theme] - (syn.gives?.[t as Theme] ?? 0) * P(K.synergyLive));
+  return Math.min(1, v);
+}
