@@ -45,7 +45,7 @@ import { K } from './params';
  *  - RUNNER_PACE, the Runner's: what this Runner does in self-play. It prices its own cards by its own habits.
  *  - PACE, the Corp's (and the read outside a decision): it guards against people too, who run HQ more than this Runner
  *    does, most of all an HQ with no ice. One average can't say that, so the Runner's row is not the Corp's: read by the
- *    Corp, it takes ice off HQ. The Corp's own count is by server and whether ice stands there.
+ *    Corp, it takes ice off HQ.
  * Re-measure RUNNER_PACE after every big Runner change.
  */
 export const PACE = {
