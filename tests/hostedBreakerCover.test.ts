@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
-import { breakerTypesNow, coverageWorth, iceToOpen, oneIceShares, rigCoverage } from '../src/ai/evaluate';
+import { breakerTypesNow, coverageWorth, digValue, iceToOpen, oneIceHost, oneIceShares, rigCoverage } from '../src/ai/evaluate';
 import { inDecision } from '../src/ai/handValues';
 import { createCardInstance, type CardInstance, type GameState } from '../src/core';
 import { installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 
 // Umbrella "can only interface with ice hosting a trojan program" (runFacts.breaker.worksOnIceHosting): it covers the ice
 // the Runner's trojans can open, on ice, in the grip and by the chance they are drawn, and nothing with none at hand.
-const C = { umbrella: '34027', chromatophores: '35030', pichacao: '34025', propeller: '33027', revolver: '33018', palisade: '30072', whitespace: '30074', lycian: '34100', slap: '34026', cleaver: '30006', filler: '30030' };
+const C = { umbrella: '34027', chromatophores: '35030', pichacao: '34025', propeller: '33027', revolver: '33018', palisade: '30072', whitespace: '30074', lycian: '34100', buzzsaw: '30005', slap: '34026', cleaver: '30006', filler: '30030' };
 
 /** Ice rezzed on HQ, R&D, Archives in the order given; the Runner's grip as named and its stack without a trojan. */
 function board(ice: string[], grip: string[] = [], stack: string[] = []): GameState {
@@ -90,6 +90,22 @@ describe('a breaker that needs another program on the ice covers what those prog
     const oneIce = (s: GameState) => oneIceShares(s, s.runner.rig.programs);
     expect(oneIce(at(C.slap, C.chromatophores))).toEqual(oneIce(at(C.slap)));
     expect([...oneIce(at(C.slap)).keys()]).toEqual(['barrier']);
+  });
+
+  it('nor does it make the Runner dig for the other kinds, or send a Slap Vandal in hand to that barrier', () => {
+    // The stack holds a code gate breaker; the only ice is a barrier
+    const dig = (...on: string[]) => {
+      const s = board([C.palisade], [], [C.cleaver, C.buzzsaw, C.buzzsaw]);
+      for (const code of on) trojanOn(s, code, 'hq');
+      return inDecision(s, 'runner', () => digValue(s, 'runner'));
+    };
+    expect(dig()).toBeGreaterThan(0);
+    expect(dig(C.chromatophores)).toBeCloseTo(dig(), 9);
+    // The rig opens barriers for good: the code gate is the ice it has no breaker for
+    const s = board([C.palisade, C.whitespace]);
+    installProgramForTest(s, C.cleaver);
+    trojanOn(s, C.chromatophores, 'hq');
+    expect(oneIceHost(s, createCardInstance(s, C.slap))?.cardCode).toBe(C.whitespace);
   });
 
   it('a subtype the Corp chose as it rezzed the ice counts: Lycian Multi-Munition is each kind it was made', () => {

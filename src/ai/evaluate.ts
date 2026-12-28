@@ -90,10 +90,10 @@ export function digValue(state: GameState, side: SideCode): number {
   const scoring = remotes.some(s => s.root.some(c => !c.isRezzed && c.advancementCounters > 0));
   const corpAt = progress(state, 'corp');
   const pressure = (corpAt >= 5 ? 1 : corpAt >= 3 ? 0.5 : 0) + (scoring ? 0.5 : 0);
-  // Ice types the Corp has shown that nothing installed or in the grip breaks
+  // Ice types the Corp has shown that nothing installed or in the grip breaks, by the subtypes the ice has by itself (as iceToOpen)
   const covered = rigCoverage(state, [...runner.rig.programs, ...runner.grip], runner.grip);
   if (covered.anyBreakers === 0) {
-    const faced = new Set(Object.values(state.corp.servers).flatMap(s => s.ice.filter(i => i.isRezzed).flatMap(i => iceSubtypes(i, state))));
+    const faced = new Set(Object.values(state.corp.servers).flatMap(s => s.ice.filter(i => i.isRezzed).flatMap(i => iceSubtypes(i))));
     for (const type of ICE_TYPES) {
       if (!faced.has(type) || covered.covered.has(type) || (covered.shares.get(type) ?? 0) >= 1) continue;
       value += Math.min(1.2, 3 * odds(runner.stack, c => { const b = breakerTypesNow(state, c); return b === 'any' || !!b?.includes(type); }) * (1 + pressure));
@@ -274,7 +274,7 @@ const hostedSharesOnce = (state: GameState, card: CardInstance, covered: Readonl
 
 /**
  * The rezzed ice a one-ice breaker works on: its host once installed. Else, of the rezzed ice that hosts none yet (it is
- * installed on a piece of ice), the first with a subtype no other installed breaker covers for good (an AI or one-use
+ * installed on a piece of ice), the first with a subtype of its own no other installed breaker covers for good (an AI or one-use
  * breaker does not), or the first with none such. None on facedown ice: which subtypes it will have there is not known.
  */
 export function oneIceHost(state: GameState, card: CardInstance): CardInstance | undefined {
@@ -285,7 +285,7 @@ export function oneIceHost(state: GameState, card: CardInstance): CardInstance |
   const free = up.filter(i => !taken.has(i.instanceId));
   const lasting = programs.filter(p => !oneIceBreaker(p) && !isOneUse(p)).map(p => breakerTypesNow(state, p));
   const covered = new Set(lasting.flatMap(t => (t && t !== 'any' ? t : [])));
-  return free.find(i => iceSubtypes(i, state).some(t => !covered.has(t))) ?? free[0];
+  return free.find(i => iceSubtypes(i).some(t => !covered.has(t))) ?? free[0];
 }
 
 /**
