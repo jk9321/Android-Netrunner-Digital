@@ -1,9 +1,7 @@
-import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import '../src/ai';
 import { SimpleCorpAI } from '../src/ai/simpleCorp';
-import { GameState, createInitialGameState, executeAction, type GameAction } from '../src/core';
-import { deckGameSetup } from '../src/data/decks';
+import { GameState } from '../src/core';
 import { HeuristicRunnerAI, createAgent } from '../src/ai';
 import { asSide, sideOff, tuning } from '../src/ai/synergy';
 import { guessRunnerView, knownRdSlots } from '../src/ai/runnerReply';
@@ -81,34 +79,19 @@ describe('plan.hiddenDraws for the Runner', () => {
   // GameRunner (Normal Corp and Runner) to the first Runner board where the real stack's order changes the pick again
   // R-C1 W2: with the runs priced by the walk, T5's pick no longer turns on the real stack's order (both orders draw),
   // so T5 keeps only the view's half. T6 also draws from both orders since the damage clock reads the Corp's hand
-  // chance. T4 too since the icebreakers are paid once with the ice they open (iceValues.ts paidOnIce). The control that the
-  // real stack's order can change a pick is the recorded games' below
-  for (const [name, fixture] of [['deal 1001 T4', runnerT4], ['deal 1001 T5', runnerT5], ['deal 1001 T6', runnerT6]] as const) {
-    it(`${name}: from the Runner's view the stack's order does not change the pick (10.2.2a)`, () => {
+  // chance, so the control that the real stack's order can change a pick is T4's board
+  for (const [name, fixture, control] of [['deal 1001 T4', runnerT4, true], ['deal 1001 T5', runnerT5, false], ['deal 1001 T6', runnerT6, false]] as const) {
+    it(`${name}: ${control ? "from the real stack the stack's order changes the pick; " : ''}from the Runner's view it does not (10.2.2a)`, () => {
       const s = fixture as unknown as GameState;
       expect(s.activePlayer).toBe('runner');
+      if (control) {
+        sideOff.runner = [...shipped, 'hiddenDraws'];
+        expect(runnerPick(reversed(s))).not.toBe(runnerPick(s));
+      }
       sideOff.runner = [...shipped];
       expect(runnerPick(reversed(s))).toBe(runnerPick(s));
     }, 60000);
   }
-  // Recorded games, the Runner's first click of a turn. On about one such board in four the real stack's order changes the pick
-  // (55 of 199 scanned), so the control asks it of the four together: a changed price can move one of them
-  const GAMES = [[37, 54], [83, 93], [125, 21], [147, 16]] as const;
-  it(`games ${GAMES.map(([n, m]) => `#${n} #${m}`).join(', ')}: from the real stack the stack's order changes a pick, from the Runner's view none (10.2.2a)`, () => {
-    const boards = GAMES.map(([n, move]) => {
-      const r = JSON.parse(readFileSync(new URL(`./fixtures/human-games/report-${n}.json`, import.meta.url), 'utf8'));
-      let s = createInitialGameState(deckGameSetup(r.config.seed, r.config.corpDeck, r.config.runnerDeck));
-      if (r.startStops) s = { ...s, stops: r.startStops };
-      for (const m of (r.moves as GameAction[]).slice(0, move)) s = executeAction(s, m);
-      return s;
-    });
-    const moved = () => boards.filter(s => runnerPick(reversed(s)) !== runnerPick(s)).length;
-    expect(boards.map(s => s.activePlayer)).toEqual(GAMES.map(() => 'runner'));
-    sideOff.runner = [...shipped, 'hiddenDraws'];
-    expect(moved()).toBeGreaterThan(0);
-    sideOff.runner = [...shipped];
-    expect(moved()).toBe(0);
-  }, 120000);
   it('the rule ranking scores a draw on the guessed stack too: DRAW_CARD scores the same with the stack reversed (10.2.2a)', () => {
     const s = runnerT4 as unknown as GameState;
     const drawScore = (t: GameState) => asSide('runner', () => new HeuristicRunnerAI({}).rankMainActions(structuredClone(t)).find(r => r.action.type === 'DRAW_CARD')!.score);

@@ -6,7 +6,7 @@ import { Agent, FreeActionGuard, HeuristicOptions, ScoredAction } from './agent'
 import { digValue, evaluate } from './evaluate';
 import { answerPrompt, runEventOptions } from './prompts';
 import { simulate } from './promptOutcome';
-import { PlanMemory, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
+import { PlanMemory, type PlannerAI, planTurn, plannerOn, runnerDecisionView } from './turnPlanner';
 import { runnerUnknownSlots } from './runnerReply';
 import { NOTHING, RunnerMemory } from './runs';
 import { abilityBreachWorth } from './breachWorth';
@@ -16,10 +16,11 @@ import { CARDS, abilityBreachOf } from './cards';
 import { RunnerContext, runnerDecide, runnerOffTurn } from './runner/core';
 import { RUNNER_TERMS } from './runner/terms';
 import { clickOrder, withClicks } from './bestClick';
-import { honestPromptAnswer } from './runner/prompt';
+import { honestPromptAnswer, honestPromptView } from './runner/prompt';
 import { type RunAsk, type RunRow, bestLine, rankRunRows, runOutcome, runRow } from './runner/read';
 import type { LineHolder } from './runner/inRun';
 import { heldStealAnswer, stealLines } from './runner/stealLine';
+import { searchAnswer } from './runner/searchLine';
 // The Runner's walk readers for prompts.ts and the card entries (runnerPorts.ts), filled as runner/ports.ts loads
 import './runner/ports';
 import { K } from './params';
@@ -170,20 +171,25 @@ export class HeuristicRunnerAI implements Agent {
     this.freeActions.played(action);
   }
 
-  /** The whole-turn planner's pick (plan.turnPlanner), its playouts by a fresh copy of this AI with what it has seen. */
+  /** The whole-turn planner's pick (plan.turnPlanner). */
   private plan(state: GameState, ranked: ScoredAction[]): GameAction | null {
+    return planTurn(state, 'runner', ranked, { ...this.rollout(), memory: this.planMemory, steal: stealLines(this.planMemory, this.memory) });
+  }
+
+  /** The planner's playouts: by a fresh copy of this AI with what it has seen. */
+  private rollout(): PlannerAI {
     const rollout = new HeuristicRunnerAI({ planner: false });
     rollout.memory = new Map(this.memory);
     const options = { memory: this.memory };
-    return planTurn(
-      state,
-      'runner',
-      ranked,
-      { rank: s => rollout.rankMainActions(s), answer: s => rollout.chooseAction(s), runOutcome: (s, id, code, onto) => {
+    return {
+      rank: s => rollout.rankMainActions(s),
+      answer: s => rollout.chooseAction(s),
+      runOutcome: (s, id, code, onto) => {
         const asked = code && onto ? paidBoard(s, onto) : s;
         return runOutcome(asked, id, code ? { ...runEventOptions(code, asked, id), ...options } : options, onto);
-      }, memory: this.planMemory, known: this.memory, steal: stealLines(this.planMemory, this.memory) },
-    );
+      },
+      known: this.memory,
+    };
   }
 
   /** Main-phase actions, best first, with this AI's score for each (the search AI starts from these). */
@@ -258,7 +264,9 @@ export class HeuristicRunnerAI implements Agent {
     const view = this.ownView(state);
     if (view === state) return answerPrompt(state, 'runner', this.memory);
     const ports = { view, slots: (s: GameState) => runnerUnknownSlots(s, this.memory), memory: this.memory, answer: (s: GameState) => answerPrompt(s, 'runner', this.memory) };
-    return honestPromptAnswer(state, ports).action;
+    const own = honestPromptAnswer(state, ports).action;
+    // A search on its own turn: another answer where it opens a run the own answer's turn doesn't make
+    return this.planner && plannerOn('runner') && !state.activeRun ? searchAnswer(state, honestPromptView(state, ports).view, own, this.rollout(), this.planMemory) : own;
   }
 
   /**

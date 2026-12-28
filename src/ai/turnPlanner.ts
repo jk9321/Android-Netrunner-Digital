@@ -11,6 +11,7 @@ import { note, tally } from './diagnostics';
 import { noteSwallowed } from './stepCounts';
 import { builtBoard } from './boards';
 import type { HeldSteal, StealLines } from './runner/stealLine';
+import type { HeldSearch } from './runner/searchLine';
 import { certainHandCards } from '../core/engine/helpers';
 import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, corpKnownRdSlots, decisionBudget, guessHidden, guessRunnerView, sampledReply } from './runnerReply';
 import { corpSeenGrip, plannerCandidates } from './oracle';
@@ -127,6 +128,8 @@ export interface PlanMemory {
   line: Line;
   /** The Runner's steal line of this turn (runner/stealLine.ts). */
   steal?: HeldSteal;
+  /** The next answer of a search the Runner has begun (runner/searchLine.ts). */
+  search?: HeldSearch;
 }
 
 export const plannerOn = (side: SideCode): boolean => side === 'runner' && plan().turnPlanner.runner;
@@ -254,8 +257,8 @@ function finishStep(state: GameState, ranked: ScoredAction[]): ScoredAction | un
  * how the continuation picks its actions ('hold': it installs no agenda from HQ this turn). The reply, if any, is one
  * call with its default samples (planTurn's own lines take theirs from the decision's budget instead, replyRounds).
  */
-export function playout(start: GameState, side: SideCode, first: GameAction, ai: PlannerAI, line: Line = [], ends?: Ends, mode: LineMode = 'rule'): number {
-  const played = playLine(start, side, first, ai, line, ends, mode);
+export function playout(start: GameState, side: SideCode, first: GameAction, ai: PlannerAI, line: Line = [], ends?: Ends, mode: LineMode = 'rule', stop?: () => boolean): number {
+  const played = playLine(start, side, first, ai, line, ends, mode, stop);
   if (!played) return -Infinity;
   const { state, bonus, leaf } = played;
   if (ai.reply && !state.winner) {
