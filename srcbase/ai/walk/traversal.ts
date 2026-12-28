@@ -61,6 +61,10 @@ export function rigReadsOf(board: WalkBoard, targets: SearchTarget[], counted: n
   }
   for (const c of board.bypasses) out.add(c.idx);
   for (const c of board.breakCards ?? []) out.add(c.idx);
+  for (const c of board.kept ?? []) {
+    out.add(c.idx);
+    for (const use of Object.values(c.ice)) if (use.trash !== undefined) out.add(use.trash);
+  }
   for (const c of [...(board.iceTrashers?.crews ?? []), ...(board.iceTrashers?.charms ?? [])]) out.add(c.idx);
   for (const b of board.runBegins) {
     out.add(b.idx);
@@ -335,6 +339,12 @@ export interface WalkBoard {
    * Boomerang), `afterFirst` once a subroutine was broken this encounter, `ice` only on that ice. Absent: none.
    */
   breakCards?: { idx: number; per: number; pay: 'counter' | 'trash'; afterFirst?: true; ice?: string }[];
+  /**
+   * The rig's cards kept to fetch a program (keptInstall.ts keptUse), by rig index: for each ice they open, the credits of
+   * the fetch and the break of every subroutine, the program fetched and the installed one trashed for it. The card is
+   * gone after one ice; the fetched program is not read on the ice further in (a named approximation). Absent: none.
+   */
+  kept?: { idx: number; ice: Record<string, { credits: number; program: string; trash?: number }> }[];
   /**
    * The rig's cards that place a power counter on themselves when they fully break an ice (RunFacts.fullBreakGains:
    * Curupira; Lobisomem on a code gate, `subtype`), by rig index. Fully: every subroutine of the encounter broken by
@@ -846,6 +856,8 @@ export type LineStep =
   | { kind: 'bypass'; ice: string; card: number | 'run'; mode: number }
   | { kind: 'toll'; ice: string; answer: 'toll' | 'tags' | 'net' | 'clicks' | 'credits' }
   | { kind: 'break'; ice: string; broken: number[]; botulus: number; clicks: number; self: number; plan?: { key: string; i: number }; lowers?: number; byCards?: number }
+  /** The kept card `card` (WalkBoard.kept), `trash` trashed with it, fetches `program` and every open subroutine is broken with it. */
+  | { kind: 'fetch'; ice: string; card: number; program: string; trash?: number }
   | { kind: 'unless'; ice: string; sub: number; answer: 'pay' | 'net' | 'jack' | 'trash' | 'click'; idx?: number }
   /** A trace subroutine's answer (10.8.6d): `pay`, the least that beats the trace; else nothing spent. */
   | { kind: 'trace'; ice: string; sub: number; pay: boolean }
@@ -1756,11 +1768,26 @@ export class Traversal<V, S extends WalkState = WalkState> {
     return best;
   }
 
+  /** The ways past the ice with a kept card (WalkBoard.kept): its credits paid, the card and what it trashes gone, no subroutine left to resolve. */
+  private fetchPast(ws: S, ice: SearchIce, types: string[], next: (w: S) => V, at: Step, from: V): V {
+    let best = from;
+    for (const c of this.board.kept ?? []) {
+      const use = c.ice[ice.id];
+      if (!use || ws.gone.includes(c.idx) || (use.trash !== undefined && ws.gone.includes(use.trash))) continue;
+      if (this.atFloor(best)) return best;
+      const gone = this.taken(ws.gone, use.trash === undefined ? [c.idx] : [c.idx, use.trash]);
+      const v = this.pay({ ...ws, gone }, use.credits, w => this.resolve(w, ice, types, [], 0, next, at));
+      best = this.r.runner(best, this.st ? this.r.step!({ kind: 'fetch', ice: ice.id, card: c.idx, program: use.program, ...(use.trash === undefined ? {} : { trash: use.trash }) }, v) : v);
+    }
+    return best;
+  }
+
   /** The Runner's choice of the subroutines to break and how (a plan, Botulus's counters, the ice's own ability). */
   private breaks(ws: S, ice: SearchIce, types: string[], next: (w: S) => V, at: Step): V {
     const subs = ice.subs;
     // Trashing the ice is a way past it while its subroutines are open to break (6.9.3b)
     let best = ice.resolving || !this.board.iceTrashers ? this.r.fail : this.trashIce(ws, ice, next, 0);
+    if (!ice.resolving) best = this.fetchPast(ws, ice, types, next, at, best);
     // An inert subroutine resolves to nothing (breaking it never helps): left out of the choice and of the resolution
     // (row 2, the reading's cut)
     // A Corp draw that moves HQ before a read resolves (it is open), and is the Runner's to break unless the walk
