@@ -25,9 +25,11 @@
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { subroutineFacts, subroutineRow, subroutineRowsFor } from '../src/ai/subroutineCosts';
+import { inDecision } from '../src/ai/handValues';
+import { BLOCK, subroutineBlocks, subroutineCost, subroutineFacts, subroutineRow, subroutineRowsFor } from '../src/ai/subroutineCosts';
 import { labelSet } from '../scripts/runner-rework/s/labels';
 import { FACTS_FILE, GRID_FILE, gridHashes } from '../scripts/runner-rework/s/fixtures';
+import { installProgramForTest, newGame, startRunnerTurn } from './helpers';
 
 const labels = labelSet();
 
@@ -60,6 +62,8 @@ const FAULT_LABELS: Record<string, string> = {
   'Give the Runner 1 tag unless they pay 3 credits.': "R-389: paysOr's rule (the cheaper of 3 credits and the tag; the tag below 3 credits), not always the 3 credits",
   // R-396: an agenda's damage as it is scored counts on the damage clock only when the Corp can score it (the grid's
   // boards advance nothing), so core damage, priced off the clock, is cheaper
+  'Trash 1 installed program or end the run.': 'R-128: the Corp chooses (1.14.5), so it is the end with programs installed too',
+  'Trash 1 installed resource or end the run.': 'R-128: the Corp chooses (1.14.5), so it is the end with programs installed too',
   'Do 1 core damage.': 'R-396: core damage reads a clock without the unscorable agenda threat',
   'If the Runner is tagged, do 1 core damage.': 'R-396: core damage reads a clock without the unscorable agenda threat',
   'Do 2 core damage.': 'R-396: core damage reads a clock without the unscorable agenda threat',
@@ -112,4 +116,20 @@ describe("the facts and the prices are the base's (S bar 3, step 0's grid)", () 
     // A fault label that no longer moves is a fault that no longer fires on the grid: say so here
     expect(Object.keys(FAULT_LABELS).filter(l => !moved.includes(l))).toEqual([]);
   }, 30_000); // hashes every grid cell three ways: about 3 s locally, past 5 s on loaded CI runners
+});
+
+// Ballista and Biawak. The Corp makes the choices of its ice's subroutines (1.14.5), so it can end the run whatever is installed.
+describe('"Trash 1 installed ... or end the run" stands at the end of the run', () => {
+  it('with no program, with one, and with a program and no resource', () => {
+    for (const programs of [[], ['30006'], ['30006', '30008']]) {
+      const s = newGame(7);
+      startRunnerTurn(s);
+      programs.forEach(code => installProgramForTest(s, code));
+      expect(s.runner.rig.resources).toEqual([]);
+      for (const label of ['Trash 1 installed program or end the run.', 'Trash 1 installed resource or end the run.']) {
+        expect(inDecision(s, 'runner', () => subroutineCost(s, label)), `${programs.length} programs`).toBe(BLOCK);
+        expect(inDecision(s, 'runner', () => subroutineBlocks(s, label))).toBe(true);
+      }
+    }
+  });
 });
