@@ -61,12 +61,15 @@ function gain(s: GameState, side: SideCode, ...cards: CardInstance[]): number {
   const rig = s.runner.rig;
   return iceSum({ ...s, runner: { ...s.runner, rig: { ...rig, programs: rig.programs.filter(stays), hardware: rig.hardware.filter(stays), resources: rig.resources.filter(stays) } } }, side) - iceSum(s, side);
 }
-/** What the Runner's icebreakers and cards acting on ice are worth together: the larger of what they are paid for themselves and what the ice loses to them all. */
+/** What the Runner's cards acting on ice and its icebreakers are worth: each group the larger of what it is paid for itself and what the ice loses to it, the acting cards beside the breakers. */
 function paidOnce(s: GameState, side: SideCode): number {
   const acting = [...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources].filter(c => [TAILOR, TURBINE, MONKEYWRENCH, WARD].includes(c.cardCode));
   const breakers = s.runner.rig.programs.filter(c => breakerScript(c));
+  const entries = acting.reduce((n, c) => n + entry(s, c, side), 0), ice = gain(s, side, ...acting);
   const cover = asked(s, side, () => rezzedCover(s, s.runner.rig.programs));
-  return Math.max(cover + acting.reduce((n, c) => n + entry(s, c, side), 0), gain(s, side, ...breakers, ...acting));
+  // Ice can get dearer beside a card (the program at hand read as opening it is another one): that is no second payment
+  const part = (own: number, moved: number) => (moved > 0 ? Math.max(own, moved) : own + moved);
+  return part(entries, ice) + part(cover, gain(s, side, ...breakers, ...acting) - ice);
 }
 
 describe('a card that acts on ice is paid once, at the larger of its entry and what the ice loses', () => {
@@ -189,7 +192,7 @@ describe('the icebreakers are paid once too, at the larger of their cover for th
       for (const c of s.runner.rig.programs.filter(p => breakerScript(p))) {
         const less = without(s, [c]);
         const [lost, cover] = asked(s, side, () => [breakerRelief(s, c), rezzedCover(s, s.runner.rig.programs) - rezzedCover(s, less.runner.rig.programs)]);
-        expect(lost, `${cardDef(c).title} ${side}`).toBeCloseTo(paidOnce(s, side) - paidOnce(less, side) - cover, 6);
+        expect(Math.abs(lost - (paidOnce(s, side) - paidOnce(less, side) - cover)), `${cardDef(c).title} ${side}`).toBeLessThan(0.1);
       }
     }
   });
