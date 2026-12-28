@@ -2,7 +2,7 @@ import { cardDef, type GameState } from '../../core';
 import { installedRunnerCards } from '../../core/engine/damage';
 import { serverOf } from '../../core/scripts/cardHelpers';
 import { clickRate, cardRate, perTurn } from '../valueModel';
-import { accessWorth, PACE, rootRunShare, turnsToUpkeep } from '../effectValues';
+import { accessWorth, pace, rootRunShare, turnsToUpkeep } from '../effectValues';
 import { handSlotGain, damageAfterClock, damageCardsAfterClock, damageEachTurn, damageWorth, ranSuccessfully } from '../damageClock';
 import { bestOfRdWorth } from '../accessPrices';
 import { tagCost } from '../subroutineCosts';
@@ -44,14 +44,14 @@ export const DOWNFALL: Record<string, CardAI> = {
     mulliganKeep: true,
     synergy: { gives: { trash: 1, econ: 0.5 } },
     value: { rig: 2 },
-    runner: state => perTurn(state, PACE.paidTrashes * 2, 'runner'),
+    runner: state => perTurn(state, pace().paidTrashes * 2, 'runner'),
     runFacts: { trashReward: { on: 'corpCard', firstEachTurn: true, credits: 1 } },
   },
   // Chisel: host ice -1 strength a hosted virus counter (the engine's strength), trashed at 0 or less as it is met
   '26003': {
     synergy: { gives: { virus: 1, trash: 1 } },
     value: { rig: 1.5 },
-    runner: state => perTurn(state, PACE.runs * ICE_MET, 'runner'),
+    runner: state => perTurn(state, pace().runs * ICE_MET, 'runner'),
     counters: { virus: () => 1 }, // A strength the breakers need not buy
   },
   // Stargate: once a turn, [click]: run R&D; on success, 1 of the top 3 trashed instead of a breach
@@ -59,7 +59,7 @@ export const DOWNFALL: Record<string, CardAI> = {
     takesFromRd: true,
     synergy: { gives: { runs: 1, rd: 1, denial: 1 }, when: ['successfulRun'] },
     value: { rig: 2 },
-    runner: state => perTurn(state, PACE.rdShare * accessWorth(state, 'rd'), 'runner'),
+    runner: state => perTurn(state, pace().rdShare * accessWorth(state, 'rd'), 'runner'),
     run: (state?: GameState): RunOptions => ({ noBreach: true, successBonus: state ? accessWorth(state, 'rd') : 1 }),
   },
   // Utae (icebreaker): its breaks are the engine's (a 1-credit break and an X-credit break once a run)
@@ -70,14 +70,14 @@ export const DOWNFALL: Record<string, CardAI> = {
     takesFromRd: true,
     synergy: { gives: { hq: 1, rd: 1, denial: 0.5 } },
     value: { rig: 1.5 },
-    runner: state => 2 * accessWorth(state, 'any') * PACE.success,
+    runner: state => 2 * accessWorth(state, 'any') * pace().success,
   },
   // Fencer Fueno: a credit as a turn begins and on each steal, spent after a successful run (the engine's
   // paysAfterSuccessOnly); 3 or more at turn end cost 1 or the card
   '26007': {
     synergy: { gives: { econ: 1, trash: 0.5 }, when: ['successfulRun'] },
     value: { rig: 1.5 },
-    runner: (state, _code, card) => perTurn(state, PACE.runs * PACE.success, 'runner', 0, turnsToUpkeep(card)),
+    runner: (state, _code, card) => perTurn(state, pace().runs * pace().success, 'runner', 0, turnsToUpkeep(card)),
     counters: { credit: () => 0.9 }, // Run credits
   },
   // The Nihilist: 2 virus counters on the first virus install each turn; 2 counters spent as a turn begins draw 2 unless
@@ -115,14 +115,14 @@ export const DOWNFALL: Record<string, CardAI> = {
   '26014': {
     synergy: { gives: { runs: 0.5 }, wants: { hq: 1 }, when: ['successfulRun'] },
     value: { rig: 1 },
-    runner: () => PACE.hqShare * PACE.success * clickRate(),
+    runner: () => pace().hqShare * pace().success * clickRate(),
   },
   // Masterwork (v37): +1 MU; a draw on the first hardware install each turn; a hardware install as a run begins, 1 more
   '26015': {
     takesFromRd: true,
     synergy: { gives: { draw: 0.5, install: 1 } },
     value: { rig: 2 },
-    runner: state => perTurn(state, SOME_TURNS * PACE.drawTurns * cardRate(state, 'runner', 'later'), 'runner'),
+    runner: state => perTurn(state, SOME_TURNS * pace().drawTurns * cardRate(state, 'runner', 'later'), 'runner'),
   },
   // Bukhgalter (icebreaker): 2 credits the first time each turn it fully breaks an ice
   '26016': { mulliganKeep: true, synergy: { gives: { breakers: 1, econ: 0.5 } } },
@@ -131,7 +131,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   '26017': {
     synergy: { gives: { denial: 1 }, wants: { runs: 1 } },
     value: { rig: 1 },
-    runner: state => perTurn(state, SOME_TURNS * PACE.runs, 'runner') - tagCost(state) / Math.max(1, PACE.runs * 4),
+    runner: state => perTurn(state, SOME_TURNS * pace().runs, 'runner') - tagCost(state) / Math.max(1, pace().runs * 4),
     counters: { power: () => 0.5 }, // A strength of the ice it can derez
   },
   // The Class Act: draw 4 at the end of the discard phase of the turn it is installed; a look at more cards on each
@@ -243,14 +243,14 @@ export const DOWNFALL: Record<string, CardAI> = {
     corp: (_state, _code, { cost, slot }) => {
       // A counter makes each run on its server cost a click and a credit more until the Corp's next turn: on the runs its
       // server draws (slot.share), else a remote's and the mean of HQ's and R&D's
-      const tax = PACE.runs * (clickRate() + 1);
-      const remote = Math.max(0.3, (slot?.share ?? PACE.remoteShare) * tax - clickRate() - cost);
-      const central = Math.max(0.3, (slot?.share ?? (PACE.hqShare + PACE.rdShare) * 0.5) * tax - clickRate() - cost);
+      const tax = pace().runs * (clickRate() + 1);
+      const remote = Math.max(0.3, (slot?.share ?? pace().remoteShare) * tax - clickRate() - cost);
+      const central = Math.max(0.3, (slot?.share ?? (pace().hqShare + pace().rdShare) * 0.5) * tax - clickRate() - cost);
       return { keep: remote, upgrade: [remote, central] };
     },
     // A click and a credit on each Runner run here before the Corp's next turn: the runs that server draws (the measured
     // shares; a remote's split over the remotes with a card to protect), none with nothing else in its root
-    counters: { power: (state, card) => PACE.runs * rootRunShare(state, card) * (clickRate() + 1) },
+    counters: { power: (state, card) => pace().runs * rootRunShare(state, card) * (clickRate() + 1) },
   },
   // Hyoubu Institute: Absolute Clarity (a credit on the first reveal each turn; [click]: reveal a grip or stack card)
   '26039': { synergy: { gives: { econ: 0.5 } } },
@@ -306,7 +306,7 @@ export const DOWNFALL: Record<string, CardAI> = {
     value: { keep: 1.5, upgrade: [2, 1.5] },
     corp: (_state, _code, { cost }) => {
       // About half the runs here meet the server's ice again, once
-      const once = 0.5 * PACE.runs * clickRate();
+      const once = 0.5 * pace().runs * clickRate();
       const value = Math.max(0.3, once - cost);
       return { keep: value, upgrade: [value, value] };
     },
@@ -328,7 +328,7 @@ export const DOWNFALL: Record<string, CardAI> = {
     turnIncome: { credits: (state, card, most) => (state.activePlayer === 'corp' ? (most ? 3 : 0) : ranSuccessfully(state, serverOf(state, card)?.id ?? '') ? 0 : 3) },
     value: { keep: 2.5, econ: 2.5 },
     corp: (state, _code, { cost, risk }) => {
-      const keep = Math.max(0.3, perTurn(state, 3 * (1 - PACE.remoteShare * PACE.runs * PACE.success), risk) - cost);
+      const keep = Math.max(0.3, perTurn(state, 3 * (1 - pace().remoteShare * pace().runs * pace().success), risk) - cost);
       return { keep, econ: keep };
     },
   },
@@ -337,7 +337,7 @@ export const DOWNFALL: Record<string, CardAI> = {
     synergy: { gives: { econ: 1 } },
     value: { keep: 1.5, econ: 1.5 },
     corp: (state, _code, { cost, risk }) => {
-      const keep = Math.max(0.3, perTurn(state, Math.min(1, PACE.runs), risk) - cost);
+      const keep = Math.max(0.3, perTurn(state, Math.min(1, pace().runs), risk) - cost);
       return { keep, econ: keep };
     },
   },
@@ -396,7 +396,7 @@ export const DOWNFALL: Record<string, CardAI> = {
       const remote = Math.max(0.3, 1 - cost);
       return { keep: remote, upgrade: [remote, remote] };
     },
-    counters: { power: () => 2 * PACE.runs * PACE.remoteShare }, // 2 credits on each run here
+    counters: { power: () => 2 * pace().runs * pace().remoteShare }, // 2 credits on each run here
   },
   // Vulnerability Audit: not scored the turn it is installed (the engine's cannotScoreTurn, read by winNow.ts)
   '26063': { synergy: { gives: {} }, noScoreInstallTurn: true },

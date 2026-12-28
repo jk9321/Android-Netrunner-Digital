@@ -529,6 +529,12 @@ export interface CardAI {
    * publicity; RULE-HIDDEN-INFO): 0 when its condition fails; `most` is set on a read of the most the owner can have
    * (knownIncome 'most'). `may`: the owner may decline it (rules 9.2.8e, 9.6.9), so only that read counts it. */
   turnIncome?: { credits: number | ((state: GameState, card: CardInstance, most: boolean) => number); hosted?: true; may?: true };
+  /**
+   * Runner card whose own entry pays for one more access on breaches of a server: the part of it that is one turn's
+   * accesses there, by server. Read where the board charges the Corp for the same accesses of the Runner's next turn by
+   * what it holds (evaluate.ts hqAccessPaid: HQ), so that turn counts once.
+   */
+  accessTurn?: Partial<Record<'hq' | 'rd', (state: GameState) => number>>;
   /** What it does at the points of the Runner's turn the hold count walks (HoldFacts). */
   holdFacts?: HoldFacts;
   /** What it does on a run, as the Runner's run model reads it (RunFacts). */

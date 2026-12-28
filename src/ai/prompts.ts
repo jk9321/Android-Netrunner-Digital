@@ -1,7 +1,7 @@
 import { CardInstance, GameAction, GameState, Prompt, SideCode, activePrompt, cardDef, copyBoard, findCardAnywhere, getCardDefinition, getLegalActions, isLegalAction } from '../core';
 import { CARDS, breachAccessOf, dividendsOf, movesItselfOf } from './cards';
 import { counterWorth } from './counterValues';
-import { PACE } from './effectValues';
+import { pace } from './effectValues';
 import { RunOptions, RunnerMemory } from './runs';
 import { accessAnswer, extraAccessWorth } from './breachWorth';
 import { breachedServer } from './accessPrices';
@@ -81,7 +81,7 @@ function serverOptions(state: GameState, prompt: Prompt): string[] | null {
  * (rules 10.6), or the Corp derezzing ice instead (Kompromat), whichever is cheaper for it.
  */
 export function badPublicityWorth(state: GameState): number {
-  return Math.min(P(K.badPubCap), P(K.badPubRunShare) * PACE.runs * turnsLeft(state));
+  return Math.min(P(K.badPubCap), P(K.badPubRunShare) * pace().runs * turnsLeft(state));
 }
 
 /**

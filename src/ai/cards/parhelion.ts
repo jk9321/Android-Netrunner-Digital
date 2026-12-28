@@ -4,7 +4,7 @@ import { turnKey } from '../../core/engine/helpers';
 import { tsakhiaChosenKey, tsakhiaPending } from '../../core/engine/flags';
 import { runnerPorts } from '../runnerPorts';
 import { cardRate, flatlineWorth, lock, perTurn } from '../valueModel';
-import { accessWorth, counterWorthOf, PACE, runSuccess, sabotageWorth } from '../effectValues';
+import { accessWorth, counterWorthOf, pace, runSuccess, sabotageWorth } from '../effectValues';
 import { handSlotGain, coreStep, damageAfterClock, damageWorth, handSlotTurn, survivesClock } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { turnStartDamage } from './answers';
@@ -172,12 +172,12 @@ export const PARHELION: Record<string, CardAI> = {
       servers: ['rd'],
       counter: 'power',
       most: 3,
-      stock: { placed: state => PACE.runs * PACE.hqShare * runSuccess(state, 'hq'), breaches: state => PACE.runs * PACE.rdShare * runSuccess(state, 'rd') },
+      stock: { placed: state => pace().runs * pace().hqShare * runSuccess(state, 'hq'), breaches: state => pace().runs * pace().rdShare * runSuccess(state, 'rd') },
     },
     synergy: { gives: { rd: 1.5 }, wants: { hq: 1 }, when: ['successfulRun'] },
     value: { rig: 1.5 },
     // A counter on each successful HQ run, each an R&D card
-    runner: (state, code) => perTurn(state, PACE.runs * PACE.hqShare * runSuccess(state, 'hq') * counterWorthOf(state, code, 'power'), 'runner'),
+    runner: (state, code) => perTurn(state, pace().runs * pace().hqShare * runSuccess(state, 'hq') * counterWorthOf(state, code, 'power'), 'runner'),
     counters: { power: state => accessWorth(state, 'rd') }, // One spent: an R&D access (a held one: counterSteps' stock step)
   },
   // Zenit Chip JZ-2MJ
@@ -232,7 +232,7 @@ export const PARHELION: Record<string, CardAI> = {
     synergy: { gives: { econ: 0.5 }, wants: { breakers: 0.5 } },
     value: { rig: 1 },
     // A charge on runs past its host
-    runner: state => perTurn(state, PACE.runs * 0.3, 'runner'),
+    runner: state => perTurn(state, pace().runs * 0.3, 'runner'),
   },
   // Nanuq (icebreaker): removed from the game when an agenda is scored or stolen
   '33088': { synergy: { gives: { breakers: 1 }, when: ['onScore'] } },
@@ -243,7 +243,7 @@ export const PARHELION: Record<string, CardAI> = {
     synergy: { gives: { breakers: 0.5 }, wants: { breakers: 1 } },
     value: { rig: 2 },
     // +2 strength on each non-AI icebreaker: boosting saved on runs
-    runner: state => perTurn(state, PACE.runs * 0.5 * 1.5, 'runner', 0, Infinity, 1, lock()),
+    runner: state => perTurn(state, pace().runs * 0.5 * 1.5, 'runner', 0, Infinity, 1, lock()),
   },
   // World Tree
   '33091': {
@@ -390,7 +390,7 @@ export const PARHELION: Record<string, CardAI> = {
     // is public; which are ice is not read, RULE-HIDDEN-INFO)
     corp: (state, _code, { cost, risk }) => {
       const stock = state.corp.archives.faceDown.length > 0 ? 1 : 0.3;
-      const value = Math.max(0.3, perTurn(state, PACE.runs * 0.5 * 1.5 * stock, risk, 0, 4) - cost);
+      const value = Math.max(0.3, perTurn(state, pace().runs * 0.5 * 1.5 * stock, risk, 0, 4) - cost);
       return { keep: value, upgrade: [value, value] };
     },
   },
@@ -417,7 +417,7 @@ export const PARHELION: Record<string, CardAI> = {
     synergy: { gives: { denial: 1 }, when: ['onScore'] },
     value: { keep: 2 },
     // The Runner's best grip card trashed on each agenda scored or stolen (a chosen card: about two at the card rate)
-    corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, PACE.agendaEvents * 2 * cardRate(state, 'runner', 'now'), risk) - cost) }),
+    corp: (state, _code, { cost, risk }) => ({ keep: Math.max(0.3, perTurn(state, pace().agendaEvents * 2 * cardRate(state, 'runner', 'now'), risk) - cost) }),
   },
   // Klevetnik
   '33116': { synergy: { gives: { ice: 1, denial: 0.5 } }, rezEffect: true },
@@ -479,7 +479,7 @@ export const PARHELION: Record<string, CardAI> = {
     value: { keep: 1.5, upgrade: [1.5, 1.5] },
     // 2 credits each time a card here is trashed (the Runner's trashes, the Corp's ice and asset trashes)
     corp: (state, _code, { cost, risk }) => {
-      const value = Math.max(0.3, perTurn(state, PACE.paidTrashes * 0.5 * 2, risk) + 2 - cost);
+      const value = Math.max(0.3, perTurn(state, pace().paidTrashes * 0.5 * 2, risk) + 2 - cost);
       return { keep: value, upgrade: [value, value] };
     },
   },
