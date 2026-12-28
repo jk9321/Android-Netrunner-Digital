@@ -601,6 +601,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { hq: 1, rd: 1 }, wants: { tags: 1.5 }, when: ['threat'] },
     value: { rig: 2 },
     // One more card on each HQ or R&D breach while tagged
+    accessTurn: { hq: state => pace().runs * pace().hqShare * runSuccess(state, 'hq') * tagged(state) * accessWorth(state, 'any') },
     runner: state => perTurn(state, pace().runs * centralSuccess(state) * tagged(state) * accessWorth(state, 'any'), 'runner', 0, Infinity, 1, lock()),
   },
   // Meeting of Minds
