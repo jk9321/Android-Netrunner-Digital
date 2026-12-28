@@ -23,8 +23,8 @@ export function breakerScript(card: CardInstance): BreakerScript | undefined {
 }
 
 /**
- * The ice's subtypes: with `state`, every one it has now, incl. those the Runner's programs give it (a hosted Chromatophores,
- * Pelangi for the encounter); without, only those it has by itself, printed or chosen as it was rezzed.
+ * The ice's subtypes: with `state`, every one it has now, those the Runner's programs give it among them (a hosted
+ * Chromatophores, Pelangi for the encounter); without, only those it has by itself, printed or chosen as it was rezzed.
  */
 export function iceSubtypes(ice: CardInstance, state?: GameState): IceSubtype[] {
   const granted: string[] = state
