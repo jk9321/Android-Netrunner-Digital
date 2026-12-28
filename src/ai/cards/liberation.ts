@@ -2,7 +2,7 @@ import { cardDef, GameState, getCardScript, PromptChoice } from '../../core';
 import { counters, threatLevel } from '../../core/engine/cardEffects';
 import { paidOutRate, paidOneATurn } from '../counterValues';
 import { cardRate, RATES, lock, perTurn } from '../valueModel';
-import { accessWorth, centralSuccess, counterWorthOf, deckCount, deckShare, muWorth, optionalTerm, PACE, runSuccess } from '../effectValues';
+import { accessWorth, centralSuccess, counterWorthOf, deckCount, deckShare, muWorth, optionalTerm, pace, runSuccess } from '../effectValues';
 import { threatReach, damageWorth } from '../damageClock';
 import { keptCountersWorth } from '../placedCounters';
 import type { RunOptions } from '../runs';
@@ -70,7 +70,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { draw: 1 }, wants: { trash: 1.5, tags: 0.5 } },
     value: { rig: 1.5, draws: 0.5 },
     // A counter on turns it trashes a Corp card, each a card or a tag gone
-    runner: (state, code) => perTurn(state, PACE.paidTrashes * counterWorthOf(state, code, 'power'), 'runner'),
+    runner: (state, code) => perTurn(state, pace().paidTrashes * counterWorthOf(state, code, 'power'), 'runner'),
     counters: { power: (state, card) => optionalTerm(state.runner.tags > 0 ? Math.max(cardRate(state, 'runner', 'later'), cardTag(state, card.cardCode, true, card) * 0.5) : cardRate(state, 'runner', 'later')) }, // A card or a tag removed
     runFacts: { trashReward: { on: 'corpCard', firstEachTurn: true, counter: 'power' } },
   },
@@ -95,7 +95,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { breakers: 0.5 }, wants: { breakers: 1 } },
     value: { rig: 1.5 },
     // -2 strength on its host and -1 on the rest of the server's ice: boosting saved on runs there
-    runner: state => perTurn(state, PACE.runs * 0.4 * 1.5, 'runner', 0, Infinity, 1, lock()),
+    runner: state => perTurn(state, pace().runs * 0.4 * 1.5, 'runner', 0, Infinity, 1, lock()),
   },
   // Eru Ayase-Pessoa
   '34007': {
@@ -118,7 +118,7 @@ export const LIBERATION: Record<string, CardAI> = {
     value: { rig: 1.5 },
     // A free click-run on a remote once a turn (a tag if it fails), or 2 clicks and a tag gone when trashed (untagged, a later
     // tag gone: priced as one taken on this board, not as removing none)
-    runner: (state, code, card) => Math.max(2 * P(K.click) + 0.5 * cardTag(state, code, state.runner.tags > 0, card) * tagged(state), perTurn(state, optionalTerm(0.3 * (P(K.click) - (1 - PACE.success) * cardTag(state, code, false, card) * 0.5)), 'runner')),
+    runner: (state, code, card) => Math.max(2 * P(K.click) + 0.5 * cardTag(state, code, state.runner.tags > 0, card) * tagged(state), perTurn(state, optionalTerm(0.3 * (P(K.click) - (1 - pace().success) * cardTag(state, code, false, card) * 0.5)), 'runner')),
     // Hannah: the click comes back, on the paid board; the failure tag is unpriced
     run: (): RunOptions => {
       return {};
@@ -156,7 +156,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { denial: 1 }, when: ['onScore'] },
     value: { rig: 2 },
     // +1 MU; an unrezzed card bounced to HQ on each agenda scored or stolen
-    runner: state => perTurn(state, PACE.agendaEvents * 2, 'runner'),
+    runner: state => perTurn(state, pace().agendaEvents * 2, 'runner'),
   },
   // Curupira (icebreaker)
   '34015': {
@@ -227,7 +227,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { draw: 1 }, wants: { install: 1 } },
     value: { rig: 2.5, draws: 1 },
     // +2 MU; a card the first time each turn it installs a program
-    runner: state => perTurn(state, PACE.programInstalls * cardRate(state, 'runner', 'later'), 'runner'),
+    runner: state => perTurn(state, pace().programInstalls * cardRate(state, 'runner', 'later'), 'runner'),
   },
   // Living Mural
   '34024': { synergy: { gives: { breakers: 1 }, when: ['threat'] } },
@@ -330,7 +330,7 @@ export const LIBERATION: Record<string, CardAI> = {
     value: { keep: 2, upgrade: [2, 2] },
     // 2 credits off each ice rezzed here (and root cards at threat 4)
     corp: (state, _code, { cost, risk }) => {
-      const value = Math.max(0.3, perTurn(state, PACE.rezzes * 0.4 * 2, risk, 0, 4) + (threat(state) >= 4 ? 1 : 0) - cost);
+      const value = Math.max(0.3, perTurn(state, pace().rezzes * 0.4 * 2, risk, 0, 4) + (threat(state) >= 4 ? 1 : 0) - cost);
       return { keep: value, upgrade: [value, value] };
     },
   },
@@ -375,7 +375,7 @@ export const LIBERATION: Record<string, CardAI> = {
     // A psi game on each successful run here: half the time the Runner only gets this card
     corp: (state, _code, { cost, agenda, risk }) => {
       const remote = Math.max(0.3, 0.5 * 0.5 * agenda - cost);
-      const central = Math.max(0.3, perTurn(state, PACE.runs * 0.25 * 0.5 * accessWorth(state, 'any', 'corp'), risk) - cost);
+      const central = Math.max(0.3, perTurn(state, pace().runs * 0.25 * 0.5 * accessWorth(state, 'any', 'corp'), risk) - cost);
       return { keep: Math.max(remote, central), upgrade: [remote, central] };
     },
   },
@@ -471,7 +471,7 @@ export const LIBERATION: Record<string, CardAI> = {
     value: { keep: 2, econ: 1.5 },
     // 2 install credits each time it rezzes ice
     corp: (state, code, { cost, risk }) => {
-      const keep = Math.max(0.3, perTurn(state, PACE.rezzes * 2 * counterWorthOf(state, code, 'credit'), risk) - cost);
+      const keep = Math.max(0.3, perTurn(state, pace().rezzes * 2 * counterWorthOf(state, code, 'credit'), risk) - cost);
       return { keep, econ: keep };
     },
     counters: { credit: () => paidOutRate() }, // Install credits, or all taken when trashed
@@ -569,7 +569,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { virus: 1 }, wants: { archives: 1.5 } },
     value: { rig: 1 },
     // Archives cards hosted, so the Corp can't get them back
-    runner: state => perTurn(state, PACE.runs * PACE.archivesShare * runSuccess(state, 'archives') * 0.5, 'runner'),
+    runner: state => perTurn(state, pace().runs * pace().archivesShare * runSuccess(state, 'archives') * 0.5, 'runner'),
   },
   // Arruaceiras Crew
   '34073': {
@@ -601,7 +601,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { hq: 1, rd: 1 }, wants: { tags: 1.5 }, when: ['threat'] },
     value: { rig: 2 },
     // One more card on each HQ or R&D breach while tagged
-    runner: state => perTurn(state, PACE.runs * centralSuccess(state) * tagged(state) * accessWorth(state, 'any'), 'runner', 0, Infinity, 1, lock()),
+    runner: state => perTurn(state, pace().runs * centralSuccess(state) * tagged(state) * accessWorth(state, 'any'), 'runner', 0, Infinity, 1, lock()),
   },
   // Meeting of Minds
   '34076': {
@@ -643,7 +643,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { trash: 1 }, wants: { hq: 1 } },
     value: { rig: 1.5 },
     // An accessed card hosted for a credit, trashed later from HQ breaches
-    runner: state => perTurn(state, PACE.runs * PACE.hqShare * runSuccess(state, 'hq') * 0.5, 'runner'),
+    runner: state => perTurn(state, pace().runs * pace().hqShare * runSuccess(state, 'hq') * 0.5, 'runner'),
   },
   // Malandragem
   '34081': {
@@ -668,7 +668,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { runs: 1 }, wants: { econ: 0.5 } },
     value: { rig: 1.5 },
     // Its host bypassed for a credit a subroutine (not barriers)
-    runner: state => perTurn(state, PACE.runs * 0.3 * 1.5, 'runner', 0, 4),
+    runner: state => perTurn(state, pace().runs * 0.3 * 1.5, 'runner', 0, 4),
     // "Whenever you encounter host ice, if it is not a barrier, you may pay 1 credit for each subroutine it has. If you do,
     // bypass that ice. When the Corp purges virus counters, trash this program." (6.5.8a)
     // hostBypass is read by both sides: the walk, and the Runner's physarumCost (iceCosts.ts); trashedOnPurge Corp-only
@@ -776,7 +776,7 @@ export const LIBERATION: Record<string, CardAI> = {
     synergy: { gives: { rd: 1 }, wants: { rd: 1 } },
     value: { rig: 2 },
     // One more R&D card when it breaches for 2 or more
-    runner: state => perTurn(state, PACE.runs * PACE.rdShare * runSuccess(state, 'rd') * 0.4 * accessWorth(state, 'rd'), 'runner', 0, Infinity, 1, lock()),
+    runner: state => perTurn(state, pace().runs * pace().rdShare * runSuccess(state, 'rd') * 0.4 * accessWorth(state, 'rd'), 'runner', 0, Infinity, 1, lock()),
   },
   // Ashen Epilogue
   '34094': { takesFromRd: true, synergy: { gives: { draw: 1.5 } } },
@@ -817,7 +817,7 @@ export const LIBERATION: Record<string, CardAI> = {
     value: { keep: 2, econ: 1.5 },
     // A counter on each rez, 3 credits a counter for a click
     corp: (state, code, { cost, risk }) => {
-      const keep = Math.max(0.3, 1 * counterWorthOf(state, code, 'power') + perTurn(state, PACE.rezzes * counterWorthOf(state, code, 'power'), risk) - cost);
+      const keep = Math.max(0.3, 1 * counterWorthOf(state, code, 'power') + perTurn(state, pace().rezzes * counterWorthOf(state, code, 'power'), risk) - cost);
       return { keep, econ: keep };
     },
     counters: { power: () => 3 - P(K.click) }, // 3 credits for a click
@@ -846,7 +846,7 @@ export const LIBERATION: Record<string, CardAI> = {
     value: { keep: 1.5, upgrade: [1.5, 1.5] },
     // +3 strength on an ice rezzed during a run here, for a derez elsewhere
     corp: (state, _code, { risk }) => {
-      const value = perTurn(state, PACE.rezzes * 0.3 * 1.5, risk);
+      const value = perTurn(state, pace().rezzes * 0.3 * 1.5, risk);
       return { keep: value, upgrade: [value, value] };
     },
   },

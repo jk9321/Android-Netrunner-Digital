@@ -13,7 +13,7 @@ import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { withHostedInstalled } from '../core/engine/actions/install';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
 import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops, turnsLeft } from './valueModel';
-import { PACE, rootSlot, runSuccess, turnStartPlacerWorth } from './effectValues';
+import { pace, rootSlot, runSuccess, turnStartPlacerWorth } from './effectValues';
 import { coreSlotWorth, flatlineOdds, lifeGrip, ownHandRead, tagsMoveClock } from './damageClock';
 import { breachAccessesTaken } from './accessPrices';
 import { corpRezzes, rezzableAside, unseenIcePool } from './iceCosts';
@@ -160,7 +160,7 @@ export function iceToOpen(state: GameState): Record<string, number> {
   return memo(state, 'iceToOpen', () => {
     const odds = iceTypeOdds(state);
     const up = installedIce(state).filter(i => i.isRezzed).map(i => iceSubtypes(i, state));
-    return Object.fromEntries(ICE_TYPES.map(t => [t, up.filter(ts => ts.includes(t)).length + PACE.rezzes * turnsLeft(state) * odds[t]]));
+    return Object.fromEntries(ICE_TYPES.map(t => [t, up.filter(ts => ts.includes(t)).length + pace().rezzes * turnsLeft(state) * odds[t]]));
   });
 }
 
@@ -229,7 +229,7 @@ function countersAnIce(state: GameState, card: CardInstance): number {
  * the programs it can use:
  *  - the rezzed ice that hosts one and has the breaker's own subtype now counts for every subtype that ice has;
  *  - each such program in the grip opens one ice more, each in the stack the chance it is drawn in the turns left
- *    (PACE.drawTurns a turn);
+ *    (PACE.draws a turn);
  *  - the ice to open is the rezzed ice of the subtype and the ice still to be rezzed (PACE.rezzes a turn, iceTypeOdds).
  * A program that gives its host subtypes (Chromatophores) opens the other subtypes too: it is counted for those no other
  * breaker covers (`covered`), by how much of each there is to open, and for the breaker's own only with none of them left.
@@ -243,7 +243,7 @@ function hostedShares(state: GameState, card: CardInstance, covered: ReadonlySet
   const helps = (c: CardInstance) => hasKeyword(c, keyword);
   const opensAll = (c: CardInstance) => helps(c) && !!getCardScript(c.cardCode)?.grantsIceSubtypes?.length;
   const turns = turnsLeft(state);
-  const drawn = stack.length ? Math.min(1, (PACE.drawTurns * turns) / stack.length) : 0;
+  const drawn = stack.length ? Math.min(1, (pace().draws * turns) / stack.length) : 0;
   const spare = (is: (c: CardInstance) => boolean) => grip.filter(is).length + drawn * stack.filter(is).length;
   const hosts = new Set(rig.programs.filter(p => p.hostedOnId && helps(p)).map(p => p.hostedOnId));
   const up = installedIce(state).filter(i => i.isRezzed).map(i => ({ types: iceSubtypes(i, state), hosts: hosts.has(i.instanceId) }));
@@ -551,7 +551,7 @@ export function agendaWorth(
   const steal = stealChance ?? openNew ?? (
     success === undefined && serverId
       ? oracleSteal(state, serverId) ?? breachChance(state, serverId) // plan.oracle.safestRemote: told the Runner's next turn
-      : runRate(serverId) * (success ?? (serverId ? runSuccess(state, serverId) : PACE.success)));
+      : runRate(serverId) * (success ?? (serverId ? runSuccess(state, serverId) : pace().success)));
   // Agenda tempo (Jeff's rule): the Runner turns until the Corp has the clicks to finish it (installing from hand is one more),
   // each a run that may get in and a turn closer to the end of the game (about 1 in turnsLeft)
   // Each advancement costs a credit (rule 5.2.6 basic actions: [click], 1[credit]: advance), so a Corp short of
@@ -610,7 +610,7 @@ export function archivedAgendaLoss(state: GameState, points: number): number {
   if (!runnerFrame()) return stolenAgendaCost(state, points, 'runner');
   const at = progress(state, 'runner');
   const gain = pointValue(at + points) - pointValue(at);
-  // The breach rate measured on turns that start with facedown cards in Archives (PACE.facedownBreach, flat for any pile),
+  // The breach rate measured on turns that start with facedown cards in Archives (effectValues.ts facedownBreach, by the pile),
   // not the Runner's scorer: the Runner's scorer reads a facedown card at a share for a Corp that may choose
   // (hiddenPool.ts archivesChosenShare), not at what this Corp knows is there
   const perTurn = breachChance(state, 'archives');
@@ -649,7 +649,7 @@ export function hqAgendasExposure(state: GameState, viewer: SideCode): number {
   // On the Runner's turn the agendas wait out the rest of it, then the Corp's turn installs them: the runs PACE counts a
   // turn, at most one a click left (a run costs a click, rules 5.2.7e-f). Not the clicks' share of the turn: a branch that
   // costs the Runner clicks (a paid bypass) leaves it the runs of a turn while it keeps clicks for them
-  const turnLeft = state.activePlayer === 'runner' ? Math.min(1, state.runner.clicks / PACE.runs) : 1;
+  const turnLeft = state.activePlayer === 'runner' ? Math.min(1, state.runner.clicks / pace().runs) : 1;
   // HQ's stake (iceValues hqRunStake: runRate times one access) times the run's success: breachChance('hq')'s parts in
   // this order (another order differs in the last bits and reorders the planner's ties)
   return logValue('agenda', 'hqAgendasExposure', state, hqRunStake(state, 'held') * success * accesses * held * turnLeft, viewer);
@@ -669,7 +669,7 @@ export function hqAgendasExposure(state: GameState, viewer: SideCode): number {
  */
 export function remoteAgendasExposure(state: GameState, viewer: SideCode, budgets?: Map<string, { clicks: number; credits: number }>): number {
   if (viewer !== 'corp' || runnerFrame() || state.turnStep?.kind === 'corp_turn_start') return 0;
-  const turnLeft = state.activePlayer === 'runner' ? Math.min(1, state.runner.clicks / PACE.runs) : 1;
+  const turnLeft = state.activePlayer === 'runner' ? Math.min(1, state.runner.clicks / pace().runs) : 1;
   if (turnLeft <= 0) return 0;
   let loss = 0;
   for (const server of Object.values(state.corp.servers)) {
