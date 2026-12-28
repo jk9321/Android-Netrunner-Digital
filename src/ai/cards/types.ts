@@ -529,6 +529,12 @@ export interface CardAI {
    * publicity; RULE-HIDDEN-INFO): 0 when its condition fails; `most` is set on a read of the most the owner can have
    * (knownIncome 'most'). `may`: the owner may decline it (rules 9.2.8e, 9.6.9), so only that read counts it. */
   turnIncome?: { credits: number | ((state: GameState, card: CardInstance, most: boolean) => number); hosted?: true; may?: true };
+  /**
+   * Installed card whose own entry (`runner`, `corp`) prices what it does to the installed ice (its strength, a breaker's
+   * strength against it, its rez cost), which the ice's price reads from the engine as well: the board pays the larger of
+   * the two, never both (iceValues.ts paidOnIce).
+   */
+  onIce?: true;
   /** What it does at the points of the Runner's turn the hold count walks (HoldFacts). */
   holdFacts?: HoldFacts;
   /** What it does on a run, as the Runner's run model reads it (RunFacts). */

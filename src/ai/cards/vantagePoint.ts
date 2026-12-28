@@ -55,6 +55,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   },
   // The Tungsten Tailor
   '36003': {
+    onIce: true,
     mulliganKeep: true,
     synergy: { gives: { econ: 0.5 }, wants: { breakers: 1 } },
     value: { rig: 2 },

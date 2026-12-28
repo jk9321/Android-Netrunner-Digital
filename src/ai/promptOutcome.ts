@@ -9,7 +9,7 @@ import { evaluate, handCount, keepValue } from './evaluate';
 import { CARDS } from './cards';
 import { NOTHING, RunnerMemory, runRestWorth } from './runs';
 import { keepBonus } from './synergy';
-import { iceWorth } from './iceValues';
+import { iceWorth, paidOnIce } from './iceValues';
 import { rezCost } from '../core/engine/cardEffects';
 import { frameKeys, P, pricing } from './pricing';
 import { K } from './params';
@@ -133,12 +133,12 @@ export function scoreOutcome(before: GameState, answered: GameState, side: SideC
 
 /**
  * The Runner's board terms for an in-run answer on the walk's readers, evaluate less corpBoardValue's ice
- * terms (evaluate.ts corpBoardValue: each ice's iceWorth for the Runner, every server's, so an answer that moves the run,
+ * terms (evaluate.ts corpBoardValue: each ice's iceWorth for the Runner and paidOnIce, every server's, so an answer that moves the run,
  * Baker's, is priced on the same terms as one that does not): the walk's rest prices what the ice costs this run.
  */
 export function walkBoardTerms(state: GameState): number {
   if (state.winner) return evaluate(state, 'runner');
-  let ice = 0;
+  let ice = paidOnIce(state, 'runner');
   for (const server of Object.values(state.corp.servers)) for (const c of server.ice) ice += iceWorth(state, c, 'runner');
   return evaluate(state, 'runner') + ice;
 }

@@ -6,9 +6,9 @@ import { openedIce } from './keptInstall';
 import { asRezzed, runnerTurnToBegin } from './subroutineCosts';
 import { findInstalledCorpCard, isAdvanceable } from '../core/engine/helpers';
 import { CARDS, runnerTurnStartCountersOf } from './cards';
-import { StealPrice, freezeAsked, guardLoop, logValue, memo, stolenAgendaCost, turnsLeft } from './valueModel';
-import { advanceTempo, archivedAgendaLoss } from './evaluate';
-import { corpKeepValue } from './cardValues';
+import { RATES, StealPrice, freezeAsked, guardLoop, logValue, memo, stolenAgendaCost, turnsLeft } from './valueModel';
+import { advanceTempo, archivedAgendaLoss, corpCardValue } from './evaluate';
+import { corpKeepValue, runnerCardValue } from './cardValues';
 import { centralAccess, encounterShare, runRate } from './accessRisk';
 import { freeRezTargets } from './freeRez';
 import { actingSide, P, plan, pricing, runnerFrame } from './pricing';
@@ -226,12 +226,73 @@ export function trojanRelief(state: GameState, card: CardInstance, host: CardIns
   return share * Math.max(0, Math.min(most, bare - after) - Math.min(most, bare - before));
 }
 
+/** `side`'s installed cards whose entry prices what they do to the installed ice (CardAI onIce); a Corp card once rezzed (rule 8.5.2). */
+function onIceCards(state: GameState, side: SideCode): CardInstance[] {
+  const { programs, hardware, resources } = state.runner.rig;
+  const lists = side === 'runner' ? [programs, hardware, resources] : Object.values(state.corp.servers).map(s => s.root);
+  return lists.flatMap(list => list.filter(c => CARDS[c.cardCode]?.onIce && (side === 'runner' || c.isRezzed)));
+}
+/** What such a card's own entry pays on the board (evaluate.ts addRigCard, corpCardValue). */
+const ownOnIce = (state: GameState, card: CardInstance, viewer: SideCode): number =>
+  cardDef(card).side_code === 'corp' ? corpCardValue(card, state, viewer) : RATES.rigCardScale * runnerCardValue(card.cardCode, state, card);
+
+/** The installed ice as `viewer` prices it (iceWorth) on the board without the installed cards `gone`. */
+function iceWithout(state: GameState, gone: readonly CardInstance[], viewer: SideCode): number {
+  return memo(state, `iceWithout:${gone.map(c => c.instanceId).join()}:${viewer}`, () => {
+    const stays = (c: CardInstance) => !gone.some(x => x.instanceId === c.instanceId);
+    const rig = state.runner.rig;
+    const board: GameState = !gone.length ? state : {
+      ...state,
+      runner: { ...state.runner, rig: { ...rig, programs: rig.programs.filter(stays), hardware: rig.hardware.filter(stays), resources: rig.resources.filter(stays) } },
+      corp: { ...state.corp, servers: Object.fromEntries(Object.entries(state.corp.servers).map(([id, s]) => [id, s.root.every(stays) ? s : { ...s, root: s.root.filter(stays) }])) },
+    };
+    return Object.values(board.corp.servers).reduce((n, s) => s.ice.reduce((m, c) => m + iceWorth(board, c, viewer), n), 0);
+  });
+}
+
 /**
- * What an installed trojan that opens its host (opensHost) takes off its rezzed host's price while it holds `held` counters
- * (the Runner's view): a run that spends counters gives back the difference, one that loses the card all of it. 0 off
- * rezzed ice (the entry pays there) and for any other card.
+ * What one side's cards acting on ice (onIceCards) pay by their entries (`entries`) and by what the ice's price moves by in
+ * their owner's favour (`ice`); `but`: with that one of them gone already.
+ */
+function onIceParts(state: GameState, side: SideCode, viewer: SideCode, but?: CardInstance): { entries: number; ice: number } {
+  const cards = onIceCards(state, side);
+  const kept = cards.filter(c => c.instanceId !== but?.instanceId);
+  if (!kept.length) return { entries: 0, ice: 0 };
+  const moved = iceWithout(state, cards, viewer) - iceWithout(state, but ? [but] : [], viewer);
+  return { entries: kept.reduce((n, c) => n + ownOnIce(state, c, viewer), 0), ice: Math.max(0, side === 'runner' ? moved : -moved) };
+}
+
+/**
+ * The part of the installed ice's price (iceWorth, as `viewer` has it) that the entries of the cards acting on ice (CardAI
+ * onIce) pay already, taken back once: together one side's cards are worth the larger of their entries and what they do to
+ * the ice, never both. What the Runner's cards take off the ice is added again, what the Corp's add to it is taken off. One
+ * of the ice's terms (evaluate.ts corpBoardValue), so an in-run answer leaves both out (promptOutcome.ts walkBoardTerms).
+ * What losing a Runner card costs past its entry: heldRelief.
+ */
+export function paidOnIce(state: GameState, viewer: SideCode): number {
+  const paid = (side: SideCode) => {
+    const { entries, ice } = onIceParts(state, side, viewer);
+    return Math.min(entries, ice);
+  };
+  return paid('runner') - paid('corp');
+}
+
+/** What the board loses past its own entry when `card`, a Runner card acting on ice, leaves: the larger of the two (paidOnIce) with it and without it. */
+function onIceRelief(state: GameState, card: CardInstance, viewer: SideCode): number {
+  const larger = (p: { entries: number; ice: number }) => Math.max(p.entries, p.ice);
+  return larger(onIceParts(state, 'runner', viewer)) - larger(onIceParts(state, 'runner', viewer, card)) - ownOnIce(state, card, viewer);
+}
+
+/**
+ * What losing an installed card gives back in the ice's price beyond what its own entry pays:
+ * - a trojan that opens its host (opensHost), with `held` counters, on rezzed ice: all it takes off that price, its entry
+ *   being 0 there. A run that spends counters gives back the difference. 0 off rezzed ice (the entry pays there).
+ * - a card whose entry prices what it does to ice (CardAI onIce): what the board loses past that entry (onIceRelief), below 0
+ *   where another such card saves the same credits.
+ * 0 for any other card.
  */
 export function heldRelief(state: GameState, card: CardInstance, held: number): number {
+  if (CARDS[card.cardCode]?.onIce) return onIceRelief(state, card, runnerFrame() ? 'runner' : 'corp');
   if (!card.hostedOnId || !opensHost(card.cardCode)) return 0;
   const host = findInstalledCorpCard(state, card.hostedOnId)?.card;
   return host?.isRezzed ? memo(state, `heldRelief:${card.instanceId}:${held}`, () => trojanRelief(state, card, host, held)) : 0;

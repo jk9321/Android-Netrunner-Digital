@@ -7,7 +7,7 @@ import { cardSynergy } from './synergyTags';
 import { RootPlace, corpKeepValue, runnerCardValue } from './cardValues';
 import { countersWorth, firstCounterPriced } from './counterValues';
 import { boardPlansWorth, hasBoardPlan } from './cardPlans';
-import { breakerTypeWorth, heldRelief, hqRunStake, iceTypeCounts, iceTypeOdds, iceWorth } from './iceValues';
+import { breakerTypeWorth, heldRelief, hqRunStake, iceTypeCounts, iceTypeOdds, iceWorth, paidOnIce } from './iceValues';
 import { inIcedServer, payoutWait, payoutWorth, profileOf } from './cardProfiles';
 import { resourceTrashHqCost } from '../core/engine/actions/basic';
 import { withHostedInstalled } from '../core/engine/actions/install';
@@ -751,7 +751,7 @@ export function corpBoardValue(state: GameState, viewer: SideCode): number {
       else value += corpCardValue(card, state, viewer);
     }
   }
-  return value + archivedAgendasValue(state, viewer) - hqAgendasExposure(state, viewer) - remoteAgendasExposure(state, viewer, budgets);
+  return value + paidOnIce(state, viewer) + archivedAgendasValue(state, viewer) - hqAgendasExposure(state, viewer) - remoteAgendasExposure(state, viewer, budgets);
 }
 
 /**
@@ -945,7 +945,7 @@ function tagLoss(state: GameState, viewer: SideCode, skip: number): TagLossParts
     // to the other cards' terms (the deck average, credit sources, breaker coverage); 0.23% of clocks, measured
     const plans = hasBoardPlan(state, 'runner') ? boardPlansWorth(state, 'runner') : undefined;
     const share = (r: CardInstance) => (plans === undefined ? 0 : plans - boardPlansWorth({ ...state, runner: { ...state.runner, rig: { ...state.runner.rig, resources: owned.filter(c => c !== r) } } }, 'runner'));
-    const resources = owned.map(r => addRigCard(state, r, 0) + share(r));
+    const resources = owned.map(r => addRigCard(state, r, 0) + heldRelief(state, r, 0) + share(r));
     // plan.hqTrashCost: a resource that also costs cards from HQ to trash is worth that much less to trash
     const extra = (r: CardInstance) => (plan().hqTrashCost ? hqTrashCardsLoss(state, r) : 0);
     const nets = resources.map((v, i) => v - extra(owned[i])).sort((a, b) => b - a);

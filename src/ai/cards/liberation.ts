@@ -92,6 +92,7 @@ export const LIBERATION: Record<string, CardAI> = {
   '34005': { synergy: { gives: { breakers: 1 } }, runFacts: { breaker: { noEndRun: { credits: 2, fits: { subtype: 'barrier', allSubsEndTheRun: true } } } } },
   // Monkeywrench
   '34006': {
+    onIce: true,
     synergy: { gives: { breakers: 0.5 }, wants: { breakers: 1 } },
     value: { rig: 1.5 },
     // -2 strength on its host and -1 on the rest of the server's ice: boosting saved on runs there

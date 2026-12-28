@@ -274,6 +274,7 @@ export const ELEVATION: Record<string, CardAI> = {
   '35020': { synergy: { gives: { breakers: 1 }, wants: { runs: 1 } } },
   // Fransofia Ward
   '35021': {
+    onIce: true,
     synergy: { gives: { denial: 1 } },
     value: { rig: 2 }, // Taxes every rez
     // Each rez costs the Corp a credit more; bypass an ice once the Corp is rich

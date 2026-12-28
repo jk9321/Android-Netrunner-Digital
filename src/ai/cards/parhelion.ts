@@ -240,6 +240,7 @@ export const PARHELION: Record<string, CardAI> = {
   '33089': { synergy: { gives: { breakers: 1.5 } } },
   // K2CP Turbine
   '33090': {
+    onIce: true,
     synergy: { gives: { breakers: 0.5 }, wants: { breakers: 1 } },
     value: { rig: 2 },
     // +2 strength on each non-AI icebreaker: boosting saved on runs
