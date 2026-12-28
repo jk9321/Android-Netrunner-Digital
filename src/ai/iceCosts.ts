@@ -169,24 +169,20 @@ function keptPrice(state: GameState, ice: CardInstance, kept: { cost: number; la
   const ways = breakWays(state, ice, subs.length, funhouse);
   const plan = ways.some(w => w.plan);
   const noDamage = ways.map((w): IcePrice => ({ credits: w.credits, value: w.value })).reduce(cheaper, BLOCKED);
-  // Under a break limit, the ice's or the breaker's, part broken and the rest let through is a tank of the rest (its damage the rest's)
+  // Under a break limit, part broken and the rest let through is a tank of the rest (its damage the rest's)
   const through = plan ? tank : cheaper(tank, limitedBreak(state, ice, kept, funhouse));
   const best = cheaper(through, noDamage);
   return best === through && (through.damage ?? 0) > 0 && total(noDamage) < BLOCK ? { ...through, noDamage } : best;
 }
-/** The subroutines of `ice` the installed breaker `b` may break in one encounter: the ice's limit (breakRoom) and, on its host, its own (runFacts.breaker.breaksPerEncounter: Slap Vandal's 1). */
-const roomOf = (state: GameState, ice: CardInstance, b: CardInstance): number =>
-  Math.min(breakRoom(state, ice, b), b.hostedOnId === ice.instanceId ? (runFactsOf(b.cardCode)?.breaker?.breaksPerEncounter ?? Infinity) : Infinity);
 /**
- * The way past an ice that a break limit keeps the breakers from breaking all of `kept` of (dearest first): the ice's
- * (breakableTogether: Unsmiling Tsarevna's 1, Hammer's 1 but for killers) or a breaker's own (roomOf). The dearest the
- * roomiest limited breaker may break, broken, and the rest let through at their subroutine price, in printed order
- * (tankDamage; BLOCK where one ends the run or the damage is more than the grip). BLOCKED where no limit is the reason (no
- * breaker at all, or one that breaks none). Asked only where no plan breaks them all.
+ * The way past an ice whose break limit (breakableTogether: Unsmiling Tsarevna's 1, Hammer's 1 but for killers)
+ * stops every breaker short of all of `kept` (dearest first): the dearest the best breaker may break, broken, and the rest
+ * let through at their subroutine price, in printed order (tankDamage; BLOCK where one ends the run or the damage is more
+ * than the grip). BLOCKED where no limit is the reason (no breaker at all, or one that breaks none).
  */
 function limitedBreak(state: GameState, ice: CardInstance, kept: { cost: number; label: string; i: number }[], funhouse: number): IcePrice {
-  const room = Math.max(0, ...installedIcebreakers(state).map(b => roomOf(state, ice, b)).filter(n => n < kept.length));
-  if (room <= 0) return BLOCKED;
+  const room = Math.max(0, ...installedIcebreakers(state).map(b => breakRoom(state, ice, b)));
+  if (room <= 0 || room >= kept.length) return BLOCKED;
   const plan = bestBreakPlan(state, ice, room);
   if (!plan) return BLOCKED;
   const rest = kept.slice(room);
