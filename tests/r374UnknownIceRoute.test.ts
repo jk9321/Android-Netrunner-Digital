@@ -20,7 +20,7 @@ import { inDecision } from './helpers/pricing';
  * 10.4.4 (net damage more than the grip flatlines), 1.16.11 and 9.3.6f (Attini's threat ability: no credits spent while its
  * subroutines resolve from threat 3).
  */
-const KARUNA = '30047', ATTINI = '34042', ANEMONE = '33043', HEDGE = '30075';
+const PALISADE = '30072', KARUNA = '30047', ATTINI = '34042', ANEMONE = '33043', HEDGE = '30075';
 const isIce = (c: { cardCode: string }) => cardDef(c as never).type_code === 'ice';
 /** remote-9 with `n` unknown ice of `code`, the Corp's other ice gone from HQ and R&D (so the unseen pool is that code), an empty rig. */
 function position(code: string, n: number, grip: number, o: { credits?: number; score?: number; corp?: number; hq?: boolean } = {}): GameState {
@@ -99,6 +99,47 @@ describe('R-374: the unknown ice of a route priced together', () => {
     honest(s, () => {
       const { view, parts } = priced(s, () => ({ damage: 2, clicks: 3 }));
       expect(parts.damage + parts.outside).toBeCloseTo(flatlineWorth(view), 6);
+    });
+  });
+
+  /** The breach of a line that lands on remote-9 with `grip` cards and nothing lost on the way, and the same with the unknown ice left out of the question's outside price. */
+  const breaches = (s: GameState, grip = s.runner.grip.length) => {
+    const view = runnerDecisionView(s);
+    const q = gatherRun(view, 'remote-9');
+    if (typeof q === 'string') throw new Error(q);
+    const end = { ...runLine(view, 'remote-9').end!, kind: 'breach' as const, grip };
+    const o = outsidePrice(view, q, {});
+    return { with: endParts(view, q, {}, o, q.pool, end), bare: (g: number) => endParts(view, q, {}, { ...o, unknown: [] }, q.pool, { ...end, grip: g }) };
+  };
+
+  it('the breach is read at the hand the unknown ice leaves: a facedown card that may be a trap behind one unknown Karunā (4 net) is met on 1 card of 5, not on 5 (10.4.4)', () => {
+    const s = position(KARUNA, 1, 5);
+    const trap = createCardInstance(s, '30045');
+    s.corp.servers['remote-9'].root.push(trap);
+    s.id = `${s.id}-trap`;
+    honest(s, () => {
+      const b = breaches(s);
+      expect(b.with.breach).toBeCloseTo(b.bare(1).breach, 9);
+      expect(b.with.breach).toBeLessThan(b.bare(5).breach);
+      expect(b.with.win).toBeCloseTo(b.bare(1).win, 9);
+    });
+  });
+
+  it('a hand the unknown damage empties past its last card reaches no breach: its worth is 0, the price holds the game', () => {
+    const s = position(KARUNA, 1, 3);
+    s.corp.servers['remote-9'].root.push(createCardInstance(s, '30045'));
+    s.id = `${s.id}-over`;
+    honest(s, () => expect(breaches(s).with.breach).toBe(0));
+  });
+
+  it('with no unknown ice that does damage, the breach is the same number to the last digit', () => {
+    const s = position(PALISADE, 1, 5);
+    s.corp.servers['remote-9'].root.push(createCardInstance(s, '30045'));
+    s.id = `${s.id}-none`;
+    honest(s, () => {
+      const b = breaches(s);
+      expect(Object.is(b.with.breach, b.bare(5).breach)).toBe(true);
+      expect(Object.is(b.with.win, b.bare(5).win)).toBe(true);
     });
   });
 

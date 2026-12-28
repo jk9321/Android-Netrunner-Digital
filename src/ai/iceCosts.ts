@@ -101,12 +101,22 @@ function poolDamages(state: GameState, ice: CardInstance): number[] {
  * (unknownRoutePrice).
  */
 export function unrezzedRouteRisk(state: GameState, ices: CardInstance[], cost: (t: number) => number): number {
-  let risk = 0;
   const before = cost(0);
-  for (const [t, p] of routeDamages(state, ices)) if (t > 0) risk += p * (cost(t) - before);
-  return risk;
+  return overUnseen(state, ices, t => (t > 0 ? cost(t) - before : 0));
 }
-/** The chance of each total damage from the unknown unrezzed ice on one route (unrezzedRouteRisk). Memoed per state by the number of ice. */
+/**
+ * `worth` averaged over the damage the unknown unrezzed ice on one route may do (routeDamages): the one loop over those
+ * chances, for their price (unrezzedRouteRisk) and for the breach behind them, read at the grip they leave (walkWorth.ts
+ * endParts, runRestWorth). With none that does damage it is `worth(0)` itself.
+ */
+export function overUnseen(state: GameState, ices: CardInstance[], worth: (t: number) => number): number {
+  const route = routeDamages(state, ices);
+  if (route.size === 1 && route.has(0)) return worth(0);
+  let sum = 0;
+  for (const [t, p] of route) sum += p * worth(t);
+  return sum;
+}
+/** The chance of each total damage from the unknown unrezzed ice on one route (overUnseen). Memoed per state by the number of ice. */
 function routeDamages(state: GameState, ices: CardInstance[]): Map<number, number> {
   const none = new Map<number, number>([[0, 1]]);
   if (ices.length === 0) return none;

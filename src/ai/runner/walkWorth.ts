@@ -40,7 +40,7 @@ import { runnerCardValue } from '../cardValues';
 import { profileOf } from '../cardProfiles';
 import { offeredValueWin, serverValue } from '../breachWorth';
 import { accessTrash, arrangeLineWorth, breachAccesses } from '../accessPrices';
-import { corpRezzes, creditNeeds, unknownIcePrice, unrezzedRouteRisk } from '../iceCosts';
+import { corpRezzes, creditNeeds, overUnseen, unknownIcePrice, unrezzedRouteRisk } from '../iceCosts';
 import { runBudget } from '../breakPlans';
 import { heldRelief } from '../iceValues';
 import { asRezzed, bouncedCardPrice, creditCost, knownSubroutineCost, runClick, spendCost, tagCost, trashedCardCost } from '../subroutineCosts';
@@ -352,14 +352,32 @@ export function steppedCards(rig: readonly CardInstance[]): number[] {
   return at;
 }
 
+/** The breach's part of an end board (EndParts): its worth, its chance to win and what its sure trashes leave. */
+type Breached = Pick<EndParts, 'breach' | 'win' | 'trashes' | 'offClock'>;
 /**
- * endWorth's parts (EndParts). `lost`: grip cards the asked board lost by chance before the walk (LineOptions.lost).
- * `breaches`: the question's breach memo (BreachMemo), for a caller that asks many end boards of one question.
+ * The breach part of an end, averaged over the damage the unknown ice may do on the way (overUnseen, at rezTax's share as
+ * its price is): each at the grip that damage leaves, before any draw (the draws come after the run). Damage over the grip
+ * ends the game on the way (10.4.4), which its price holds, so there is no breach there. The trashes are the full grip's
+ * (they are paid from the purse, which the damage doesn't move).
  */
-export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0, breaches?: BreachMemo): EndParts {
-  // The rerun after a stopper's end is a new run (5.2.7f): its breach has none of
-  // the first run's riders (the options' run card facts) and none of the first run itself (activeRun, on its board below)
-  const options: RunOptions = e.reran ? { memory: asked.memory, noStoppers: asked.noStoppers } : asked;
+function breachPart(state: GameState, q: RunnerQuestion, options: RunOptions, outside: Outside, e: EndBoard, breaches?: BreachMemo): Breached {
+  if (e.kind !== 'breach') return { breach: 0, win: 0, trashes: 0 };
+  const full = breachAt(state, q, options, e, breaches);
+  if (outside.unknown.length === 0) return full;
+  const at = new Map<number, Breached>([[0, full]]);
+  const met = (t: number): Breached | undefined => {
+    if (t > e.grip) return undefined;
+    if (!at.has(t)) at.set(t, breachAt(state, q, options, { ...e, grip: e.grip - t }, breaches));
+    return at.get(t);
+  };
+  const mixed = (part: 'breach' | 'win'): number => {
+    const mean = overUnseen(state, outside.unknown, t => met(t)?.[part] ?? 0);
+    return outside.share === 1 ? mean : outside.share * mean + (1 - outside.share) * full[part];
+  };
+  return { ...full, breach: mixed('breach'), win: mixed('win') };
+}
+/** The breach part of one end board, at the grip it holds (kept in the question's memo by breachMemoKey). */
+function breachAt(state: GameState, q: RunnerQuestion, options: RunOptions, e: EndBoard, breaches?: BreachMemo): Breached {
   const first = q.first;
   const rig = q.rig;
   let breach = 0;
@@ -439,6 +457,19 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     breach = successRiders(state, unpaid ? { ...options, successBonus: 0 } : options);
     if (options.successOffClock && !unpaid) offClock = [options.successOffClock];
   }
+  return { breach, win, trashes, offClock };
+}
+/**
+ * endWorth's parts (EndParts). `lost`: grip cards the asked board lost by chance before the walk (LineOptions.lost).
+ * `breaches`: the question's breach memo (BreachMemo), for a caller that asks many end boards of one question.
+ */
+export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions, outside: Outside, pool0: number, e: EndBoard, lost = 0, breaches?: BreachMemo): EndParts {
+  // The rerun after a stopper's end is a new run (5.2.7f): its breach has none of
+  // the first run's riders (the options' run card facts) and none of the first run itself (activeRun, on its board below)
+  const options: RunOptions = e.reran ? { memory: asked.memory, noStoppers: asked.noStoppers } : asked;
+  const first = q.first;
+  const rig = q.rig;
+  const { breach, win, trashes, offClock } = breachPart(state, q, options, outside, e, breaches);
   // Credits: the pool (from the walk's start, `pool0`: the pool less what is kept back for the unknown ice) and the unknown
   // ice's guessed credits, in one call. The hosted and stealth credits the line spent are not on
   // the pool's slide: each card's at its own counterWorth, priced with the counters below (cardCredits.ts)
