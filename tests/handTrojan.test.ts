@@ -5,7 +5,7 @@ import { effectDrawWorth } from '../src/ai/effectDraw';
 import { evaluate } from '../src/ai/evaluate';
 import { inDecision } from '../src/ai/handValues';
 import { iceWorth } from '../src/ai/iceValues';
-import { gripInstaller, gripUse, gripUseSpent, handTrojans } from '../src/ai/keptInstall';
+import { gripInstaller, gripLeft, gripUse, gripUseSpent, handTrojans } from '../src/ai/keptInstall';
 import { K } from '../src/ai/params';
 import { GameRunner } from '../src/ai/playout';
 import { P, asSide } from '../src/ai/pricing';
@@ -174,6 +174,28 @@ describe('a program of the grip installed during a run', () => {
       expect(first, server).toBeDefined();
       expect(there?.program.cardCode).toBe(first!.program.cardCode);
       expect(there!.worth).toBeCloseTo(first!.worth, 5);
+    }
+  });
+
+  it('spends the counters of the break it makes, so the line is worth the same before the install and after it', () => {
+    const games = JSON.parse(readFileSync('tests/fixtures/hand-counters.json', 'utf8')) as { seed: number; corp: string; runner: string; server: string; moves: GameAction[] }[];
+    const deck = (id: string) => STANDARD_POOL_DECKS.find(d => d.id === id) as never;
+    expect(games).toHaveLength(4);
+    for (const g of games) {
+      let s: GameState = { ...createInitialGameState(deckGameSetup(g.seed, deck(g.corp), deck(g.runner))), stops: { corp: 'ai', runner: 'ai' } };
+      for (const m of g.moves) s = executeAction(s, m);
+      const ice = findCardAnywhere(s, s.activeRun!.encounter!.iceId)!;
+      const asks = (b: GameState) => asked(b, 'runner', () => runLine(b, g.server, {}));
+      const there = asks(s);
+      const use = asked(s, 'runner', () => gripUse(s, ice))!;
+      expect(use, String(g.seed)).toBeDefined();
+      const placed = asked(s, 'runner', () => gripLeft(s, ice.instanceId, use.program, use.trash));
+      const after = asks({ ...placed, runner: { ...placed.runner, credits: placed.runner.credits - use.fetch } });
+      expect(there.refused === undefined && after.refused === undefined, String(g.seed)).toBe(true);
+      if (there.refused !== undefined || after.refused !== undefined) continue;
+      // The rest of the counters does not take the run on: neither line reaches, before the install as after it
+      expect(there.reaches, String(g.seed)).toBe(after.reaches);
+      expect(Math.abs(there.worth - after.worth), String(g.seed)).toBeLessThan(P(K.click));
     }
   });
 
