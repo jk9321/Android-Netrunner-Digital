@@ -1,4 +1,4 @@
-import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinition } from '../core';
+import { CardInstance, GameState, ServerState, SideCode, cardDef, getCardDefinition, getCardScript } from '../core';
 import { counters, rezCost } from '../core/engine/cardEffects';
 import { isTrap } from './serverOdds';
 import { iceCost, rezzableAside } from './iceCosts';
@@ -157,9 +157,10 @@ function hostShare(state: GameState, iceId: string): number {
 }
 
 /**
- * An installed ice's break cost as a standing price reads it, at most the stop: the one owner of what a trojan that breaks
- * its host's subroutines (Botulus) is worth on rezzed ice, for both sides. Without one it is iceCost; with one it is the
- * cost without them, less hostShare of what they take off it. They are read together, each with the counter its next
+ * An installed ice's break cost as a standing price reads it, at most the stop: the one owner of what a trojan that opens
+ * its host (opensHost) is worth on rezzed ice, for both sides. Without counters that break its subroutines (Botulus) it is
+ * iceCost, which reads the others in full (Chromatophores, Physarum Entangler); with them it is the cost without them, less
+ * hostShare of what they take off it. They are read together, each with the counter its next
  * turn places, so a second copy counts for what it opens beside the first. `ice` as rezzed.
  */
 function standingCost(state: GameState, ice: CardInstance): number {
@@ -175,35 +176,50 @@ function standingCost(state: GameState, ice: CardInstance): number {
   });
 }
 
+/** What a trojan does to its host that the host's break cost reads: the counters it breaks subroutines with (Botulus), or
+ * 'always' for one that works at every encounter (holdFacts.hostBypass: Physarum Entangler; the script's
+ * grantsIceSubtypes: Chromatophores); undefined for any other card. */
+function opensHost(code: string): 'virus' | 'always' | undefined {
+  const facts = CARDS[code]?.holdFacts;
+  return facts?.breaksHostSubroutine?.counter ?? (facts?.hostBypass || getCardScript(code)?.grantsIceSubtypes ? 'always' : undefined);
+}
+
 /**
- * What `card`, a trojan that breaks its host's subroutines, takes off standingCost of `host` as rezzed, holding `held`
+ * What `card`, a trojan that opens its host (opensHost), takes off standingCost of `host` as rezzed, holding `held`
  * counters beside the others there: its worth where no price of the ice carries it (in the grip, on ice the Runner can't
  * see), and by difference what leaving or spending counters gives back (heldRelief). `host` may stand in for the ice `card`
  * is on (counterValues.ts trojanHostWorth's unseen pool); the server and the other trojans are the real host's. Off unrezzed
  * ice all the trojans there together take no more than the Runner's own guess of that ice's price (iceCost), the most its
  * board charges for it, each priced beside those installed before it, so a second copy adds only what the first leaves.
+ * - Off rezzed ice one that works at every encounter counts in full, as standingCost reads it; counters, and any trojan on
+ *   ice still unrezzed, by hostShare.
+ * - Off unrezzed ice it is read without the breakers that work on any ice hosting a trojan (Umbrella): any other trojan
+ *   there would open it for them just the same.
  */
 export function trojanRelief(state: GameState, card: CardInstance, host: CardInstance, held: number): number {
-  const kind = CARDS[card.cardCode]?.holdFacts?.breaksHostSubroutine?.counter;
+  const kind = opensHost(card.cardCode);
   if (!kind) return 0;
+  const always = kind === 'always';
   const board = standingBoard(stocked(state));
   const home = card.hostedOnId ?? host.instanceId;
-  const share = hostShare(board, home);
+  const share = always && host.isRezzed ? 1 : hostShare(board, home);
   if (share === 0) return 0;
   const ice = asRezzed(board, host);
   const programs = board.runner.rig.programs;
   const mine = programs.findIndex(c => c.instanceId === card.instanceId);
-  const kindBeside = (c: CardInstance) => (c.hostedOnId === home && c.instanceId !== card.instanceId ? CARDS[c.cardCode]?.holdFacts?.breaksHostSubroutine?.counter : undefined);
+  const kindBeside = (c: CardInstance) => (c.hostedOnId === home && c.instanceId !== card.instanceId ? opensHost(c.cardCode) : undefined);
+  const met = (c: CardInstance, how: 'virus' | 'always', n: number) => ({ ...(how === 'always' ? c : atNextEncounter(board, c, n, how)), hostedOnId: host.instanceId });
+  const anyTrojan = (c: CardInstance) => always && !host.isRezzed && !!CARDS[c.cardCode]?.runFacts?.breaker?.worksOnIceHosting;
   // Without `card` and the trojans beside it, then with those it is priced beside
-  const alone = without(board, c => c.instanceId === card.instanceId || !!kindBeside(c));
+  const alone = without(board, c => c.instanceId === card.instanceId || !!kindBeside(c) || anyTrojan(c));
   const others = programs.flatMap((c, i) => {
     const other = kindBeside(c);
-    return other && (host.isRezzed || mine < 0 || i < mine) ? [{ ...atNextEncounter(board, c, counters(c, other), other), hostedOnId: host.instanceId }] : [];
+    return other && (host.isRezzed || mine < 0 || i < mine) ? [met(c, other, other === 'always' ? 0 : counters(c, other))] : [];
   });
   const beside = others.length ? withPrograms(alone, [...alone.runner.rig.programs, ...others]) : alone;
   const before = stopOrCost(beside, ice);
   if (before <= 0) return 0;
-  const after = stopOrCost(withPrograms(beside, [...beside.runner.rig.programs, atNextEncounter(board, { ...card, hostedOnId: host.instanceId }, held, kind)]), ice);
+  const after = stopOrCost(withPrograms(beside, [...beside.runner.rig.programs, met(card, kind, held)]), ice);
   if (host.isRezzed) return share * Math.max(0, before - after);
   const bare = others.length ? stopOrCost(alone, ice) : before;
   const most = iceCost(board, host);
@@ -211,12 +227,12 @@ export function trojanRelief(state: GameState, card: CardInstance, host: CardIns
 }
 
 /**
- * What an installed trojan's counters take off its rezzed host's price while it holds `held` of them (the Runner's view): a
- * run that spends counters gives back the difference, one that loses the card all of it. 0 off rezzed ice (the entry pays
- * there) and for any card that breaks no host's subroutines.
+ * What an installed trojan that opens its host (opensHost) takes off its rezzed host's price while it holds `held` counters
+ * (the Runner's view): a run that spends counters gives back the difference, one that loses the card all of it. 0 off
+ * rezzed ice (the entry pays there) and for any other card.
  */
 export function heldRelief(state: GameState, card: CardInstance, held: number): number {
-  if (!card.hostedOnId || !CARDS[card.cardCode]?.holdFacts?.breaksHostSubroutine) return 0;
+  if (!card.hostedOnId || !opensHost(card.cardCode)) return 0;
   const host = findInstalledCorpCard(state, card.hostedOnId)?.card;
   return host?.isRezzed ? memo(state, `heldRelief:${card.instanceId}:${held}`, () => trojanRelief(state, card, host, held)) : 0;
 }

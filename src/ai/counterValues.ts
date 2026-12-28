@@ -1,11 +1,12 @@
 import { CardInstance, GameState, cardDef } from '../core';
-import { findCardAnywhere, openInstalled } from '../core/engine/helpers';
+import { findCardAnywhere, findInstalledCorpCard, openInstalled } from '../core/engine/helpers';
 import { counters } from '../core/engine/cardEffects';
 import { logValue } from './valueModel';
 
 import type { CounterType } from './cards';
 import { CARDS, COUNTER_FORMULAS, COUNTER_WORTH, FIRST_COUNTER } from './cards';
 import { unseenIcePool } from './iceCosts';
+import { trojanRelief } from './iceValues';
 import { hostedTrojans } from './subroutineCosts';
 import { lock, mean, memo, perTurn } from './valueModel';
 import { P } from './pricing';
@@ -71,6 +72,18 @@ export function trojanHostWorth(state: GameState, card: CardInstance, worth: (ho
   // Not installed yet (in hand): on the best rezzed ice it could go on
   const rezzed = Object.values(state.corp.servers).flatMap(s => s.ice).filter(i => i.isRezzed);
   return rezzed.length ? Math.max(...rezzed.map(worth)) : P(K.trojanHostFloor);
+}
+
+/**
+ * The entry's worth of a trojan that opens its host (iceValues.ts opensHost: Botulus, Chromatophores, Physarum Entangler),
+ * holding `held` counters: what it takes off the host's price (trojanRelief), only where no price of the ice carries it: on
+ * ice the Runner can't see, or in the grip (trojanHostWorth). On rezzed ice 0: the ice's own price has it, and heldRelief is
+ * what losing the card gives back.
+ */
+export function openerWorth(state: GameState, card: CardInstance, held = 0): number {
+  const host = card.hostedOnId ? findInstalledCorpCard(state, card.hostedOnId)?.card : undefined;
+  if (host?.isRezzed) return 0;
+  return trojanHostWorth(state, card, h => trojanRelief(state, card, h, held), `${card.instanceId}:${held}`);
 }
 
 /**
