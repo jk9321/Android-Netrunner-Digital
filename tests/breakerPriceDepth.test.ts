@@ -57,21 +57,23 @@ describe('a hosted breaker is priced at most one level deep', () => {
     // 0.1157 -> 0.1656. The deck's average prices a breaker by what it adds to the rig: with a Mayfly installed the Unity
     // still in the stack adds less, so the Mayfly's own worth takes that in (0.1656 -> -0.0907). R-476 (the pool's odds for
     // HQ and R&D, hiddenPool.ts zoneAgendaOdds): both by the same +1.273 (were 56.86976786275811, 57.6812700101501); the
-    // Mayfly's worth unchanged
-    expect(runnerRigValue(hangState(0))).toBe(58.143067564507135);
+    // Mayfly's worth unchanged. Knickknack O'Brian beside an installed Principia no longer pays for the burn the board plan
+    // pays (cards/elevation.ts 35033): -0.8266 and -0.7984 (were 58.143067564507135, 58.954569711899126), the Mayfly's worth
+    // -0.0907 -> -0.0504: it lowers the average card Knickknack draws, and less of that is charged
+    expect(runnerRigValue(hangState(0))).toBe(57.31643931899623);
     clearHandCaches();
-    expect(runnerRigValue(hangState(1))).toBe(58.954569711899126);
+    expect(runnerRigValue(hangState(1))).toBe(58.15616546638823);
     clearHandCaches();
     // the one hosted Mayfly's own played worth (a difference of two rig values: under zone odds both moved by the same
     // amount, so it is the same to 1e-12, its last bits a float's)
     const s = hangState(1);
-    expect(playedWorth(s, madani(s).hostedCards!.find(h => h.instanceId === 'inst-92')!)).toBeCloseTo(-0.0907112180114, 12);
+    expect(playedWorth(s, madani(s).hostedCards!.find(h => h.instanceId === 'inst-92')!)).toBeCloseTo(-0.050391218011427, 12);
     clearHandCaches();
     // a Mayfly in the grip, nothing hosted beside it: two rig values, as on beta
     const [g, m] = gripMayfly(0);
     const [w0, n0] = counted(() => playedWorth(g, m));
     expect(n0).toBe(2);
-    expect(w0).toBeCloseTo(-0.0907112180114, 12);
+    expect(w0).toBeCloseTo(-0.050391218011427, 12);
   });
 
   it('a breaker in the grip beside a hosted one prices the rig twice, the hosted one rule-based (beta: 6 calls)', () => {
@@ -79,8 +81,8 @@ describe('a hosted breaker is priced at most one level deep', () => {
     const [v, n] = counted(() => playedWorth(g, m));
     expect(n).toBe(2);
     // less than with nothing hosted: once this Mayfly is installed, the hosted one is a second copy that adds no coverage
-    expect(v).toBeCloseTo(-0.5467112180114, 10);
-    expect(v).toBeLessThan(-0.0907112180114);
+    expect(v).toBeCloseTo(-0.506391218011423, 10);
+    expect(v).toBeLessThan(-0.050391218011427);
   });
 
   it('two and four hosted breakers: finite, the same on a second call, whatever the host order', () => {

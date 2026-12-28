@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { CARD_PLANS, boardPlansWorth, handPlanWorth } from '../src/ai/cardPlans';
 import { corpCardValue, evaluate } from '../src/ai/evaluate';
+import { runnerEffect } from '../src/ai/effectValues';
 import { heldWorth } from '../src/ai/handValues';
 import { ALL_CARDS, cardDef, createCardInstance, GameState } from '../src/core';
 import { giveCard, newGame, runnerInstall, startRunnerTurn } from './helpers';
@@ -103,6 +104,29 @@ describe('card plans (Jeff, 2026-10-30; plan.cardPlans)', () => {
     expect(boardPlansWorth(s, 'runner')).toBe(0);
     [s] = runnerInstall(s, '35033'); // Knickknack
     expect(boardPlansWorth(s, 'runner')).toBeGreaterThan(2);
+  });
+
+  // RULE-ONE-OWNER: the next burn is the board plan's (principiaFuel), so the entry's loop starts the turn after
+  it('Knickknack O’Brian beside Principia: the next burn is paid once, and putting Principia back is still worth it', () => {
+    let s = newGame();
+    startRunnerTurn(s);
+    s.runner.credits = 20;
+    [s] = runnerInstall(s, '35033');
+    const [both, id] = runnerInstall(structuredClone(s), '35032');
+    const principia = both.runner.rig.programs.find(c => c.instanceId === id)!;
+    const knick = (b: typeof s) => b.runner.rig.resources.find(c => c.cardCode === '35033')!;
+    // The same Principia off the board, in the heap: no fuel, so the loop is all the entry's
+    const burned = structuredClone(both);
+    burned.runner.rig.programs = burned.runner.rig.programs.filter(c => c.instanceId !== id);
+    burned.runner.heap.push(principia);
+    const entry = (b: typeof s) => runnerEffect(b, '35033', knick(b))!;
+    const firstTurn = entry(burned) - entry(both);
+    expect(boardPlansWorth(burned, 'runner')).toBe(0);
+    expect(firstTurn).toBeGreaterThan(0);
+    // One turn of the loop comes off, not the loop
+    expect(entry(both)).toBeGreaterThan(firstTurn);
+    // What the plan pays for the installed Principia is more than the turn it takes off the entry
+    expect(boardPlansWorth(both, 'runner')).toBeGreaterThan(firstTurn);
   });
 
   it('a plan priced from card values does not price itself again (Chain Reaction with Corp cards out)', () => {
