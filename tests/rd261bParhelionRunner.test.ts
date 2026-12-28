@@ -17,6 +17,7 @@ import { installCorpForTest, installIceForTest, installProgramForTest, newGame, 
 // beta unless it says it is a guard.
 
 const PALISADE = '30072', AGENDA = '30044', TSAKHIA = '33074';
+const BOTULUS = '30004';
 const HUSH = '33071', ZATO = '33127', ANVIL = '33124', CLEAVER = '30006', BUZZSAW = '30005', SPIN_DOCTOR = '30053';
 
 const blankRig = (s: GameState) => { s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] }; s.runner.memoryUnitsUsed = 0; };
@@ -80,6 +81,9 @@ describe('R-261b item 5: Tsakhia "Bankhar" Gantulga', () => {
 
   it('guard: only the first encounter there is swapped: a second Palisade inside still ends the run', () => {
     const s = palisadeBoard();
+    // (Botulus out of the deck: the Runner hosts it on the inner Palisade, takes the swap on the outer one, and steals)
+    s.runner.stack = s.runner.stack.filter(c => c.cardCode !== BOTULUS);
+    s.runner.grip = s.runner.grip.filter(c => c.cardCode !== BOTULUS);
     installIceForTest(s, PALISADE, 'remote1', true);
     tsakhia(s, 'remote1');
     startRunnerTurn(s);

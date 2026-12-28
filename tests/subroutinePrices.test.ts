@@ -20,6 +20,8 @@
  *    ("resource or piece of hardware", "program that is not a decoder, fracter, or killer"); re-written the same way.
  *    R-390 S7(b) (subroutineCosts.ts trashedCardCost: each card at the more of its install proxy and the coverage the rig loses with
  *    it, evaluate.ts coverageLost) moved the 14 trash and tag labels (the tag clock's punisher reads it); re-written the same way.
+ *    Botulus priced once, by its host's ice (iceValues.ts standingCost, trojanRelief); the grid's grips hold it) moved the
+ *    damage labels, 15 besides the fault ones (none with Botulus out of the grid's deck); re-written the same way.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

@@ -3,8 +3,10 @@ import { HeuristicRunnerAI } from '../src/ai';
 import { answerPrompt } from '../src/ai/prompts';
 import { iceCost } from '../src/ai/iceCosts';
 import { counterWorth } from '../src/ai/counterValues';
+import { trojanRelief } from '../src/ai/iceValues';
 import { GameState, activePrompt, executeAction, getLegalActions } from '../src/core';
 import { addCounters } from '../src/core/engine/cardEffects';
+import { findInstalledCorpCard } from '../src/core/engine/helpers';
 import { answer, giveCard, installIceForTest, installProgramForTest, keepGoing, newGame, run, runIntoFirstIce, runnerInstall, setIdentity, useAbility } from './helpers';
 
 const BOTULUS = '30004';
@@ -21,24 +23,27 @@ function find(state: ReturnType<typeof newGame>, id: string) {
 describe('Runner AI trojans', () => {
   it('spends Botulus counters on the worst subroutine of its host (rules 6.5.4, 9.5.6a: only while encountering it)', () => {
     let s = newGame();
+    const ansel = installIceForTest(s, ANSEL, 'hq');
+    let botulus: string;
+    [s, botulus] = runnerInstall(s, BOTULUS, ansel);
+    s = runIntoFirstIce(s, 'hq');
+    expect(s.activeRun?.encounter?.iceId).toBe(ansel);
+    const action = getLegalActions(s, 'runner').find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === botulus)!;
+    expect(action).toBeTruthy();
+    s = executeAction(s, action);
+    // The prompt is answered by the walk's generic chain (prompts.ts), each answer's board priced by the walk: "cannot steal
+    // or trash" costs this run on HQ its steal, more than "trash 1 installed Runner card" costs with only Botulus to hit
+    s = executeAction(s, answerPrompt(s, 'runner'));
+    expect(s.activeRun!.encounter!.broken).toEqual([false, false, true]);
+  });
+
+  it('spends a counter before a click where the counter saves no later run: on ice of a remote with nothing in it', () => {
+    let s = newGame();
     const ansel = installIceForTest(s, ANSEL, 'remote-9');
     let botulus: string;
     [s, botulus] = runnerInstall(s, BOTULUS, ansel);
     s = runIntoFirstIce(s, 'remote-9');
-    expect(s.activeRun?.encounter?.iceId).toBe(ansel);
-    // The walk breaks with a click (BIOROID_BREAK) and keeps the counter: remote-9 holds nothing, and a counter is priced
-    // above a click there. R-C1 CP2 O (B1): run.ts's trojan policy, which spent the counter, fired 0 times in play and is
-    // deleted (its pin with it); the counter is spent here by hand, to pin the prompt's answer below
-    expect(new HeuristicRunnerAI().chooseAction(s)).toMatchObject({ type: 'BIOROID_BREAK' });
-    const action = getLegalActions(s, 'runner').find(a => a.type === 'USE_ABILITY' && a.cardInstanceId === botulus)!;
-    expect(action).toBeTruthy();
-    s = executeAction(s, action);
-    // Untangle U1c (named, M4): Botulus's prompt is answered by the walk's generic chain (prompts.ts; the entry's run-price
-    // hook, which broke the steal stopper first, was the fenced path's since W2), each answer's board priced by the walk:
-    // remote-9 holds nothing to steal, so the counter goes on Ansel's "trash 1 installed Runner card" (the deciding Runner's
-    // answer since W2)
-    s = executeAction(s, answerPrompt(s, 'runner'));
-    expect(s.activeRun!.encounter!.broken).toEqual([true, false, false]);
+    expect(new HeuristicRunnerAI().chooseAction(s)).toMatchObject({ type: 'USE_ABILITY', cardInstanceId: botulus });
   });
 
   it('counts Botulus counters as free breaks when costing ice', () => {
@@ -55,8 +60,8 @@ describe('Runner AI trojans', () => {
     expect(iceCost(s, s.corp.servers['remote-9'].ice[0])).toBe(0);
   });
 
-  // B3b (issue #68): the host's worth has one owner, counterValues.ts trojanHostWorth (input 2: a host's subroutines take
-  // so many counters in one encounter; a later 'idle' copy is worth 0)
+  // The host's worth: Botulus by what it takes off the ice's price beside the copies already there (iceValues.ts
+  // trojanRelief), Tranquilizer by its counters (counterValues.ts trojanHostWorth: a later 'idle' copy is worth 0)
   it("prefers a fresh host over doubling up, and never doubles Tranquilizer", () => {
     let s = newGame();
     const first = installIceForTest(s, ANSEL, 'hq');
@@ -66,10 +71,9 @@ describe('Runner AI trojans', () => {
     addCounters(find(s, one), 'virus', 3); // Ansel's 3 subroutines, all taken
     [s, two] = runnerInstall(s, BOTULUS, first);
     [s, fresh] = runnerInstall(s, BOTULUS, second);
-    addCounters(find(s, two), 'virus', 1);
-    addCounters(find(s, fresh), 'virus', 1);
-    expect(counterWorth(s, find(s, two), 'virus')).toBe(0);
-    expect(counterWorth(s, find(s, fresh), 'virus')).toBeGreaterThan(0);
+    const relief = (id: string) => trojanRelief(s, find(s, id), findInstalledCorpCard(s, find(s, id).hostedOnId!)!.card, 1);
+    expect(relief(two)).toBe(0);
+    expect(relief(fresh)).toBeGreaterThan(0);
     // Tranquilizer, on its own board (memory)
     let t = newGame();
     const host = installIceForTest(t, ANSEL, 'hq');
@@ -87,11 +91,12 @@ describe('Runner AI trojans', () => {
     let onAnsel: string, onPalisade: string;
     [s, onAnsel] = runnerInstall(s, BOTULUS, ansel);
     [s, onPalisade] = runnerInstall(s, BOTULUS, palisade);
-    const noFracter = counterWorth(s, find(s, onPalisade), 'virus');
+    const relief = (x: GameState, id: string) => trojanRelief(x, find(x, id), findInstalledCorpCard(x, find(x, id).hostedOnId!)!.card, 1);
+    const noFracter = relief(s, onPalisade);
     const t = structuredClone(s);
     installProgramForTest(t, CLEAVER); // Palisade now costs a few credits; Ansel still 3 clicks
-    expect(counterWorth(t, find(t, onPalisade), 'virus')).toBeLessThan(noFracter);
-    expect(counterWorth(t, find(t, onAnsel), 'virus')).toBeGreaterThan(counterWorth(t, find(t, onPalisade), 'virus'));
+    expect(relief(t, onPalisade)).toBeLessThan(noFracter);
+    expect(relief(t, onAnsel)).toBeGreaterThan(relief(t, onPalisade));
   });
 
   it('spends a spare click on bioroid ice only where a subroutine costs it something (Ansel 1.0: "Lose [click]: Break 1 subroutine")', () => {
@@ -153,10 +158,9 @@ describe('a second trojan: the host its entry says', () => {
     expect(hosts[0].host).toBe(held);
   });
 
-  // R-C1 (brief S6, red team finding 5): a host asked during a run is the ice about to be encountered, which the run can
-  // spend the copy's counter on now. The owner prices a host over future turns only, so Arissana's in-run Botulus goes to
-  // the costlier ice elsewhere (Ansel on R&D, over the Palisade ahead that Cleaver breaks). Known-failing until R-C1's run-aware pick.
-  it.fails("R-C1: Arissana's Botulus during a run on HQ is hosted on HQ's ice, the ice ahead", () => {
+  // A host is priced over the turns to come, each server by how often the Runner runs there (HQ about twice R&D), so
+  // Arissana's in-run Botulus goes to the Palisade ahead on HQ, not to Ansel on R&D. The run under way itself is not read
+  it("Arissana's Botulus during a run on HQ is hosted on HQ's ice, the ice ahead", () => {
     let s = newGame();
     setIdentity(s, 'runner', ARISSANA);
     const ahead = installIceForTest(s, PALISADE, 'hq');

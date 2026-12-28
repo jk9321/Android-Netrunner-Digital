@@ -65,10 +65,9 @@ describe('R-261a item 1: Matryoshka', () => {
     }
   });
 
-  // Learned round 1 part 7 (tracker R-271, R-D ruling 12-06): under the shipped Runner table the walk keeps its 2
-  // credits (all it has) against a 55% chance at 2 points, so it lets End the run fire; the hosted copy turned facedown is
-  // priced 0 as it should be (runs.ts byCopy). A values call, not this item's: known failing until R-271 says otherwise.
-  it.fails('breaks only the End the run on Capacitor with 2 credits (the targets step), and steals', () => {
+  // The Runner spends its last 2 credits on a 55% chance at 2 points, a close call: with Botulus priced once in the average
+  // draw (iceValues.ts standingCost) the credits are worth less than the steal; the copy turned facedown is priced 0 (runs.ts byCopy)
+  it('breaks only the End the run on Capacitor with 2 credits (the targets step), and steals', () => {
     const s = newGame(3); blankRig(s); s.runner.credits = 2;
     installIceForTest(s, CAPACITOR, 'remote1', true); installCorpForTest(s, AGENDA, 'remote1');
     for (const sv of ['hq', 'rd', 'archives']) { installIceForTest(s, CAPACITOR, sv, true); installIceForTest(s, CAPACITOR, sv, true); }

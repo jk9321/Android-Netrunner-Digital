@@ -17,6 +17,7 @@ import { CardInstance, GameAction, GameState, activePrompt, cardDef, executeActi
 import { getCardDefinition } from '../src/core/cards';
 import { turnKey } from '../src/core/engine/helpers';
 import { createCardInstance } from '../src/core/engine/gameState';
+import { onceKey } from '../src/core/engine/cardEffects';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 import { Walk, WalkIce, corpStart, firstState, nextTurnBoard, orders, reachOrder, reachQuestion, reachSets, runTarget, holdCacheStats, questionKey, restOfTurn, runStands, searchTarget, serverHold, turnReach, walkBoard, walkIce, walkStart } from '../src/ai/corp/hold';
 import { TurnFrom, nextTurn, runnerEarnings } from '../src/ai/nextTurnMoney';
@@ -228,7 +229,7 @@ describe('the hold walk against a brute force of the same model (brief section 6
         if (code === '34015') c.tokens = { power: Math.floor(r() * 7) };
         if (code === '35021') s.runner.rig.resources.push(c);
         else s.runner.rig.programs.push(c);
-        if (code === '34081' && r() < 0.3) s.turnFlags[`once:${c.instanceId}:0`] = 1;
+        if (code === '34081' && r() < 0.3) s.turnFlags[onceKey(c)] = 1;
       }
       if (r() < 0.5) s.corp.credits = 15 + Math.floor(r() * 6);
       s.corp.score = Math.floor(r() * 5);
@@ -1084,7 +1085,7 @@ describe("keepFor's run sequence, gathered once and cached per decision", () => 
       installIceForTest(s, '30074', 'remote1', true);
       const m = installProgramForTest(s, '34081');
       s.runner.rig.programs.find(c => c.instanceId === m)!.tokens = { power: 3 };
-      if (used) s.turnFlags[`once:${m}:0`] = 1;
+      if (used) s.turnFlags[onceKey({ instanceId: m })] = 1;
       return s;
     };
     const cheap = make(false);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GameState, actingSide, createCardInstance, executeAction } from '../src/core';
+import { onceKey } from '../src/core/engine/cardEffects';
 import { answerPrompt, runEventOptions } from '../src/ai/prompts';
 import { creditsAhead } from '../src/ai/iceCosts';
 import { runRank } from './helpers/pricing';
@@ -94,7 +95,7 @@ describe('Runner AI bypass (plan.bypass)', () => {
     expect(runRank(setup(), 'hq')).toBe(-Infinity); // without it
     expect(runRank(s, 'hq')).toBeGreaterThan(0);
     s = structuredClone(s); // asked boards are frozen (F3 askedFreeze): edit a copy
-    s.turnFlags[`once:${m}:0`] = 1; // used this turn
+    s.turnFlags[onceKey({ instanceId: m })] = 1; // used this turn
     expect(runRank(s, 'hq')).toBe(-Infinity);
   });
 

@@ -306,6 +306,10 @@ describe("the golden boards (leg 1c)", () => {
   // reprices the cards still in the deck, so rankMainActions' scores move on 11 boards (at most 0.17 either way: GAIN_CREDIT up
   // 0.05 to 0.08, DRAW_CARD up 0.13 where it moves, Mayfly's install up 0.16, Botulus's and Tranquilizer's down 0.05). Two
   // orders: Window of Opportunity leads its board again, Botulus's install falls a place on its 0-target board
+  // Botulus priced once, by its host's ice (iceValues.ts standingCost) at how often the Runner gets there (accessRisk.ts
+  // encounterShare): its installs move on its own boards (1 target 2.71 -> 8.92, HQ's one-subroutine ice; 2 targets 16.84 ->
+  // 8.52 and 2.72 -> 8.92; none rezzed -0.24 -> -7.75), and its share of the average draw moves rankMainActions' scores on
+  // the other boards by at most 0.6
   const R253_FILE = new URL("./fixtures/r253/golden-readers.json", import.meta.url);
   const R253_READERS: Record<string, { readers?: Record<string, unknown>; twin?: Record<string, unknown> }> = process.env.WRITE_R253 ? {} : JSON.parse(readFileSync(R253_FILE, "utf8"));
   const r253 = (part: "readers" | "twin", name: string, r: Record<string, any>) => ({ ...r, ...R253_READERS[name]?.[part] });

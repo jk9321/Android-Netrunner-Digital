@@ -71,10 +71,12 @@ describe('X-05: the order question does not change self-play (red team S7)', () 
   // (255 moves). The old Corp's deletion (SimpleCorpAI plays the Corp): 8111 no longer asks; 8100-8102, 8104 and 8105 scanned: 8100 and 8105 ask it
   // (each the same game without it), 8105 the shorter (68 moves). R-476 (HQ and R&D at the pool's odds, hiddenPool.ts
   // zoneAgendaOdds): 8105 no longer asks; 8100-8108 and 8110 scanned: 8106 and 8108 ask it (each the same game without it),
-  // 8108 the shorter (191 moves)
-  it('seed 8108, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 420_000 }, () => {
-    const before = play(8108, 'core-fashion-lab', 'core-dashing-mad', true);
-    const after = play(8108, 'core-fashion-lab', 'core-dashing-mad', false);
+  // 8108 the shorter (191 moves). Botulus priced once, by its host's ice (iceValues.ts standingCost, trojanRelief): 8108's game
+  // runs 475 moves; 8100-8108 and 8110-8117 scanned: 8101, 8105, 8108, 8113 and 8115 ask it, 8105, 8108 and 8113 the same game
+  // without it, 8113 the shortest (292 moves)
+  it('seed 8113, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 420_000 }, () => {
+    const before = play(8113, 'core-fashion-lab', 'core-dashing-mad', true);
+    const after = play(8113, 'core-fashion-lab', 'core-dashing-mad', false);
     expect(before.asked).toBe(0);
     expect(after.asked).toBeGreaterThan(0);
     expect(after.moves).toEqual(before.moves);

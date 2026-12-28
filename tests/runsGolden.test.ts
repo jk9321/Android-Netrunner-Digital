@@ -52,6 +52,9 @@
  * Breakers that run on hosted counters cover what the counters still open (evaluate.ts counterUse): Hantu's few counters make
  * it cheaper to lose, and the one average its rig joins moves by 0.02 (12 rows, 116 of 5,336 lines with the fault rows', all
  * with Hantu or Umbrella as the breaker); re-recorded the same way.
+ * Botulus priced once, by its host's ice (iceValues.ts standingCost, trojanRelief)): the table's Runner deck
+ * holds it, so the average card its damage and draw prices read moves: 51 of 58 rows, 1,330 of 5,336 lines (median 0.22, at
+ * most 0.88; none with Botulus out of that deck); re-recorded the same way (the fault rows kept as they were).
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';

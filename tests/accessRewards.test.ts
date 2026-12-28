@@ -8,7 +8,6 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
 import { GameAction, GameState, createCardInstance, findCardAnywhere } from '../src/core';
-import { TurnFlag } from '../src/core/engine/cardEffects';
 import { accessTrash, rootCardAccess, type BreachPurse } from '../src/ai/accessPrices';
 import { serverValue } from '../src/ai/breachWorth';
 import { corpCardValue } from '../src/ai/evaluate';
@@ -36,10 +35,10 @@ function bare(credits: number, id = LOUP): GameState {
   return s;
 }
 const purse = (pool: number, clicks: number): BreachPurse => ({ pool, runOnly: 0, fund: 0, clicks, keptRates: [] });
-/** The board with an access trash already made this turn (run.ts trashAccessedCard counts them). */
+/** The board with an access trash already made this turn (triggers.ts counts them, as the engine does). */
 const afterTrash = (s: GameState): GameState => {
   const t = structuredClone(s);
-  t.turnFlags[TurnFlag.accessTrashes] = 1;
+  t.turnFlags[`first:${LOUP}`] = 1;
   return t;
 };
 const trashAt = (s: GameState, id: string, at = purse(10, 2), grip = s.runner.grip.length, tolled?: ReadonlySet<string>) =>

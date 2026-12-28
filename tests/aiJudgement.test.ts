@@ -126,6 +126,28 @@ describe('AI judgement in fixed positions', () => {
     expect(mine()).toEqual([]);
   });
 
+  it('Runner AI offers a trojan on every piece of ice when memory is full, trashing the program its board misses least (rules 8.5.6c)', () => {
+    let s = newGame();
+    const ice = [installIceForTest(s, PALISADE, 'hq'), installIceForTest(s, PALISADE, 'rd', false)];
+    const cleaver = installProgramForTest(s, BARRIER_BREAKER);
+    const muse = installProgramForTest(s, '34091'); // Muse, hosting the Cleaver: trashed together (rules 1.13.13)
+    s.runner.rig.programs.find(c => c.instanceId === cleaver)!.hostedOnId = muse;
+    const idle = installProgramForTest(s, '34091'); // a second Muse, hosting nothing
+    const trojan = createCardInstance(s, '35030'); // Chromatophores (1 MU)
+    s.runner.grip.push(trojan);
+    startRunnerTurn(s);
+    s.runner.credits = 20;
+    s.runner.memoryUnitsUsed = s.runner.memoryUnitsTotal;
+    const mine = (at: typeof s) => makeRoomInstalls(at).filter(a => 'cardInstanceId' in a && a.cardInstanceId === trojan.instanceId);
+    const offers = inDecision(s, 'runner', () => mine(s));
+    expect(offers).toEqual(ice.map(hostInstanceId => ({ type: 'INSTALL_CARD', player: 'runner', cardInstanceId: trojan.instanceId, hostInstanceId, trashFirst: [idle] })));
+    const after = executeAction(s, offers[0]);
+    expect(after.runner.rig.programs.map(c => c.instanceId)).toEqual([cleaver, muse, trojan.instanceId]);
+    s = structuredClone(s);
+    s.runner.memoryUnitsUsed = 0;
+    expect(mine(s)).toEqual([]);
+  });
+
   it('Runner AI considers trashing a program to answer an install prompt when memory is full (rules 8.5.6c)', () => {
     let s = newGame();
     startRunnerTurn(s);

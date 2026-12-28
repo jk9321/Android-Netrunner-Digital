@@ -6,7 +6,7 @@ import { bestBreakPlan } from './breakPlans';
 import { CARDS, CARD_VALUES } from './cards';
 import type { KeptInstall } from './cards/types';
 import { breakerTypesNow, coverageLost } from './evaluate';
-import { iceCost, usedUpPrice } from './iceCosts';
+import { usedUpPrice } from './iceCosts';
 import { K } from './params';
 import { P, runnerFrame } from './pricing';
 import { memo, RATES } from './valueModel';
@@ -116,9 +116,10 @@ export function keptUse(state: GameState, ice: CardInstance, card: CardInstance)
 
 /**
  * The one rezzed ice the kept cards are read as opening, with the price of doing it: the ice they save most on, an ice
- * counted as at most `stop`. One for all of them, because a card opens one ice and is gone; undefined where they save nothing.
+ * counted as at most `stop`, against its `standing` price with the rig as it is. One for all of them, because a card opens
+ * one ice and is gone; undefined where they save nothing.
  */
-export function keptIce(state: GameState, stop: number): { id: string; price: number } | undefined {
+export function keptIce(state: GameState, stop: number, standing: (ice: CardInstance) => number): { id: string; price: number } | undefined {
   const cards = keptCards(state);
   if (!cards.length) return undefined;
   return memo(state, 'keptIce', () => {
@@ -129,7 +130,7 @@ export function keptIce(state: GameState, stop: number): { id: string; price: nu
         // The use first: most ice has none, and the ice's own price is the dearer question
         const price = Math.min(...cards.map(c => (keptUse(state, ice, c)?.price ?? Infinity) + usedUpPrice(state, c)));
         if (stop - price <= (best?.saves ?? 0)) continue;
-        const now = Math.min(stop, iceCost(state, ice));
+        const now = standing(ice);
         if (now - price > (best?.saves ?? 0)) best = { id: ice.instanceId, price, saves: now - price };
       }
     return best;

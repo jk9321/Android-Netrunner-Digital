@@ -14,12 +14,16 @@ import { withDiagnostics } from '../src/ai/diagnostics';
 import { GameRunner } from '../src/ai/playout';
 import { withPricing } from '../src/ai/pricing';
 import { guessRunnerView } from '../src/ai/runnerReply';
-import { STEAL } from '../src/ai/runner/stealLine';
-import { HIDDEN_DRAW_SAMPLE } from '../src/ai/turnPlanner';
+import { STEAL, stealLines } from '../src/ai/runner/stealLine';
+import { HIDDEN_DRAW_SAMPLE, runnerDecisionView } from '../src/ai/turnPlanner';
+import { inDecision } from './helpers/pricing';
 import boards from './fixtures/steal-lines.json';
 
 const board = (name: keyof typeof boards): GameState => structuredClone(boards[name].state) as unknown as GameState;
-const NAMES = Object.keys(boards) as (keyof typeof boards)[];
+// Botulus on the server's Ablative Barrier, then the run: the Runner's own plan finds this one (its price of the ice holds
+// Botulus, iceValues.ts standingCost), so its turn asks for no steal line there; the search is asked for it below
+const BOTULUS = '461460-t3';
+const NAMES = (Object.keys(boards) as (keyof typeof boards)[]).filter(n => n !== BOTULUS);
 const URTICA = ALL_CARDS.find(c => c.title === 'Urtica Cipher')!.code;
 
 type Line = { plays: GameAction[]; target: string } | null;
@@ -32,6 +36,17 @@ function ask(state: GameState): { line: Line | undefined; pick: GameAction | nul
     pick = createAgent('runner', 'normal').chooseAction(state);
   });
   return { line, pick };
+}
+
+/** The search's own line on this board, whatever the plan would play. */
+function searched(state: GameState): Line | undefined {
+  let line: Line | undefined;
+  withDiagnostics(d => {
+    d.onSteal = l => (line = l);
+    const view = runnerDecisionView(state, new Map());
+    inDecision(view, 'runner', () => stealLines({ line: [] } as unknown as Parameters<typeof stealLines>[0], new Map()).find(view));
+  });
+  return line;
 }
 
 describe('steal lines: prepare, then run', () => {
@@ -120,8 +135,16 @@ describe('steal lines: prepare, then run', () => {
     expect(tried).toBeGreaterThan(0);
   });
 
-  // Botulus on the server's Ablative Barrier, then the run: the install leaves the grip one card smaller
-  const BOTULUS = '461460-t3';
+  it("Botulus's board: the plan plays the line the search finds, with no search asked", () => {
+    const start = board(BOTULUS);
+    const line = searched(board(BOTULUS))!;
+    expect(line).toMatchObject({ target: 'remote-1', plays: [{ type: 'INSTALL_CARD' }] });
+    const { line: asked, pick } = ask(start);
+    expect(asked).toBeUndefined();
+    expect(pick).toEqual(line.plays[0]);
+  });
+
+  // On that board the install leaves the grip one card smaller
   /** The line on that board with `grip` cards in the grip, the Corp on `credits`, and one more card in the server. */
   const beside = (code: string, where: 'root' | 'ice', grip: number, credits: number, isRezzed = true): Line | undefined => {
     const s = board(BOTULUS);
@@ -129,7 +152,7 @@ describe('steal lines: prepare, then run', () => {
     server[where].push({ ...structuredClone(server[where][0]), instanceId: `inst-990-${code}`, cardCode: code, advancementCounters: 0, isRezzed, runnerKnows: true });
     s.corp.credits = credits;
     s.runner.grip = s.runner.grip.slice(-grip);
-    return ask(s).line;
+    return searched(s);
   };
 
   it.each([true, false])('leaves a trap the Runner has seen alone while its damage would kill, rezzed %s (Angelique, 2 meat for 2 credits, 10.4.4)', rezzed => {
@@ -148,7 +171,7 @@ describe('steal lines: prepare, then run', () => {
       root.runnerKnows = true;
       s.runner.score = score;
       s.runner.grip = s.runner.grip.slice(-grip);
-      return ask(s).line;
+      return searched(s);
     };
     expect(fujii(2, 0)).toBeNull();
     expect(fujii(5, 0)).toMatchObject({ target: 'remote-1' });
@@ -160,7 +183,7 @@ describe('steal lines: prepare, then run', () => {
       s.corp.rd.filter(c => cardDef(c).type_code !== 'agenda')[0].cardCode = ALL_CARDS.find(c => c.title === 'Fujii Asset Retrieval')!.code;
       s.runner.score = score;
       s.runner.grip = s.runner.grip.slice(-grip);
-      return ask(s).line;
+      return searched(s);
     };
     expect(unseenFujii(2, 0)).toBeNull();
     expect(unseenFujii(4, 0)).toMatchObject({ target: 'remote-1' });

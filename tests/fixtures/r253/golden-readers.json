@@ -173,7 +173,7 @@
      0,
      1
     ],
-    "price": 1.6301
+    "price": 1.8783
    },
    "corpRez": "rez"
   },
@@ -191,7 +191,7 @@
      0,
      1
     ],
-    "price": 1.6301
+    "price": 1.8783
    },
    "corpRez": "rez"
   }
@@ -202,7 +202,7 @@
     "ice": [
      0
     ],
-    "price": 3.8575
+    "price": 4.354
    },
    "corpRez": "rez"
   },
@@ -219,7 +219,7 @@
     "ice": [
      0
     ],
-    "price": 3.8575
+    "price": 4.354
    },
    "corpRez": "rez"
   }
@@ -375,12 +375,12 @@
      "score": -0.2135
     },
     {
-     "a": "INSTALL_CARD:Botulus@inst-63",
-     "score": -0.2371
-    },
-    {
      "a": "GAIN_CREDIT",
      "score": -0.5383
+    },
+    {
+     "a": "INSTALL_CARD:Botulus@inst-63",
+     "score": -7.7548
     },
     {
      "a": "INITIATE_RUN:hq",
@@ -397,19 +397,19 @@
    "rankMainActions": [
     {
      "a": "INSTALL_CARD:Botulus@inst-63",
-     "score": 2.7104
+     "score": 8.9159
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.2318
+     "score": 1.8307
     },
     {
      "a": "DRAW_CARD",
-     "score": -0.2944
+     "score": -0.4893
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.6625
+     "score": -1.0636
     },
     {
      "a": "INITIATE_RUN:hq",
@@ -428,19 +428,19 @@
    "rankMainActions": [
     {
      "a": "INSTALL_CARD:Botulus@inst-63",
-     "score": 2.7104
+     "score": 8.9159
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.2318
+     "score": 1.8307
     },
     {
      "a": "DRAW_CARD",
-     "score": -0.2944
+     "score": -0.4893
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.6625
+     "score": -1.0636
     },
     {
      "a": "INITIATE_RUN:hq",
@@ -456,24 +456,24 @@
    "corpRez": "rez",
    "rankMainActions": [
     {
-     "a": "INSTALL_CARD:Botulus@inst-64",
-     "score": 16.836
+     "a": "INSTALL_CARD:Botulus@inst-63",
+     "score": 8.9241
     },
     {
-     "a": "INSTALL_CARD:Botulus@inst-63",
-     "score": 2.7185
+     "a": "INSTALL_CARD:Botulus@inst-64",
+     "score": 8.5241
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.155
+     "score": 1.6004
     },
     {
      "a": "DRAW_CARD",
-     "score": 0.2082
+     "score": -0.3596
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.744
+     "score": -1.2987
     },
     {
      "a": "INITIATE_RUN:hq",
@@ -491,24 +491,24 @@
    "corpRez": "rez",
    "rankMainActions": [
     {
-     "a": "INSTALL_CARD:Botulus@inst-64",
-     "score": 16.836
+     "a": "INSTALL_CARD:Botulus@inst-63",
+     "score": 8.9241
     },
     {
-     "a": "INSTALL_CARD:Botulus@inst-63",
-     "score": 2.7185
+     "a": "INSTALL_CARD:Botulus@inst-64",
+     "score": 8.5241
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.155
+     "score": 1.6004
     },
     {
      "a": "DRAW_CARD",
-     "score": 0.2082
+     "score": -0.3596
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.744
+     "score": -1.2987
     },
     {
      "a": "INITIATE_RUN:hq",
@@ -525,19 +525,19 @@
    "rankMainActions": [
     {
      "a": "INSTALL_CARD:Botulus@inst-63",
-     "score": 2.7104
+     "score": 8.9159
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.2318
+     "score": 1.8307
     },
     {
      "a": "DRAW_CARD",
-     "score": -0.2944
+     "score": -0.4893
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.6625
+     "score": -1.0636
     },
     {
      "a": "INITIATE_RUN:hq",
@@ -585,19 +585,19 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.2318
+     "score": 1.9836
     },
     {
      "a": "DRAW_CARD",
-     "score": -0.0822
+     "score": -0.2994
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.6625
+     "score": -0.9107
     },
     {
      "a": "INSTALL_CARD:Tranquilizer@inst-63",
-     "score": -2.1523
+     "score": -2.4006
     },
     {
      "a": "INITIATE_RUN:hq",
@@ -616,19 +616,19 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.2318
+     "score": 1.9836
     },
     {
      "a": "DRAW_CARD",
-     "score": -0.0822
+     "score": -0.2994
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.6625
+     "score": -0.9107
     },
     {
      "a": "INSTALL_CARD:Tranquilizer@inst-63",
-     "score": -2.1523
+     "score": -2.4006
     },
     {
      "a": "INITIATE_RUN:hq",
@@ -645,23 +645,23 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.155
+     "score": 1.9068
     },
     {
      "a": "DRAW_CARD",
-     "score": 0.2148
+     "score": -0.0024
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.744
+     "score": -0.9922
     },
     {
      "a": "INSTALL_CARD:Tranquilizer@inst-63",
-     "score": -2.2209
+     "score": -2.4692
     },
     {
      "a": "INSTALL_CARD:Tranquilizer@inst-64",
-     "score": -2.2209
+     "score": -2.4692
     },
     {
      "a": "INITIATE_RUN:hq",
@@ -680,23 +680,23 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.155
+     "score": 1.9068
     },
     {
      "a": "DRAW_CARD",
-     "score": 0.2148
+     "score": -0.0024
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.744
+     "score": -0.9922
     },
     {
      "a": "INSTALL_CARD:Tranquilizer@inst-63",
-     "score": -2.2209
+     "score": -2.4692
     },
     {
      "a": "INSTALL_CARD:Tranquilizer@inst-64",
-     "score": -2.2209
+     "score": -2.4692
     },
     {
      "a": "INITIATE_RUN:hq",
@@ -713,19 +713,19 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.2318
+     "score": 1.9836
     },
     {
      "a": "DRAW_CARD",
-     "score": -0.0822
+     "score": -0.2994
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.6625
+     "score": -0.9107
     },
     {
      "a": "INSTALL_CARD:Tranquilizer@inst-63",
-     "score": -2.1523
+     "score": -2.4006
     },
     {
      "a": "INITIATE_RUN:hq",
@@ -833,23 +833,23 @@
    "rankMainActions": [
     {
      "a": "PLAY_OPERATION_OR_EVENT:Window of Opportunity",
-     "score": 14.1178
+     "score": 13.8696
     },
     {
      "a": "INSTALL_CARD:Mayfly",
-     "score": 12.9328
+     "score": 12.6846
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.2178
+     "score": 1.9696
     },
     {
      "a": "DRAW_CARD",
-     "score": -0.3425
+     "score": -0.5597
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.6672
+     "score": -0.9154
     },
     {
      "a": "INITIATE_RUN:hq",
@@ -866,19 +866,19 @@
    "rankMainActions": [
     {
      "a": "INSTALL_CARD:Mayfly",
-     "score": 12.9328
+     "score": 12.6846
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.2178
+     "score": 1.9696
     },
     {
      "a": "DRAW_CARD",
-     "score": -0.3425
+     "score": -0.5597
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.6672
+     "score": -0.9154
     },
     {
      "a": "INITIATE_RUN:hq",
@@ -900,15 +900,15 @@
     },
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.3049
+     "score": 2.3927
     },
     {
      "a": "DRAW_CARD",
-     "score": -0.2582
+     "score": -0.1814
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.5894
+     "score": -0.5016
     },
     {
      "a": "INITIATE_RUN:hq",
@@ -924,15 +924,15 @@
    "rankMainActions": [
     {
      "a": "INITIATE_RUN:rd",
-     "score": 2.3049
+     "score": 2.3927
     },
     {
      "a": "DRAW_CARD",
-     "score": -0.2582
+     "score": -0.1814
     },
     {
      "a": "GAIN_CREDIT",
-     "score": -0.5894
+     "score": -0.5016
     },
     {
      "a": "INITIATE_RUN:hq",

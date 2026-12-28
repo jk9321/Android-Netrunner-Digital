@@ -90,7 +90,6 @@ describe('"the first time each turn" counts the turn, not the card (rules 9.3.2b
     // These read a turn-wide count of their own, or the occurrence is the card's own. Identities count too: Direct Access
     // takes their abilities for a run.
     const exempt = new Set([
-      '30001', // René "Loup" Arcemont: TurnFlag.accessTrashes
       '30013', // Docklands Pass: TurnFlag.hqBreaches
       '30034', // Verbal Plasticity: TurnFlag.basicDraws
       '34041', // Front Company: its first-run blocker reads runsThisTurn; its Archives trigger is counted
@@ -116,6 +115,7 @@ describe('an occurrence while the card had no abilities still counts (rules 9.1.
     ['Epiphany Analytica', '34048', 'corp', 'runner', s => ({ type: 'runner_trashed_corp_card', card: other(s), wasInstalled: false, wasRezzed: false })],
     ['Nuvem SA', '34121', 'corp', 'corp', () => ({ type: 'rd_trashed', count: 1 })],
     ['Editorial Division', '36046', 'corp', 'runner', () => ({ type: 'bad_publicity_taken', count: 1 })],
+    ['René "Loup" Arcemont', '30001', 'runner', 'runner', s => ({ type: 'trashed_on_access', card: other(s) })],
     ['Reality Plus', '30051', 'corp', 'runner', () => ({ type: 'tags_taken', count: 1 })],
   ];
   const board = (code: string, side: 'corp' | 'runner', active: 'corp' | 'runner') => {
@@ -124,8 +124,8 @@ describe('an occurrence while the card had no abilities still counts (rules 9.1.
     s.activePlayer = active;
     return s;
   };
-  /** What an ability shows: a question, a counter on the identity, credits. */
-  const mark = (s: GameState) => [s.pendingPrompts.length, s.corp.identity.tokens.power ?? 0, s.corp.credits];
+  /** What an ability shows: a question, a counter on the identity, either side's credits. */
+  const mark = (s: GameState) => [s.pendingPrompts.length, s.corp.identity.tokens.power ?? 0, s.corp.credits, s.runner.credits];
 
   it.each(ENDED)('%s reacts to the first of the turn, not to the second after a first it could not see', (_name, code, side, active, event) => {
     const seen = board(code, side, active);

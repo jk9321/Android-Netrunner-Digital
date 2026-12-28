@@ -197,7 +197,7 @@ const brasiliaFlow = prompts({
 });
 
 export const brasilia: CardScript = {
-  turnLimitSpent: (state, card) => turnFlag(state, onceKey(card)) > 0,
+  oncePerTurnSlots: 1,
   triggers: {
     rezzed: (ctx, e) => {
       const { state } = ctx;

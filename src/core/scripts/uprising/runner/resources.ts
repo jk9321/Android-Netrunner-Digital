@@ -162,7 +162,7 @@ const pauleFlow = prompts({
 });
 
 const pauleSCafe: CardScript = {
-  turnLimitSpent: (state, card) => Boolean(state.turnFlags[onceKey(card)]),
+  oncePerTurnSlots: 1,
   liveValue: (state, card) => `${pauleDiscount(state, card)} [credit] off the next install`,
   abilities: [
     {
