@@ -489,7 +489,8 @@ export interface GameState {
   whenSettled?: SettledEvent[];
   /**
    * Counters and "once per turn" flags for the current turn, reset when the
-   * turn passes. Keys are listed in engine/turnFlags.ts.
+   * turn passes. Keys are listed in TurnFlag (engine/cardEffects.ts)
+   * and in engine/flags.ts; a card's own keys sit in its script.
    */
   turnFlags: Record<string, number>;
   /** Cards removed from the game (Spin Doctor). */

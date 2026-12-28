@@ -1,9 +1,9 @@
 import { CardInstance } from '../types/card';
-import { GameState } from '../types/state';
+import { GameState, ServerState } from '../types/state';
 import { cardDef } from '../cards';
 import { nextInt } from '../rng';
 import { addLog } from './log';
-import { findCardAnywhere, noteTrashedFromHand, removeCard, noteArchived } from './helpers';
+import { beforeCorpCardUninstalled, findCardAnywhere, noteTrashedFromHand, removeCard, noteArchived } from './helpers';
 import { getCardScript } from '../scripts';
 import { bumpTurnFlag, TurnFlag } from './cardEffects';
 import { activeCards, fireTrigger } from './triggers';
@@ -122,18 +122,60 @@ export function installedRunnerCards(state: GameState): CardInstance[] {
   return [...programs, ...hardware, ...resources];
 }
 
-/** Trashes an installed Runner card to the heap, freeing its memory if it is a program. */
-export function trashInstalledRunnerCard(state: GameState, card: CardInstance): void {
+/**
+ * Who trashes a card: the player who carries out the effect or pays the cost (rules 1.14.5a), or the game rules, for a
+ * card that goes with its host (1.13.13) or to a newer unique card or console (10.3.1d). No player trashed the last two
+ * (official rulings on Storgotic Resonator and Ob Superheavy Logistics).
+ */
+export type TrashedBy = 'corp' | 'runner' | 'game';
+
+/**
+ * Trashes an installed Runner card to the heap, freeing its memory if it is a program. Name `by` wherever the side of
+ * the resolving card doesn't tell who trashes: a cost, the game rules, "the Runner trashes" on a Corp card.
+ */
+export function trashInstalledRunnerCard(state: GameState, card: CardInstance, by: TrashedBy = resolvingSide(state)): void {
   uninstallRunnerCard(state, card, 'heap');
+  if (by === 'runner') bumpTurnFlag(state, TurnFlag.runnerTrashedOwnInstalled);
   if (cardDef(card).type_code === 'program') bumpTurnFlag(state, TurnFlag.programsTrashed);
   if (cardDef(card).type_code === 'hardware') fireTrigger(state, { type: 'hardware_trashed', card });
-  fireTrigger(state, { type: 'runner_card_trashed', card, byCorp: trashedByCorp(state) });
+  fireTrigger(state, { type: 'runner_card_trashed', card, byCorp: by === 'corp' });
 }
 
-/** Whether the Corp is trashing now: a Corp card's ability is resolving, or, with no card resolving, it is the Corp's turn (a basic action). */
-function trashedByCorp(state: GameState): boolean {
+/** The side whose card is resolving, or, with no card resolving, the active player. */
+function resolvingSide(state: GameState): 'corp' | 'runner' {
   const src = currentSource();
-  return src ? cardDef(src).side_code === 'corp' : state.activePlayer === 'corp';
+  return src ? cardDef(src).side_code : state.activePlayer;
+}
+
+/** Trashes the Runner programs hosted on a Corp card that is leaving play (Botulus, Tranquilizer: rules 1.13.13) and returns them. */
+export function trashHostedOn(state: GameState, host: CardInstance): CardInstance[] {
+  const hosted = state.runner.rig.programs.filter(c => host.hostedCardIds.includes(c.instanceId));
+  for (const card of hosted) trashInstalledRunnerCard(state, card, 'game');
+  host.hostedCardIds = [];
+  return hosted;
+}
+
+/**
+ * Trashes an installed Corp card to Archives (faceup if it was rezzed or faceup).
+ * Runner programs hosted on it (Botulus, Tranquilizer) are trashed too.
+ */
+export function trashInstalledCorpCard(state: GameState, server: ServerState, card: CardInstance): void {
+  beforeCorpCardUninstalled(state, card);
+  removeCard(server.root, card) || removeCard(server.ice, card);
+  for (const hosted of trashHostedOn(state, card)) addLog(state, 'runner', `${cardDef(hosted).title} was trashed along with its host.`);
+  card.tokens = {};
+  delete card.runnerKnows;
+  // Faceup if the Runner could see it (rezzed, or an agenda installed faceup with BANGUN): rules 4.4.6b
+  const visible = card.isRezzed || !!card.faceUp;
+  card.isRezzed = false;
+  delete card.faceUp;
+  card.advancementCounters = 0;
+  noteArchived(state);
+  if (visible) {
+    state.corp.archives.faceUp.push(card);
+  } else {
+    state.corp.archives.faceDown.push(card);
+  }
 }
 
 /**
@@ -174,6 +216,6 @@ export function uninstallRunnerCard(state: GameState, card: CardInstance, to: 'h
   card.hostedCards = [];
   // Installed cards hosted on it (GAMEDRAGON™ Pro on an icebreaker) are trashed too
   for (const other of installedRunnerCards(state).filter(c => c.hostedOnId === card.instanceId)) {
-    trashInstalledRunnerCard(state, other);
+    trashInstalledRunnerCard(state, other, 'game');
   }
 }

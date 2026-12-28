@@ -574,7 +574,7 @@ export function answerTrace(
     const reducer = state.runner.rig.hardware.find(c => c.instanceId === answer.optionId);
     let base = Number(traceBase ?? 0);
     if (reducer) {
-      trashInstalledRunnerCard(state, reducer);
+      trashInstalledRunnerCard(state, reducer, 'runner');
       addLog(state, 'runner', `Runner trashed ${cardDef(reducer).title} to reduce the base trace strength to 0.`);
       base = 0;
     }

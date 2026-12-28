@@ -9,7 +9,7 @@ import { beforeCorpCardUninstalled, checkAgendaVictory, findCardAnywhere, findIn
 import { pushPrompt } from '../prompts';
 import { approachIce, approachServer, beginEncounter, enterMovement, moveInward, passIce, resumeAccessAfterEncounter, startSubroutineResolution } from '../ice';
 import { endRun } from '../runEnd';
-import { trashInstalledRunnerCard } from '../damage';
+import { trashHostedOn, trashInstalledRunnerCard } from '../damage';
 import { activeCards, fireTrigger, runEventCards } from '../triggers';
 import { AccessZone } from '../../scripts/types';
 import { agendaPoints, availableCredits, bumpTurnFlag, ownTrashReactors, spendCredits, trashCost, TurnFlag } from '../cardEffects';
@@ -774,7 +774,7 @@ function payStealCostAndSteal(state: GameState, card: CardInstance, zone: CardIn
   for (const id of programIds) {
     const program = state.runner.rig.programs.find(c => c.instanceId === id);
     if (!program) continue;
-    trashInstalledRunnerCard(state, program);
+    trashInstalledRunnerCard(state, program, 'runner');
     addLog(state, 'runner', `Runner trashed ${cardDef(program).title} to steal ${cardDef(card).title}.`);
   }
   stealAgenda(state, card, zone);
@@ -842,16 +842,7 @@ function runnerTrashCorpCard(state: GameState, card: CardInstance): void {
   if (!found) return;
   if (Object.values(state.corp.servers).some(s => s.root.includes(card) || s.ice.includes(card))) beforeCorpCardUninstalled(state, card);
   removeCard(found.zone, card);
-  for (const hostedId of card.hostedCardIds) {
-    const hosted = state.runner.rig.programs.find(c => c.instanceId === hostedId);
-    if (!hosted) continue;
-    removeCard(state.runner.rig.programs, hosted);
-    state.runner.memoryUnitsUsed -= cardDef(hosted).memory_cost || 0;
-    hosted.hostedOnId = undefined;
-    hosted.tokens = {};
-    state.runner.heap.push(hosted);
-  }
-  card.hostedCardIds = [];
+  trashHostedOn(state, card);
   card.isRezzed = false;
   card.faceUp = false;
   delete card.runnerKnows;
