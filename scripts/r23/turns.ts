@@ -4,12 +4,14 @@
  * installed or in the grip). At a turn's first changed pick, at most `cap` turns a side and game, spread by a coin on the deal, the rest
  * of the turn is played on by each for the side that picks (base for the other side), with `seeds` id variants, to the end of the
  * Corp's next turn; the first variant prints that side's moves of the turn both ways.
- * ARGS "base=src fix=srcor corps=orend|open per=<rounds> from=<seed> seeds=8 cap=2 near=0|1"
+ * Several `fix` trees, comma-separated, each on the same deals.
+ * ARGS "base=src fix=srcor[,srcr] corps=orend|open per=<rounds> from=<seed> seeds=8 cap=2 near=0|1"
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const load = async (at: string) => { const [C, A, D, P, L] = await Promise.all(['core', 'ai', 'data/decks', 'data/testDecks/standardPool', 'ai/playout'].map(m => import(`${process.cwd()}/${at}/${['core', 'ai'].includes(m) ? m + '/index' : m}.ts`))); return { C, A, D, P, L } as any; };
 const arg = (name: string) => (process.env.ARGS ?? '').match(new RegExp(`(?:^|\\s)${name}=(\\S+)`))?.[1];
-const T: Record<string, any> = { now: await load(arg('base') ?? 'src'), fix: await load(arg('fix') ?? 'srcfix') };
+const T: Record<string, any> = { now: await load(arg('base') ?? 'src'), fix: null };
+const fixes = (arg('fix') ?? 'srcfix').split(','), trees = Object.fromEntries(await Promise.all(fixes.map(async x => [x, await load(x)])));
 const { C, D, P, L } = T.now;
 const { isIcebreaker } = (await import(`${process.cwd()}/${arg("base") ?? "src"}/core/engine/ice.ts`)) as any;
 const [k, of] = (process.env.SHARD ?? '0/1').split('/').map(Number);
@@ -50,11 +52,12 @@ function play(s0: any, side: 'runner' | 'corp', n: string, from: any, v: number)
   const x = g.state, [r1, c1] = agendas(x);
   return { r: r1 - r0, c: c1 - c0, dead: +(x.winner === 'corp' && x.corp.score < 7), win: x.winner ?? '', cr: [x.runner.credits, x.corp.credits], ...(v ? {} : { moves }) };
 }
-const jobs = Array.from({ length: per }, (_, i) => i).flatMap(i => runners.flatMap((runner: any, ri: number) => corps.map((corp: any, ci: number) => ({ runner, corp, seed: from + i * 10000 + ri * 100 + ci })))).filter((_: any, i: number) => i % of === k);
-for (const { runner, corp, seed } of jobs) {
+const jobs = Array.from({ length: per }, (_, i) => i).flatMap(i => runners.flatMap((runner: any, ri: number) => corps.map((corp: any, ci: number) => ({ runner, corp, seed: from + i * 10000 + ri * 100 + ci })))).flatMap((d: any) => fixes.map(fx => ({ ...d, fx }))).filter((_: any, i: number) => i % of === k);
+for (const { runner, corp, seed, fx } of jobs) {
+  T.fix = trees[fx];
   const s0 = { ...C.createInitialGameState(D.deckGameSetup(seed, corp, runner)), stops: { corp: 'ai', runner: 'ai' } };
   const now: any = { corp: T.now.A.createAgent('corp', 'normal'), runner: T.now.A.createAgent('runner', 'normal') };
-  const who = { runner: runner.id, corp: corp.id, seed };
+  const who = { fx, runner: runner.id, corp: corp.id, seed };
   const row: any = { game: 1, ...who, asks: { runner: 0, corp: 0 }, all: { runner: 0, corp: 0 }, control: 0, picks: { runner: 0, corp: 0 }, changedTurns: { runner: 0, corp: 0 }, played: { runner: 0, corp: 0 } };
   const done: any = { runner: -1, corp: -1 };
   const g: any = new L.GameRunner(s0, now);
