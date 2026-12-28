@@ -64,8 +64,8 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
       expect(a.type === 'INSTALL_CARD' && a.cardInstanceId === id && a.targetServerId === remote).toBe(false);
     });
   }
-  // The old Corp installed it on remote-6 (known-failing until the old Corp's deletion); SimpleCorpAI installs it on HQ
-  it('D4 #49 #111: Ansel 1.0 is installed on HQ in the rest of the Corp\'s turn', { timeout: T }, () => {
+  // The old Corp installed it on remote-6 (known-failing until the old Corp's deletion); SimpleCorpAI installed it on HQ
+  it('D4 #49 #111: Ansel 1.0 is installed on remote-2, Offworld Office behind it, in the rest of the Corp\'s turn', { timeout: T }, () => {
     const { s: s0, recorded } = at(49, 111);
     const id = (recorded as Install).cardInstanceId!;
     expect(cardDef(findCardAnywhere(s0, id)!).title).toBe('Ansel 1.0');
@@ -84,7 +84,12 @@ describe('Stage D pins (known-failing until their fix lands)', () => {
     // Restated 2026-11-25 (Jeff's yes on the card): the pin asserts the HQ install Jeff expected, not only "not on
     // remote-6". With the Runner's later-turn money (R-14h, #65) the Corp ends its turn and discards Ansel at hand size,
     // which passed the old wording without the HQ ice (runner-rework/r14h-fix/step0-2-3-money.md)
-    expect(played.some(a => a.type === 'INSTALL_CARD' && a.cardInstanceId === id && a.targetServerId === 'hq')).toBe(true);
+    // Restated 2026-12-28 (Jeff's yes on the card): with the breakers paid once with the ice they open (iceValues.ts
+    // paidOnIce) the Corp guards the scoring remote, the Runner at 1 credit: 8 seeds to the end of the Corp's next turn,
+    // Corp points 1.88, with Ansel on HQ 1.00, no steal either way. Before: Ansel's targetServerId 'hq'
+    const installs = played.filter(a => a.type === 'INSTALL_CARD' && a.targetServerId === 'remote-2').map(a => cardDef(findCardAnywhere(s, a.cardInstanceId!)!).title);
+    expect(installs).toEqual(['Ansel 1.0', 'Offworld Office']);
+    expect(played.some(a => a.type === 'INSTALL_CARD' && a.cardInstanceId === id && a.targetServerId === 'remote-2')).toBe(true);
   });
 
   // A guard, not a pin: the old Corp (its centralIce rule) put Descent on bare R&D, not remote-1; SimpleCorpAI does not

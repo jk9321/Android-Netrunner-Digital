@@ -534,12 +534,12 @@ export function stopperPaidScore(state: GameState, prompt: Prompt, after: GameSt
 
 /**
  * The run term's correction (Jeff's rule; registry V5 and V22, DEBT): a board on which Runner programs
- * are gone is priced by the rig's movement alone. A breaker is counted on both sides of `evaluate` (iceCost reads the rig
- * the rig's own value prices), so a program trash
- * read the ice's rise as a Corp gain on top of the rig's fall. This takes the Corp-view board's movement back out: the
+ * are gone is priced by the rig's movement alone. `evaluate` counts a breaker once (iceValues.ts paidOnIce: the larger of its
+ * cover and what it takes off the ice), but where the ice gets back more than the cover, a program trash still reads that rest
+ * as a Corp gain and outbids ending the run. This takes the Corp-view board's movement back out: the
  * board less the same board with the gone programs back in the rig (the objects from `state`, which keep their host and
- * counters; a copy only priced). 0 when no program left. Every other reader of `evaluate` still counts the breaker twice;
- * this is deleted when the two terms have one owner (the guards in tests/runAnswers.test.ts fail then).
+ * counters; a copy only priced). 0 when no program left. Without it deals 1601 T6 and T7 trash a program at Ballista with an
+ * agenda in the root (tests/runAnswers.test.ts).
  */
 function rigMove(state: GameState, board: GameState): number {
   const left = new Set(board.runner.rig.programs.map(p => p.instanceId));
