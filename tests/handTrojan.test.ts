@@ -205,6 +205,9 @@ describe('a program of the grip installed during a run', () => {
     const deck = (id: string) => STANDARD_POOL_DECKS.find(d => d.id === id) as never;
     let s: GameState = { ...createInitialGameState(deckGameSetup(g.seed, deck(g.corp), deck(g.runner))), stops: { corp: 'ai', runner: 'ai' } };
     for (const m of g.moves) s = executeAction(s, m);
+    // Without the other programs it could trash first; their memory stays taken
+    s = structuredClone(s);
+    s.runner.rig.programs = s.runner.rig.programs.filter(c => !['Revolver', 'Muse'].includes(cardDef(c).title));
     asked(s, 'runner', () => {
       const line = runLine(s, g.server, {});
       expect(line.refused).toBeUndefined();

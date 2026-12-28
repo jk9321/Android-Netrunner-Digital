@@ -73,7 +73,8 @@ describe('Chromatophores and Physarum Entangler are priced once, by their host',
       expect(entry(hq)).toBeGreaterThan(0);
       expect(entry(hq)).toBeLessThanOrEqual(worth(board(ice, 'hq', [], [...rig], false)));
       const rd = at('rd');
-      expect(entry(rd) / encounterShare(rd.s, 'rd')).toBeCloseTo(entry(hq) / encounterShare(hq.s, 'hq'), 2);
+      const share = (b: typeof hq, id: string) => asRunner(b.s, () => encounterShare(b.s, id));
+      expect(entry(rd) / share(rd, 'rd')).toBeCloseTo(entry(hq) / share(hq, 'hq'), 2);
       expect(entry(at('remote-9'))).toBe(0); // no run on an empty remote
     });
   }
