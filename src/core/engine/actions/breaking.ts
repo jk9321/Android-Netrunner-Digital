@@ -79,7 +79,7 @@ export function breakSubroutine(state: GameState, action: BreakSubroutineAction)
     // Revolver: "[trash] or hosted power counter": with no counter left, it trashes itself to break
     addLog(state, 'runner', `Runner trashed ${name} to break ${indices.length} subroutine(s) on ${cardDef(ice).title}.`);
     markSubroutinesBroken(state, indices, breaker);
-    trashInstalledRunnerCard(state, breaker);
+    trashInstalledRunnerCard(state, breaker, 'runner');
     return;
   }
   if (script.breakCounter) {

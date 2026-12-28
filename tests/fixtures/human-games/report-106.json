@@ -3015,6 +3015,10 @@
       "player": "corp"
     },
     {
+      "type": "PASS",
+      "player": "runner"
+    },
+    {
       "type": "PLAY_OPERATION_OR_EVENT",
       "player": "runner",
       "cardInstanceId": "inst-88"

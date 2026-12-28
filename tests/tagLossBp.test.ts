@@ -242,6 +242,8 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // rewrite also added the two reports filed since (report-146 and report-147, 76 boards)
   // Chromatophores and Physarum Entangler priced once, by their host's ice (counterValues.ts openerWorth): 247 of 3,244 boards
   // move, all down by 1.3 to 8.1 (the most in report-143), in the 15 games with one of the two on an ice
+  // report-106 holds 1 pass more (Botulus went with its host on the Corp's turn, so Simulchip can be used there: rules 1.13.13);
+  // no value moves
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();

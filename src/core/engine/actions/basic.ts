@@ -98,7 +98,7 @@ export function trashResource(state: GameState, action: TrashResourceAction): vo
     });
     return;
   }
-  trashInstalledRunnerCard(state, card);
+  trashInstalledRunnerCard(state, card, 'corp');
   addLog(state, 'corp', `Corp spent [click] and 2 [credit] to trash ${cardDef(card).title}.`);
 }
 
@@ -118,7 +118,7 @@ export function finishResourceTrash(state: GameState, resourceId: string, hqIds:
   corpTrashFromHQ(state, hqIds);
   const card = state.runner.rig.resources.find(c => c.instanceId === resourceId);
   if (!card) return;
-  trashInstalledRunnerCard(state, card);
+  trashInstalledRunnerCard(state, card, 'corp');
   addLog(state, 'corp', `Corp spent [click], 2 [credit] and ${hqIds.length} card(s) from HQ to trash ${cardDef(card).title}.`);
 }
 

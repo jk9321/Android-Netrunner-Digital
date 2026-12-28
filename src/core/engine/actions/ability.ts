@@ -8,7 +8,7 @@ import { activeCards, fireTrigger, runEventCards } from '../triggers';
 import { CardInstance, SideCode } from '../../types/card';
 import { CardAbility } from '../../scripts/types';
 import { effectResolved, effectResolving } from '../uncommitted';
-import { abilityPurpose, availableCredits, bumpTurnFlag, counters, removeCounters, removeFromGame, spendCredits, trashInstalledCard, turnFlag, TurnFlag, whenSettled } from '../cardEffects';
+import { abilityPurpose, availableCredits, counters, removeCounters, removeFromGame, spendCredits, trashInstalledCard, turnFlag, whenSettled } from '../cardEffects';
 import { signalIdentity, withSource } from '../signals';
 
 /** Turn-flag key for a "once per turn" ability. */
@@ -95,10 +95,7 @@ export function useAbility(state: GameState, action: UseAbilityAction): void {
   withSource(card, () => ability.resolve(ctx));
   signalIdentity(state, card, logAt);
   effectResolved(state);
-  if (ability.trashSelf) {
-    trashInstalledCard(state, card);
-    if (side === 'runner') bumpTurnFlag(state, TurnFlag.runnerTrashedOwnInstalled);
-  }
+  if (ability.trashSelf) trashInstalledCard(state, card, side);
   if (ability.removeSelfFromGame) removeFromGame(state, card);
   fireTrigger(state, { type: 'ability_used', card, clicks });
   // Nuvem SA: "whenever you finish resolving ... an action on an expendable card"
