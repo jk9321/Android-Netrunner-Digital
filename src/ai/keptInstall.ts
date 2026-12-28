@@ -177,6 +177,8 @@ export function gripUse(state: GameState, ice: CardInstance): GripUse | undefine
   if (!ice.isRezzed || !gripInstaller(state)) return undefined;
   return memo(state, `gripUse:${ice.instanceId}:${iceStrength(state, ice)}`, () => {
     let best: GripUse | undefined;
+    // What the installed cards pass it for: an install that saves nothing over that is no step
+    const alone = bestBreakPlan(state, ice, plannedSubroutines(state, ice).length);
     const names = new Set<string>();
     for (const card of state.runner.grip) {
       if (cardDef(card).type_code !== 'program' || names.has(card.cardCode) || !names.add(card.cardCode) || !changesIce(state, ice, card)) continue;
@@ -187,6 +189,7 @@ export function gripUse(state: GameState, ice: CardInstance): GripUse | undefine
       const down = hasKeyword(card, 'trojan') ? [{ ...card, isRezzed: true, faceUp: true, tokens: load ? { [load.counter]: load.n } : {}, hostedOnId: ice.instanceId }] : [];
       const after: GameState = { ...state, runner: { ...state.runner, grip: state.runner.grip.filter(c => c !== card), rig: { ...rig, programs: [...rig.programs, ...down] } } };
       const worth = evaluate(after, 'runner') - evaluate(state, 'runner') + installDraws(state);
+      if (alone && use.credits >= alone.credits && use.price - worth >= alone.credits + alone.value) continue;
       if (!best || use.price - worth < best.price - best.worth) best = { ...use, worth };
     }
     return best;
