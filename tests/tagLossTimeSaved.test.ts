@@ -85,7 +85,11 @@ describe('the slow tag-clock decision (seed 104, Corp turn 18) in call counts', 
     // The old Corp's deletion: the decider is SimpleCorpAI, whose rules and look-ahead play Sprint (inst-27; recorded as
     // found): 12,199 prices, 4,620 rig values, 0 inside, 7,385 rez budgets, 9,026 hold counts. The rez budget cap is re-set
     // at about 10% over (8,100); the others are under their caps
-    expect(action).toEqual({ type: 'PLAY_OPERATION_OR_EVENT', player: 'corp', cardInstanceId: 'inst-27' });
+    // The breakers paid once with the ice they open (iceValues.ts paidOnIce, breakerRelief): the click for a credit first, then
+    // Sprint (recorded as found): 2,814 prices, 658 rig values, 0 inside, 12,012 rez budgets, 13,864 hold counts. Retribution in
+    // HQ is priced on every pair of cards Sprint may put back, and what each breaker's loss gives back in the ice's price is a
+    // new board each time: the rez budget cap is re-set at about 10% over (13,200)
+    expect(action).toEqual({ type: 'GAIN_CREDIT', player: 'corp' });
     // Measured on ai-tag-loss-time (beta 8e28403's clock): 25,222 tag-clock prices, 126,117 rig values inside the clock of
     // 133,173, 56,920 rez budgets asked and 6,242 hold counts started inside it. With ai-tag-loss-bp (a resource priced by
     // its own term plus its share of the plans: no rig value inside the clock): 10,914 prices, 0 inside of 7,044, 4,102
@@ -120,4 +124,4 @@ describe('the slow tag-clock decision (seed 104, Corp turn 18) in call counts', 
 // An ice in R&D priced where the Corp's order would install it (handValues.ts deckPlayedWorth; time accepted by the Corp
 // coordinator 2026-12-07): the 36 placement asks for the deck's ice (corpPorts.iceServers, once per decision root and ice
 // card) start 3,240 hold counts, the whole move from 11,478 to 14,718; prices (12,828) and rez budgets (5,302) unchanged
-const PIN = { prices: 21_100, rigIn: 0, rig: 7_750, rez: 8_100, hold: 19_500 };
+const PIN = { prices: 21_100, rigIn: 0, rig: 7_750, rez: 13_200, hold: 19_500 };

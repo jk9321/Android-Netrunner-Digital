@@ -76,10 +76,12 @@ describe('X-05: the order question does not change self-play (red team S7)', () 
   // without it, 8113 the shortest (292 moves). The Runner's own run averages (effectValues.ts RUNNER_PACE): 8113 no longer
   // asks; 8100-8112 and 8114-8117 scanned: 8105, 8109 and 8115 ask it, each the same game without it. 8109 (366 moves):
   // in 8105 and 8115 a Mycoweb rez question answers by the short install chain where the full one stops at its depth cap
-  // (promptChain.ts SETTLE_DEPTH), which tests/setup.ts reads as a difference
-  it('seed 8109, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 420_000 }, () => {
-    const before = play(8109, 'core-fashion-lab', 'core-dashing-mad', true);
-    const after = play(8109, 'core-fashion-lab', 'core-dashing-mad', false);
+  // (promptChain.ts SETTLE_DEPTH), which tests/setup.ts reads as a difference. The breakers paid once with the ice they
+  // open (iceValues.ts paidOnIce): 8109 no longer asks; 8100-8102, 8104-8106, 8108, 8110 and 8111 scanned: 8100, 8105, 8108,
+  // 8110 and 8111 ask it, all but 8100 the same game without it, 8111 the shortest (270 moves)
+  it('seed 8111, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 420_000 }, () => {
+    const before = play(8111, 'core-fashion-lab', 'core-dashing-mad', true);
+    const after = play(8111, 'core-fashion-lab', 'core-dashing-mad', false);
     expect(before.asked).toBe(0);
     expect(after.asked).toBeGreaterThan(0);
     expect(after.moves).toEqual(before.moves);
