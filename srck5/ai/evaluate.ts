@@ -1071,25 +1071,22 @@ export function handCount(state: GameState, side: SideCode, viewer: SideCode): n
   // The money operation moneyReach puts on the Corp's credit slide is worth its credits there, not
   // a card in HQ as well (held, Hedge Fund was counted twice and playing it scored below a click for a credit)
   const reached = side === 'corp' && viewer === 'corp' && reachCard(state) ? 1 : 0;
-  const count = hand.length - reached, limit = player.handSizeLimit;
-  let value = handValue(count, limit, viewer);
-  // A held punisher's threat is paid beside the hand: the smaller of its threat and its place in the count comes back
-  if (side === 'corp' && viewer === 'corp') [...threatSteps(state).values()].forEach((step, i) => { value -= Math.min(step, Math.max(0, handValue(count - i, limit, viewer) - handValue(count - i - 1, limit, viewer))); });
-  return value;
+  // A held punisher keeps its place here beside its threat on the clocks (threatSteps): an end-of-turn discard weighs cards
+  // by this count, and the threat alone reads End of the Line at about 1 against a tagged Runner's full grip
+  return handValue(hand.length - reached, player.handSizeLimit, viewer);
 }
 
 /**
  * What each card in HQ that a clock reads (a tag punisher while the Runner is tagged, a hit the damage clock counts as
  * certain) adds to the Corp's own tag clock and damage clock, by instance: the largest alone first, each next one on top
  * of those before it (a second Retribution adds less than the first), so the steps add up to what the board pays for them
- * all. The damage clock is read on the same hand with the card unread, since any card in HQ moves it a little. Both prices
- * of a hand (handCount, ownHandValue) give the smaller of a card's step and its own price back, so the board pays the
- * larger once. Only in the Corp's own decisions: the Runner doesn't see HQ.
+ * all. The damage clock is read on the same hand with the card unread, since any card in HQ moves it a little. ownHandValue
+ * gives the smaller of a card's step and its own price back, so a card priced by its owner is paid the larger once. Only in the Corp's own decisions: the Runner doesn't see HQ.
  */
 export function threatSteps(state: GameState): ReadonlyMap<string, number> {
-  if (runnerFrame()) return NO_STEPS;
+  if (runnerFrame()) return new Map();
   const read = (c: CardInstance) => (state.runner.tags > 0 && tagPunisher(c, 'corp', state)) || clockCountsCard(state, c);
-  if (!state.corp.hq.some(read)) return NO_STEPS;
+  if (!state.corp.hq.some(read)) return new Map();
   return memo(state, 'threatSteps', () => {
     const held = state.corp.hq.filter(read);
     const clocks = (cards: readonly CardInstance[]) => {
@@ -1110,7 +1107,6 @@ export function threatSteps(state: GameState): ReadonlyMap<string, number> {
     return steps;
   });
 }
-const NO_STEPS: ReadonlyMap<string, number> = new Map();
 
 /**
  * plan.hqTrashCost: what the Corp gives up in the cards from HQ that trashing this resource
