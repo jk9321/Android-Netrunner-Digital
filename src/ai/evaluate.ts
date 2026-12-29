@@ -1071,8 +1071,46 @@ export function handCount(state: GameState, side: SideCode, viewer: SideCode): n
   // The money operation moneyReach puts on the Corp's credit slide is worth its credits there, not
   // a card in HQ as well (held, Hedge Fund was counted twice and playing it scored below a click for a credit)
   const reached = side === 'corp' && viewer === 'corp' && reachCard(state) ? 1 : 0;
-  return handValue(hand.length - reached, player.handSizeLimit, viewer);
+  const count = hand.length - reached, limit = player.handSizeLimit;
+  let value = handValue(count, limit, viewer);
+  // A held punisher's threat is paid beside the hand: the smaller of its threat and its place in the count comes back
+  if (side === 'corp' && viewer === 'corp') [...threatSteps(state).values()].forEach((step, i) => { value -= Math.min(step, Math.max(0, handValue(count - i, limit, viewer) - handValue(count - i - 1, limit, viewer))); });
+  return value;
 }
+
+/** An operation the tag clock or the damage clock prices while it waits in HQ, by its entry's facts. */
+const heldPunisher = (card: CardInstance): boolean => {
+  const entry = CARDS[card.cardCode];
+  return cardDef(card).type_code === 'operation' && (entry?.tagUse !== undefined || !!entry?.corpTurnDamage || entry?.damageAtOnce !== undefined);
+};
+
+/**
+ * What each punisher in HQ adds to the Corp's own tag clock and damage clock, by instance: the largest alone first, each
+ * next one on top of those before it (a second Retribution adds less than the first), so the steps add up to what the
+ * board pays for them all. Both prices of a hand (handCount, ownHandValue) give the smaller of a card's step and its own
+ * price back, so the board pays the larger once. Only in the Corp's own decisions: the Runner doesn't see HQ.
+ */
+export function threatSteps(state: GameState): ReadonlyMap<string, number> {
+  if (runnerFrame() || !state.corp.hq.some(heldPunisher)) return NO_STEPS;
+  return memo(state, 'threatSteps', () => {
+    const held = state.corp.hq.filter(heldPunisher), rest = state.corp.hq.filter(c => !heldPunisher(c));
+    const clocks = (cards: CardInstance[]) => {
+      const board = { ...state, corp: { ...state.corp, hq: [...rest, ...cards] } };
+      return tagsWorth(board, 'corp') + damageClock(board, 'corp');
+    };
+    const none = clocks([]);
+    const order = held.map(card => ({ card, alone: clocks([card]) })).sort((a, b) => b.alone - a.alone);
+    const steps = new Map<string, number>();
+    let was = none;
+    order.forEach(({ card, alone }, i) => {
+      const now = i === 0 ? alone : clocks(order.slice(0, i + 1).map(o => o.card));
+      steps.set(card.instanceId, Math.max(0, now - was));
+      was = now;
+    });
+    return steps;
+  });
+}
+const NO_STEPS: ReadonlyMap<string, number> = new Map();
 
 /**
  * plan.hqTrashCost: what the Corp gives up in the cards from HQ that trashing this resource
