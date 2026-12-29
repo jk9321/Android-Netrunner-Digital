@@ -73,10 +73,10 @@ for (const { corp, seed } of jobs) {
     if (!step()) break;
     const q: any = { now: g.last };
     // The end of turn no line plays an install at is the same for both arms
-    T[lead].TP.r521.played = 0;
+    if (T[lead].TP.r521) T[lead].TP.r521.played = 0;
     const ask = (n: string) => { try { return copy(T[n], 'runner', base).chooseAction(structuredClone(before)); } catch (e: any) { return { type: 'ERR ' + e.message }; } };
     q[lead] = ask(lead);
-    const planned = T[lead].TP.r521.played > 0;
+    const planned = T[lead].TP.r521?.played > 0;
     if (planned) row.planned++;
     for (const n of arms.slice(1)) q[n] = hers || planned ? ask(n) : q[lead];
     if (row.asks % 5 === 0) { row.again++; if (j(ask('now')) !== j(q.now)) row.control++; }
