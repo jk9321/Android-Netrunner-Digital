@@ -183,7 +183,7 @@ export const memoAudit = {
 };
 type AuditRow = { checked: number; mismatches: number; otherFrame: number; otherFrameMismatches: number; otherKnown: number; otherKnownMismatches: number };
 /** memo entries whose value is an object other caches hang on (its identity is the point), never worked out again by the audit. */
-const HOMES = new Set(['walkPlans', 'nextTurnBoard', 'afterRun']);
+const HOMES = new Set(['walkPlans', 'nextTurnBoard', 'afterRun', 'walkBreachBoard']);
 function auditHit<T>(entry: MemoEntry, key: string, name: string, cached: T, work: () => T): void {
   if (memoAudit.auditing > 0) return;
   const head = name.split(':')[0];

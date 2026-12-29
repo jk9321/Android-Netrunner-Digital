@@ -191,7 +191,12 @@ const numeric = (n: number | string): n is number => typeof n === 'number';
 const corpSide = (f: SubFacts, texts: Set<string>) => bare(f) && f.does.every(e => e.kind === 'corpSide') && texts.has(first(f, 'corpSide').text);
 const endRunIf = (f: SubFacts, kind: SubCondition['kind']) => plain(f, 'endRun') && first(f, 'endRun').if?.kind === kind;
 const condOf = <K extends SubCondition['kind']>(sel: SubSelection) => first(sel.facts, 'endRun').if as Extract<SubCondition, { kind: K }>;
-const damageOf = (state: GameState, n: number) => (n > state.runner.grip.length ? BLOCK : damageWorth(state, n, ownRun(state), undefined, true));
+/** Damage taken in a run at its price, once a board: every ice's subroutines and the ice the Runner can't see ask the same few numbers. */
+const damageOf = (state: GameState, n: number): number => {
+  if (n > state.runner.grip.length) return BLOCK;
+  const own = ownRun(state);
+  return memo(state, `subDamage:${n}|${own}`, () => damageWorth(state, n, own, undefined, true));
+};
 const innerPrice = (state: GameState, sel: SubSelection) => (sel.inner ? sel.inner.row.price(state, sel.inner) : undefined);
 const innerBlocks = (state: GameState, sel: SubSelection) => !!sel.inner && sel.inner.row.blocks(state, sel.inner);
 /** "If this ice is a ..." is not read (Lycian Multi-Munition). */
@@ -326,7 +331,7 @@ const SUB_ROWS: Record<string, SubRow> = {
     fits: f => (!f.when || f.when.kind === 'runnerTagsAtLeast') && !f.unless && !f.orEndRun && f.does.length === 1 && f.does[0].kind === 'damage' && f.does[0].type === 'core' && numeric(f.does[0].n),
     price: (state, sel) => {
       const n = nOf(sel.facts, 'damage') as number;
-      return n > state.runner.grip.length ? BLOCK : coreStep(state, n, state.runner.grip.length - n) + damageWorth(state, n, false, undefined, true);
+      return n > state.runner.grip.length ? BLOCK : memo(state, `subCore:${n}`, () => coreStep(state, n, state.runner.grip.length - n) + damageWorth(state, n, false, undefined, true));
     },
     blocks: (state, sel) => lethal(state, nOf(sel.facts, 'damage') as number),
   },
@@ -712,6 +717,9 @@ export const spendCost = (state: GameState, credits: number, grip?: number): num
 export const runClick = (state?: GameState): number => (state ? clickPrice(state, 'runner', 'runner') : clickRate());
 /** A tag taken: the cheaper of clearing it (a click and 2 credits) and what it costs to keep it; `n` tags given at once (the owner's difference for n). */
 export function tagCost(state: GameState, n = 1): number {
+  return memo(state, `tagCost:${n}`, () => tagsCost(state, n));
+}
+function tagsCost(state: GameState, n: number): number {
   // A run still to start takes its click first (what's left to clear the tag with)
   const s = !state.activeRun ? { ...state, runner: { ...state.runner, clicks: state.runner.clicks - 1 } } : state;
   // The clock's loss is kept on the original board (keyed with the copy's clicks), so a copy per call costs no re-pricing

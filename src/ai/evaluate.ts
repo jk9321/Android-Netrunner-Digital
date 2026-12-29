@@ -472,6 +472,17 @@ export function corpCardValue(card: CardInstance, state?: GameState, viewer: Sid
 }
 
 /**
+ * An installed card of the Corp a run costs it, at the Runner's worth of it: an ice (trashed by LEO, ZATO, an ice trasher)
+ * at its iceWorth in the Runner's view, a stopper ice trashed to end the run at its later stops too (K.stopCardKept, the
+ * Corp's stopCost), any other card at corpCardValue's `left` (the owner of an installed trash).
+ */
+export function runCardLoss(state: GameState, card: CardInstance): number {
+  const isIce = Object.values(state.corp.servers).some(v => v.ice.some(c => c.instanceId === card.instanceId));
+  if (!isIce) return corpCardValue(card, state, 'runner', true);
+  return iceWorth(state, card, 'runner') + (CARDS[card.cardCode]?.stopper?.cost.kind === 'trashSelf' ? P(K.stopCardKept) : 0);
+}
+
+/**
  * What an agenda installed in a remote root gives up: the root's assets, each at its price on this board in the Corp's
  * view (corpCardValue: a spent card's remainder, a rezzed load asset's credits left, an unrezzed profiled one's payouts
  * less its rez), trashed by the install (rule 8.5.6a), so the order's key, the held agenda's hand price and the leaf price

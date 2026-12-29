@@ -232,6 +232,8 @@ export interface EndParts {
    * Horizon, Anoetic Void's HQ cards), at the Runner's worth of each (the use's `loss`, gathered by its owners): a gain.
    */
   corpLoss: number;
+  /** The Corp's ice an ice trasher trashes among the unseen ice the line met, over the ways it can end (RouteOutcome.gain): a gain. The board after the line shows none of it, so no reader gives it back. */
+  unseenLoss: number;
   /**
    * The run card's success credits (successGain) on a successful end,
    * at the credit owner's slide from the end's pool (creditCost: the walk's spend owner, so the line's credit effect is
@@ -272,7 +274,8 @@ export function endWorth(state: GameState, q: RunnerQuestion, options: RunOption
   // The Corp's lost cards never more than the game itself: the price of ice counts what it protects over the turns to
   // come, so at match point a trashed ice would outbid the winning steal behind it. The part itself stays raw: the
   // readers that put it on their own board give it back whole (runner/read.ts runOutcome)
-  const corpLoss = p.corpLoss > 0 ? Math.min(p.corpLoss, stealWinWorth(state, 'runner')) : p.corpLoss;
+  const lostToRun = p.corpLoss + p.unseenLoss;
+  const corpLoss = lostToRun > 0 ? Math.min(lostToRun, stealWinWorth(state, 'runner')) : lostToRun;
   return p.breach - k * p.money - k * p.clicks - k * p.damage - k * p.tags - k * p.counters - k * p.lostCards - k * p.labels - p.outside - k * p.corpMoney + k * corpLoss + k * (p.payoff - (1 - p.chance) * p.unpaid);
 }
 
@@ -407,12 +410,14 @@ function breachAt(state: GameState, q: RunnerQuestion, options: RunOptions, e: E
     // 6.7.4 and 6.9.5a), before the breach (6.9.5b), so the access's pool holds them; their worth stays the gain below
     const gained = successGain(options, e);
     const pool = e.pool + gained;
-    const board: GameState = {
+    // One board for the ends alike in all it holds (the grip and the card credits are the access's own reads), so what is kept on it is worked out once
+    const counts = stepped.map(i => `${e.virus[i]}.${e.power[i]}`);
+    const board = memo(state, `walkBreachBoard:${pool}|${e.tags}|${e.clicks}|${[...gone]}|${counts}|${e.corp}|${e.up}|${e.reran ? 'r' : ''}`, (): GameState => ({
       ...state,
       ...(e.reran ? { activeRun: null } : {}),
       runner: { ...r, credits: pool, tags: e.tags, clicks: e.clicks, rig: { ...r.rig, programs: keep(r.rig.programs), hardware: keep(r.rig.hardware), resources: keep(r.rig.resources) } },
       corp: { ...state.corp, credits: e.corp, ...(e.up.length ? { servers: rezzedOn(state, e.up) } : {}) },
-    };
+    }));
     // The rig's and cards' extra accesses on the end board, as every other price here reads it: a rig card the line lost
     // (gone) adds none, the line's tags are the ones a tagged access reads; for a run on the attacked server
     const extra = e.noSteal ? { accesses: 0, offered: 0, cost: 0 } : breachAccesses(board, id, { runServer: q.server, before: options.extraAccesses ?? 0 });
@@ -514,13 +519,16 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
   const taken = e.damage + e.discard;
   let outsideCost = 0;
   let stopped = 0;
+  let unseenLoss = 0;
   for (const o of unseen) {
     if (!o.in) stopped += o.p;
     let cost = o.harm;
     if (o.end.pool < e.pool) cost += paid(spent + e.pool - o.end.pool) - money;
     if (o.end.hosted < e.hosted || o.end.stealth < e.stealth) cost += fromCards(first.hosted - o.end.hosted, first.stealth - o.end.stealth) - cardSpend;
-    if (o.damage > 0) cost += damageMark(state, taken + o.damage, e.clicks, lost, landed) - damageMark(state, taken, e.clicks, lost, landed);
+    // A flatline is the game lost, not a count of cards: a program installed on the way left the grip, and the asked board still holds it
+    if (o.damage > 0) cost += (o.dead ? flatlineWorth(state) : damageMark(state, taken + o.damage, e.clicks, lost, landed)) - damageMark(state, taken, e.clicks, lost, landed);
     outsideCost += o.p * cost;
+    unseenLoss += o.p * o.gain;
   }
   const chance = 1 - stopped;
   let corpLoss = 0;
@@ -545,7 +553,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     if (from) payoff -= g * counterWorth(state, from, 'credit');
     if (chance < 1 && successGain(options, e) > 0) unpaid = payoff - gained(Math.max(0, options.endCredits ?? 0));
   }
-  return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outsideCost, chance, corpMoney, corpLoss, payoff, unpaid, win, sure, trashes, ...(offClock ? { offClock } : {}) };
+  return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outsideCost, chance, corpMoney, corpLoss, unseenLoss, payoff, unpaid, win, sure, trashes, ...(offClock ? { offClock } : {}) };
 }
 
 /** The run card's own run was successful on this end: a breach end that is not a rerun (5.2.7f: a rerun's success is the rerun's). */

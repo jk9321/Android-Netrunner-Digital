@@ -11,6 +11,7 @@ import ROUND_1 from '../src/ai/params/round-1.json';
 import { icePrice } from '../src/ai/iceCosts';
 import { runRestWorth, type RunOptions } from '../src/ai/runs';
 import { damageMark } from '../src/ai/damageClock';
+import { flatlineWorth } from '../src/ai/valueModel';
 import { type RouteOutcome, type RouteStart, unseenIcePool, unseenRoute } from '../src/ai/unseenIce';
 import { runLine } from '../src/ai/runner/runLine';
 import { runOutcome } from '../src/ai/runner/read';
@@ -25,7 +26,7 @@ import { inDecision } from './helpers/pricing';
  * is paid in full), 9.8.7b (subroutines resolve in order), 10.4.4 (more damage than the grip flatlines), 10.2.2a (hidden
  * cards).
  */
-const PALISADE = '30072', WHITESPACE = '30074', KARUNA = '30047', ANEMONE = '33043', HAMMER = '34126', LIONSMANE = '36041', SEMAK = '35054', ENVELOPMENT = '33060', ECHO = '33035', LOGJAM = '34127';
+const PALISADE = '30072', WHITESPACE = '30074', KARUNA = '30047', ANEMONE = '33043', HAMMER = '34126', LIONSMANE = '36041', SEMAK = '35054', ENVELOPMENT = '33060', ECHO = '33035', LOGJAM = '34127', SCATTER = '35042', WINCHESTER = '26125';
 const CLEAVER = '30006', UNITY = '30026', BOTULUS = '30004', CREW = '34073', SMC = '26090', SIMULCHIP = '26085', ARISSANA = '34020', AGENDA = '30067', FILLER = '30075';
 const OVERCLOCK = '30029', TRANSFER = '35017', AIRCHECK = '36018';
 const isIce = (c: { cardCode: string }) => cardDef(c as never).type_code === 'ice';
@@ -80,10 +81,10 @@ function partsOf(s: GameState, change: Partial<EndBoard>, options: RunOptions = 
 
 describe('the ways unseen ice can end', () => {
   it('one ice from a list of three: one stops, one is broken, one the Corp cannot pay for (6.9.2c)', () => {
-    // Cleaver (3 strength, 1 credit) breaks Palisade: strength 4 on a remote is one boost (2) and one break. Whitespace takes the 3 credits it can and ends the run on 6 or less. Lionsmane's rez is 6
+    // Cleaver (3 strength, 1 credit) breaks Palisade: strength 2, and 4 as it protects a remote, is one boost (2) and one break. Whitespace takes the 3 credits it can and ends the run on 6 or less. Lionsmane's rez is 6
     const s = position({ ice: [PALISADE], rest: [WHITESPACE, LIONSMANE], corp: 5, credits: 5, programs: [CLEAVER] });
-    const palisade = runner(s, () => icePrice(s, { ...s.corp.servers['remote-9'].ice[0], instanceId: 'p', isRezzed: true })).credits;
-    expect(palisade).toBeGreaterThan(0);
+    const palisade = runner(s, () => icePrice(s, { ...s.corp.servers['remote-9'].ice[0], isRezzed: true })).credits;
+    expect(palisade).toBe(3);
     expect(shape(route(s))).toEqual([[0.3333, false, 0, 0, false], [0.3333, true, 0, 0, false], [0.3333, true, palisade, 0, false]]);
   });
 
@@ -112,6 +113,20 @@ describe('the ways unseen ice can end', () => {
     const l = position({ ice: [LOGJAM], corp: 10, credits: 10, programs: [CLEAVER] });
     const up = { ...l.corp.servers['remote-9'].ice[0], instanceId: 'l', isRezzed: true };
     expect(route(l)[0].credits).toBe(runner(l, () => icePrice(l, { ...up, advancementCounters: 1 })).credits);
+  });
+
+  it('an ice whose own text reads the server it protects is met as it stands there (Palisade, Scatter Field, Winchester)', () => {
+    const met = (code: string, credits: number, more: Partial<Setup> = {}, server = 'remote-9') => {
+      const s = position({ ice: server === 'hq' ? [] : [code], corp: 20, credits, ...more });
+      if (server === 'hq') installIceForTest(s, code, 'hq', false);
+      return chance(route(s, {}, server));
+    };
+    // Unity (strength 1; 1 credit a break, 1 for +1) against Scatter Field: strength 0, and 4 as the only ice there, is three boosts and two breaks
+    expect(met(SCATTER, 2, { programs: [UNITY] })).toBe(0);
+    expect(met(SCATTER, 5, { programs: [UNITY] })).toBe(1);
+    // Winchester's third subroutine, a trace that ends the run, is there only while it protects HQ
+    expect(met(WINCHESTER, 0)).toBe(1);
+    expect(met(WINCHESTER, 0, {}, 'hq')).toBe(0);
   });
 
   it('stopped at the outer ice: nothing is paid for the inner one, and what the outer one took is kept', () => {
@@ -198,6 +213,21 @@ describe('the Runner\'s own answers', () => {
     expect(chance(route(one, { spent: [one.runner.rig.resources[0].instanceId] }))).toBe(0);
     expect(chance(route(position({ ice: [WHITESPACE, WHITESPACE], corp: 10, credits: 4, resources: [CREW] })))).toBe(0);
   });
+  it("the ice the crew trashes is the Corp's loss at the price the walk gives a known one", () => {
+    const s = position({ ice: [WHITESPACE], corp: 10, credits: 4, resources: [CREW] });
+    const known = structuredClone(s);
+    known.id = `${s.id}-known`;
+    Object.assign(known.corp.servers['remote-9'].ice[0], { isRezzed: true, runnerKnows: true });
+    const walked = runner(known, () => runLine(known, 'remote-9')).parts!;
+    expect(walked.corpLoss).toBeGreaterThan(0);
+    runner(s, () => {
+      const { parts, q } = partsOf(s, {});
+      expect(parts.unseenLoss).toBeCloseTo(walked.corpLoss, 9);
+      expect(parts.corpLoss).toBe(0);
+      // The crew spent already: no way past and no gain
+      expect(partsOf(s, { gone: [q.rig.findIndex(c => c.cardCode === CREW)] }).parts).toMatchObject({ chance: 0, unseenLoss: 0 });
+    });
+  });
   it('a kept search card opens one unseen ice each: Self-modifying Code from the stack, Simulchip from the heap', () => {
     const smc = (ice: string[], credits: number, n = 1) => {
       const s = position({ ice, corp: 20, credits, programs: Array<string>(n).fill(SMC) });
@@ -234,6 +264,7 @@ describe('the Runner\'s own answers', () => {
 describe('hidden cards (10.2.2a)', () => {
   it('each unseen ice swapped for another unseen ice of the list: every worth, end and rest of a run the same to the last digit', () => {
     let swaps = 0;
+    let hosts = 0;
     for (const f of readdirSync(new URL('./fixtures/r524', import.meta.url))) {
       const s = fixture(f.replace('.json', ''));
       const known = new Set((JSON.stringify([s.corp.knownToRunner, s.corp.rdKnownToRunner, s.corp.archKnownToRunner]).match(/inst-\d+/g) ?? []) as string[]);
@@ -251,6 +282,8 @@ describe('hidden cards (10.2.2a)', () => {
           for (const ice of v.ice) {
             const other = [...b.corp.hq, ...b.corp.rd].find(c => c.cardCode === code && !known.has(c.instanceId));
             if (!hiddenFromRunner(ice) || ice.cardCode === code || !other) continue;
+            // 17001646 turn 6: a trojan sits on a facedown ice of HQ, so its cards are read on the board turned up
+            if (s.runner.rig.programs.some(p => p.hostedOnId === ice.instanceId)) hosts++;
             [ice.cardCode, other.cardCode] = [other.cardCode, ice.cardCode];
             done++;
           }
@@ -260,6 +293,7 @@ describe('hidden cards (10.2.2a)', () => {
       }
     }
     expect(swaps).toBeGreaterThan(20);
+    expect(hosts).toBeGreaterThan(3);
   }, 120_000);
 });
 
@@ -274,6 +308,17 @@ describe('what a run is worth behind unseen ice', () => {
       expect(parts.chance).toBeCloseTo(0.5, 9);
       const want = ways.filter(o => o.in).reduce((n, o) => n + o.p * endParts(s, q, {}, { ...outside, unknown: [] }, q.pool, { ...end, pool: end.pool - o.credits, grip: end.grip - o.damage }).breach, 0);
       expect(parts.breach).toBeCloseTo(want, 9);
+    });
+  });
+
+  it('a flatline behind unseen ice is the game lost, also once the line installed a card of the grip (10.4.4)', () => {
+    // Three cards lost on the way and one left, the fifth installed at an ice or discarded: Karunā's first 2 net damage is over it
+    const s = position({ ice: [KARUNA], corp: 10, credits: 0 });
+    runner(s, () => {
+      const dead = (change: Partial<EndBoard>) => partsOf(s, { damage: 3, ...change }).parts;
+      const whole = flatlineWorth(s) - damageMark(s, 3, partsOf(s, {}).end.clicks, 0, 'remote-9');
+      expect(dead({ grip: 1 })).toMatchObject({ chance: 0, outside: expect.closeTo(whole, 9) as number });
+      expect(dead({ grip: 1, gripAt: 'elsewhere' })).toMatchObject({ chance: 0, outside: expect.closeTo(whole, 9) as number });
     });
   });
 

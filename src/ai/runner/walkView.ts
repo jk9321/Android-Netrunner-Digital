@@ -18,6 +18,7 @@
  * fills, so runner/ imports nothing of corp/); nothing else here is cached on the board (tests/runnerWalkHidden.test.ts
  * checks the Corp's answers on a board the Runner's question was asked on).
  */
+import { runCardLoss } from '../evaluate';
 import { CardInstance, GameState, RunFlag, activePrompt, cardDef, getCardScript, runFlagOf } from '../../core';
 import { onePool, poolIce } from '../hiddenPool';
 import { hiddenFromRunner } from '../../core/engine/helpers';
@@ -29,10 +30,6 @@ import { corpRezzes, runFirstIceUses } from '../iceCosts';
 import { asRezzed, subroutineFacts, trashHits } from '../subroutineCosts';
 import { searchIce } from '../walk/traversal';
 import { serverStoppers } from '../walk/stoppers';
-import { corpCardValue } from '../evaluate';
-import { iceWorth } from '../iceValues';
-import { P } from '../pricing';
-import { K } from '../params';
 import { cardRate } from '../valueModel';
 import { corpCanRez } from './walkWorth';
 import type { SearchIce, SearchTarget, TrashWhat, WalkBoard, WalkIce, WalkRedirect, WalkState } from '../walk/traversal';
@@ -286,13 +283,8 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   // after the plan) has no run yet, so its increase is added here, from the run's facts (RunOptions.rezTax: the amount
   // the card's entry gives, cards/systemGateway.ts 30012)
   const tax = planning ? (options.rezTax ?? 0) : 0;
-  // A Corp card lost, at the Runner's worth of it: corpCardValue's `left` (the owner of an installed trash), a trashed ice
-  // (LEO's bioroid, Event Horizon) at its iceWorth in the Runner's view, and a stopper ice trashed to end the run its
-  // later stops too (K.stopCardKept, the Corp's stopCost).
-  // Read by the stoppers below and by an encounter choice's losses
-  const iceIds = new Set(Object.values(state.corp.servers).flatMap(v => v.ice.map(c => c.instanceId)));
-  const loss = (c: CardInstance) =>
-    iceIds.has(c.instanceId) ? iceWorth(state, c, 'runner') + (CARDS[c.cardCode]?.stopper?.cost.kind === 'trashSelf' ? P(K.stopCardKept) : 0) : corpCardValue(c, state, 'runner', true);
+  // A Corp card lost, read by the stoppers below and by an encounter choice's losses
+  const loss = (c: CardInstance) => runCardLoss(state, c);
   // The Corp's cards an encounter loses, each at `loss`: the ice ZATO's choice (WalkIce.encounterChoice) or the Runner's
   // trasher (WalkIce.trash) trashes, and Anvil's other card the Corp's cheapest to lose
   const choiceLoss = (w: WalkIce): Partial<SearchIce> => {

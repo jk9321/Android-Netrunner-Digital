@@ -155,7 +155,7 @@ const CARD_COMPARISONS: Record<string, string> = {
     'hostedTrojans: generic, the code its caller passes (counterValues.ts hostShare since B3b: the first copy of an idle trojan on a host)',
   'runner/walkTranslate.ts: return !!run && (src.cardCode === run.eventCode || run.runEffects.some(e => e.instanceId === src.instanceId));':
     "runSource (R-D 3b B1): a prompt's card is the run's own event, a card identity read from the run, not a card's fact",
-  'unseenIce.ts: const from = ice.cardCode === as.cardCode ? undefined : unseenIcePool(state).find(c => c.cardCode === as.cardCode)?.instanceId;':
+  'unseenIce.ts: const from = ice.cardCode === as.cardCode ? undefined : hidden.flatMap(zone => zone.filter(c => c.cardCode === as.cardCode && hiddenFromRunner(c) && c.instanceId !== ice.instanceId))[0]?.instanceId;':
     'turnedUp: generic, which hidden copy trades places with the facedown ice, so the pool of unseen cards stays the same',
 };
 
@@ -603,7 +603,7 @@ describe('AI code health (audit guards)', () => {
       creditsAhead: { 'accessPrices.ts#accessCredits': HELPER('accessCredits') },
       iceCreditsAhead: { 'iceCosts.ts#creditsAhead': HELPER('creditsAhead') },
       // A Crew takes one ice, so every reader that adds up ice asks with its whole list
-      iceTrashOn: { 'iceCosts.ts#creditNeeds': 'the credit readers\' list', 'runs.ts#runPrices': "the price readers' list", 'unseenIce.ts#rowsOf': 'the one unseen ice asked about: a route takes a trasher once (TRASHER)' },
+      iceTrashOn: { 'iceCosts.ts#creditNeeds': 'the credit readers\' list', 'runs.ts#runPrices': "the price readers' list", 'unseenIce.ts#metAs': 'the one unseen ice asked about: a route takes a trasher once (TRASHER)' },
       creditNeeds: {
         'accessPrices.ts#outsideNeeds': "accessCredits' ice before a run, and accessClicks' bioroids (a trashed one asks no clicks)",
         'iceCosts.ts#iceCreditsAhead': HELPER('creditsAhead'),
@@ -647,7 +647,7 @@ describe('AI code health (audit guards)', () => {
         'iceCosts.ts#iceCost': 'its total',
         'accessPrices.ts#outsideNeeds': "the purse and the clicks before a run when serverValue gets none (R-157)",
         'runs.ts#runPrices': "runRestWorth's (R-149)",
-        'unseenIce.ts#rowsOf': "each card the unseen ice may be, turned up: the ways past it, read by every run price (unseenRoute) and stealOdds' run gate (seenWayIn), so the two agree; a known ice is walked",
+        'unseenIce.ts#metAs': "each card the unseen ice may be, turned up: the ways past it, read by every run price (unseenRoute) and stealOdds' run gate (seenWayIn), so the two agree; a known ice is walked",
       },
       iceCost: {
         'iceValues.ts#iceWorthOf': "the Runner's guess for unrezzed ice in its own view",
