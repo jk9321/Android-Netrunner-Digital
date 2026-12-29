@@ -11,11 +11,11 @@ import { deckGameSetup } from '../src/data/decks';
 import { installCorpForTest, installProgramForTest, newGame, scoreForTest } from './helpers';
 
 /**
- * An operation a clock reads while it waits in HQ is paid there: a tag punisher on the tag clock, a sure hit on the damage
- * clock. A hand priced card by card (ownHandValue: what a prompt fetches, installs or gives up) pays only what the card's own
- * price is over that threat (evaluate.ts threatSteps), so the two together are the larger, never the sum. A hand by count
- * keeps the card's place: tests/corpOwnHandClock.test.ts, End of the Line at the discard. Retribution: "Play only if
- * the Runner is tagged. Trash 1 installed program or piece of hardware." End of the Line: "Remove 1 tag. Do 4 meat damage."
+ * A tag punisher in HQ is paid on the tag clock while the Runner is tagged. A hand priced card by card (ownHandValue: what a
+ * prompt fetches, installs or gives up) pays only what the card's own price is over that threat (evaluate.ts threatSteps),
+ * so the two together are the larger, never the sum. A hand by count keeps the card's place: tests/corpOwnHandClock.test.ts.
+ * Retribution: "Play only if the Runner is tagged. Trash 1 installed program or piece of hardware." A damage operation keeps
+ * both: the damage clock pays the kill alone. End of the Line: "Remove 1 tag. Do 4 meat damage."
  * Boards: persons' recorded games, the middle one of the Corp's turns from turn 5, the Runner tagged, three cards of HQ
  * kept (from the fourth on, a card in hand adds its own price and no more).
  */
@@ -53,15 +53,10 @@ describe('a held punisher is paid once', () => {
     expect(held.count - without.count).toBeCloseTo(place, 9);
   });
 
-  it('End of the Line on the damage clock, read against the same hand with a card no clock reads', () => {
-    const s = midGame(GAMES[0], END_OF_THE_LINE);
-    s.runner.grip = s.runner.grip.slice(0, 2);
-    const blank = last(s, PALISADE), held = prices(s), plain = prices(blank, s), without = prices(less(s), s);
-    const threat = held.damage - plain.damage, own = asked(s, 'corp', () => heldWorth(s, s.corp.hq.at(-1)!, 'corp'));
-    expect(threat).toBeGreaterThan(5);
-    expect(held.cards - without.cards + threat).toBeCloseTo(Math.max(own, threat), 9);
-    // The hand size itself moves that clock: no card's threat
-    expect(asked(blank, 'corp', () => threatSteps(blank).size)).toBe(0);
+  it('End of the Line, a sure hit on the damage clock, is no step: its own price stays whole', () => {
+    const s = midGame(GAMES[0], END_OF_THE_LINE), held = prices(s), without = prices(less(s), s);
+    expect(asked(s, 'corp', () => threatSteps(s).size)).toBe(0);
+    expect(held.cards - without.cards).toBeCloseTo(asked(s, 'corp', () => heldWorth(s, s.corp.hq.at(-1)!, 'corp')), 9);
   });
 
   it('two copies: the steps add up to what the clock pays for both, and the second adds no more than the first', () => {

@@ -14,12 +14,12 @@ import { withHostedInstalled } from '../core/engine/actions/install';
 import { clickPrice, handByCard, heldWorth, ownHandValue, playedWorth, unseenInHand } from './handValues';
 import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCost, corpPointScale, flatlineWorth, guardLoop, handFilter, logValue, memo, pointValue, progress, reachCard, setRunnerAgendaBelief, sideCards, sideCreditValue, creditsLessCost, valueLoops, turnsLeft, perTurn } from './valueModel';
 import { pace, rootSlot, runSuccess, turnStartPlacerWorth } from './effectValues';
-import { coreSlotWorth, flatlineOdds, lifeGrip, ownHandRead, tagsMoveClock, clockCountsCard } from './damageClock';
+import { coreSlotWorth, flatlineOdds, lifeGrip, ownHandRead, tagsMoveClock } from './damageClock';
 import { breachAccessesTaken } from './accessPrices';
 import { corpRezzes, rezzableAside, unseenIcePool } from './iceCosts';
 import { remoteAgendaOdds } from './serverOdds';
 import { plannedSubroutines, trashedCardCost } from './subroutineCosts';
-import { P, plan, pricing, runnerFrame, valueSet, withPricing } from './pricing';
+import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
 import { breachChance, fixedAgendas, runRate } from './accessRisk';
@@ -1071,36 +1071,30 @@ export function handCount(state: GameState, side: SideCode, viewer: SideCode): n
   // The money operation moneyReach puts on the Corp's credit slide is worth its credits there, not
   // a card in HQ as well (held, Hedge Fund was counted twice and playing it scored below a click for a credit)
   const reached = side === 'corp' && viewer === 'corp' && reachCard(state) ? 1 : 0;
-  // A held punisher keeps its place here beside its threat on the clocks (threatSteps): an end-of-turn discard weighs cards
-  // by this count, and the threat alone reads End of the Line at about 1 against a tagged Runner's full grip
+  // A held tag punisher keeps its place here beside its threat on the tag clock (threatSteps): the count is the same for any
+  // card kept, and an end-of-turn discard weighs the cards by it, their keep and the clocks
   return handValue(hand.length - reached, player.handSizeLimit, viewer);
 }
 
 /**
- * What each card in HQ that a clock reads (a tag punisher while the Runner is tagged, a hit the damage clock counts as
- * certain) adds to the Corp's own tag clock and damage clock, by instance: the largest alone first, each next one on top
- * of those before it (a second Retribution adds less than the first), so the steps add up to what the board pays for them
- * all. The damage clock is read on the same hand with the card unread, since any card in HQ moves it a little. ownHandValue
- * gives the smaller of a card's step and its own price back, so a card priced by its owner is paid the larger once. Only in the Corp's own decisions: the Runner doesn't see HQ.
+ * What each tag punisher in HQ adds to the Corp's own tag clock (tagsWorth) while the Runner is tagged, by instance: the
+ * largest alone first, each next one on top of those before it (a second Retribution adds less than the first), so the steps
+ * add up to what the clock pays for them all. The use it is priced by there is the one its own price is made of, so
+ * ownHandValue gives the smaller of the two back. A damage operation is no such double: the damage clock pays the kill
+ * alone, not the cards the Runner loses. Only in the Corp's own decisions: the Runner doesn't see HQ.
  */
 export function threatSteps(state: GameState): ReadonlyMap<string, number> {
-  if (runnerFrame()) return new Map();
-  const read = (c: CardInstance) => (state.runner.tags > 0 && tagPunisher(c, 'corp', state)) || clockCountsCard(state, c);
-  if (!state.corp.hq.some(read)) return new Map();
+  const punishes = (c: CardInstance) => tagPunisher(c, 'corp', state);
+  if (runnerFrame() || state.runner.tags <= 0 || !state.corp.hq.some(punishes)) return new Map();
   return memo(state, 'threatSteps', () => {
-    const held = state.corp.hq.filter(read);
-    const clocks = (cards: readonly CardInstance[]) => {
-      const hq = state.corp.hq.filter(c => cards.includes(c) || !held.includes(c));
-      const seen = pricing().known.corp;
-      const known = { ...pricing().known, corp: valueSet(hq.map(c => c.instanceId).filter(id => !seen || seen.has(id))) };
-      return tagsWorth({ ...state, corp: { ...state.corp, hq } }, 'corp') + withPricing({ known }, () => damageClock(state, 'corp'));
-    };
-    const none = clocks([]);
-    const order = held.map(card => ({ card, alone: clocks([card]) })).sort((a, b) => b.alone - a.alone);
+    const held = state.corp.hq.filter(punishes), rest = state.corp.hq.filter(c => !punishes(c));
+    const clock = (cards: readonly CardInstance[]) => tagsWorth({ ...state, corp: { ...state.corp, hq: [...rest, ...cards] } }, 'corp');
+    const none = clock([]);
+    const order = held.map(card => ({ card, alone: clock([card]) })).sort((a, b) => b.alone - a.alone);
     const steps = new Map<string, number>();
     let was = none;
     order.forEach(({ card, alone }, i) => {
-      const now = i === 0 ? alone : clocks(order.slice(0, i + 1).map(o => o.card));
+      const now = i === 0 ? alone : clock(order.slice(0, i + 1).map(o => o.card));
       steps.set(card.instanceId, Math.max(0, now - was));
       was = now;
     });

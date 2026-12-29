@@ -475,7 +475,7 @@ export function ownHandValue(state: GameState, side: SideCode): number {
   const seen = pricing().known[side];
   // The money operation moneyReach already puts on the Corp's credit slide isn't counted again in HQ
   const reach = side === 'corp' ? reachCard(state) : undefined;
-  // A punisher in HQ pays its threat on the tag and damage clocks too: the smaller of the two comes back (threatSteps)
+  // A tag punisher in HQ pays its threat on the tag clock too: the smaller of the two comes back (threatSteps)
   const steps = side === 'corp' ? threatSteps(state) : undefined;
   const values = hand
     // plan.oracle.rd: a card the Corp drew in a look-ahead is one it knew was coming
