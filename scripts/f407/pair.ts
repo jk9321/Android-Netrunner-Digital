@@ -107,7 +107,8 @@ function lock(seed: number, corp: DeckList, runner: DeckList) {
   const both = (side: 'corp' | 'runner') => {
     const other = createAgent(side, 'normal') as unknown as Methods;
     return through(side, (m, own, s, cards) => {
-      const twin = structuredClone(s), twinCards = structuredClone(cards);
+      // One copy of both: the rez reads compare the asked cards with the board's own objects
+      const { s: twin, cards: twinCards } = structuredClone({ s, cards });
       // Which arm is asked first alternates, so neither has the warmer caches
       const order = asked[side]++ % 2 === 0;
       const out: (GameAction | null)[] = [];
