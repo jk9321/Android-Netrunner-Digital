@@ -347,6 +347,11 @@ export const isOneUse = (card: CardInstance): boolean => !!CARDS[card.cardCode]?
 
 /** The part of each ice type's worth that `programs` cover: all of it for a type broken wherever it stands, else an AI breaker's discount or a one-ice breaker's share, the larger. */
 function coverShares(state: GameState, programs: CardInstance[]): (type: string) => number {
+  // The installed rig's own is kept a board: coverageWorth and rezzedCover both read it
+  if (programs === state.runner.rig.programs) return memo(state, 'coverShares', () => sharesOf(state, programs));
+  return sharesOf(state, programs);
+}
+function sharesOf(state: GameState, programs: CardInstance[]): (type: string) => number {
   const { covered, anyBreakers, shares } = rigCoverage(state, programs, state.runner.grip);
   const aiShare = anyBreakers === 0 ? 0 : Math.max(...programs.filter(p => breakerScript(p)?.breaks === 'any' && !oneIceBreaker(p) && covers(p, state.runner.grip)).map(p => (isOneUse(p) ? P(K.aiBreakerShare) / P(K.oneUseDivisor) : P(K.aiBreakerShare))));
   return t => (covered.has(t) ? 1 : Math.max(aiShare, shares.get(t) ?? 0));
@@ -365,10 +370,11 @@ export function coverageWorth(state: GameState, programs: CardInstance[]): numbe
  * cover (Slap Vandal) is all for its rezzed host.
  */
 export function rezzedCover(state: GameState, programs: CardInstance[]): number {
+  const up = installedIce(state).filter(i => i.isRezzed).map(i => iceSubtypes(i));
+  if (!up.length) return 0;
   const share = coverShares(state, programs);
   const hosts = oneIceShares(state, programs);
   const toOpen = iceToOpen(state);
-  const up = installedIce(state).filter(i => i.isRezzed).map(i => iceSubtypes(i));
   const odds = iceTypeOdds(state);
   return ICE_TYPES.reduce((n, t) => {
     const s = share(t);

@@ -19,12 +19,11 @@ import { deckGameSetup } from '../src/data/decks';
  * and what the ice's own price moves by, never both (evaluate.ts paidOnIce). "Each piece of ice gets -1 strength" (The
  * Tungsten Tailor), "Each installed non-AI icebreaker gets +2 strength" (K2CP Turbine), "Host ice gets -2 strength. Each
  * other piece of ice protecting this server gets -1 strength" (Monkeywrench), "The rez cost of each piece of ice is
- * increased by 1" (Fransofia Ward). The Runner's icebreakers are paid the same way on the Corp's board: the larger of their cover
- * for the ice rezzed already (rezzedCover) and what the ice loses to them, beside those cards (paidOnce). The Runner's own board
- * still pays a breaker both.
+ * increased by 1" (Fransofia Ward), and Hush, which takes its host's abilities. The Runner's icebreakers are paid the same way: their cover for the ice rezzed already
+ * (rezzedCover) stands beside those entries, and what all of them take off the ice against the sum (paidOnce).
  * Boards: persons' recorded games, the middle one of the Runner's turns from turn 5.
  */
-const TAILOR = '36003', TURBINE = '33090', MONKEYWRENCH = '34006', WARD = '35021';
+const TAILOR = '36003', TURBINE = '33090', MONKEYWRENCH = '34006', WARD = '35021', HUSH = '33071';
 const asked = <T>(s: GameState, side: SideCode, fn: () => T): T => asSide(side, () => inDecision(s, side, fn));
 
 /** The middle Runner turn's board of a recorded game, or the board after its move `move`. */
@@ -62,16 +61,15 @@ function gain(s: GameState, side: SideCode, ...cards: CardInstance[]): number {
   const rig = s.runner.rig;
   return iceSum({ ...s, runner: { ...s.runner, rig: { ...rig, programs: rig.programs.filter(stays), hardware: rig.hardware.filter(stays), resources: rig.resources.filter(stays) } } }, side) - iceSum(s, side);
 }
-/** What the Runner's cards acting on ice and its icebreakers are worth: each group the larger of what it is paid for itself and what the ice loses to it, the acting cards beside the breakers; the breakers both on the Runner's own board. */
+/** What the Runner's cards acting on ice and its icebreakers are worth: each group the larger of what it is paid for itself and what the ice loses to it, the acting cards beside the breakers. */
 function paidOnce(s: GameState, side: SideCode): number {
-  const acting = [...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources].filter(c => [TAILOR, TURBINE, MONKEYWRENCH, WARD].includes(c.cardCode));
+  const acting = [...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources].filter(c => [TAILOR, TURBINE, MONKEYWRENCH, WARD, HUSH].includes(c.cardCode));
   const breakers = s.runner.rig.programs.filter(c => breakerScript(c));
   const entries = acting.reduce((n, c) => n + entry(s, c, side), 0), ice = gain(s, side, ...acting);
   const cover = asked(s, side, () => rezzedCover(s, s.runner.rig.programs));
   // Ice can get dearer beside a card (the program at hand read as opening it is another one): that is no second payment
   const part = (own: number, moved: number) => (moved > 0 ? Math.max(own, moved) : own + moved);
-  const opened = gain(s, side, ...breakers, ...acting) - ice;
-  return part(entries, ice) + (side === 'corp' ? part(cover, opened) : cover + opened);
+  return part(entries, ice) + part(cover, gain(s, side, ...breakers, ...acting) - ice);
 }
 
 describe('a card that acts on ice is paid once, at the larger of its entry and what the ice loses', () => {
@@ -123,6 +121,32 @@ describe('a card that acts on ice is paid once, at the larger of its entry and w
     expect(Math.max(...gained)).toBeGreaterThan(0);
   });
 
+  it('Hush on its host: the larger of its entry and what the host loses; nothing is taken back where the host gets dearer', () => {
+    const FUNHOUSE = '30054', BRAN = '30039';
+    // Funhouse loses its toll on encounter; Brân loses the click that breaks a subroutine
+    const onHost = (game: number, code: string) => {
+      const s = structuredClone(midGame(game));
+      const host = { ...createCardInstance(s, code), isRezzed: true, runnerKnows: true };
+      s.corp.servers.hq.ice.push(host);
+      const { s: on, cards: [card] } = withCards(s, HUSH);
+      card.hostedOnId = host.instanceId;
+      return { s, on, card };
+    };
+    let most = 0;
+    for (const game of [136, 142, 146]) {
+      for (const side of ['runner', 'corp'] as const) {
+        const { s, on, card } = onHost(game, FUNHOUSE);
+        const gained = gain(on, side, card), worth = paidOnce(on, side) - paidOnce(s, side), adds = forRunner(on, side) - forRunner(s, side);
+        most = Math.max(most, gained);
+        expect(Math.abs(adds - worth), `#${game} ${side}: adds ${adds}, worth ${worth}`).toBeLessThan(P(K.click));
+        const dearer = onHost(game, BRAN), taken = (b: GameState) => asked(b, side, () => paidOnIce(b, side));
+        expect(gain(dearer.on, side, dearer.card), `#${game} ${side}`).toBeLessThan(0);
+        expect(taken(dearer.on), `#${game} ${side}`).toBeCloseTo(taken(dearer.s), 6);
+      }
+    }
+    expect(most).toBeGreaterThan(0.5);
+  });
+
   it('two at once are worth the larger of both entries and what the ice loses to both, and losing one is the step between', () => {
     for (const { game, s } of boards) {
       const { s: on, cards } = withCards(s, TAILOR, TURBINE);
@@ -155,7 +179,7 @@ describe('a card that acts on ice is paid once, at the larger of its entry and w
 });
 
 /** An icebreaker covers the ice rezzed already (coverageWorth) and takes its cost off that ice's price: the same credits, paid once. */
-describe("the icebreakers are paid once too on the Corp's board, at the larger of their cover for the rezzed ice and what the ice loses", () => {
+describe('the icebreakers are paid once too, at the larger of their cover for the rezzed ice and what the ice loses', () => {
   /** Every Runner turn from turn 3 of a recorded game, before its first click. */
   function turnsOf(game: number): GameState[] {
     const r = JSON.parse(readFileSync(`tests/fixtures/human-games/report-${game}.json`, 'utf8'));
@@ -194,8 +218,7 @@ describe("the icebreakers are paid once too on the Corp's board, at the larger o
       for (const c of s.runner.rig.programs.filter(p => breakerScript(p))) {
         const less = without(s, [c]);
         const [lost, cover] = asked(s, side, () => [breakerRelief(s, c), rezzedCover(s, s.runner.rig.programs) - rezzedCover(s, less.runner.rig.programs)]);
-        const past = side === 'corp' ? paidOnce(s, side) - paidOnce(less, side) - cover : 0;
-        expect(Math.abs(lost - past), `${cardDef(c).title} ${side}`).toBeLessThan(0.1);
+        expect(Math.abs(lost - (paidOnce(s, side) - paidOnce(less, side) - cover)), `${cardDef(c).title} ${side}`).toBeLessThan(0.1);
       }
     }
   });
@@ -212,11 +235,11 @@ describe("the icebreakers are paid once too on the Corp's board, at the larger o
           const [cover, up] = asked(on, side, () => [coverageWorth(on, on.runner.rig.programs), rezzedCover(on, on.runner.rig.programs)]);
           expect(up, `#${game} on ${cardDef(host).title} ${side}`).toBeCloseTo(cover, 9);
           const terms = (b: GameState) => asked(b, side, () => coverageWorth(b, b.runner.rig.programs) - paidOnIce(b, side)) - iceSum(b, side);
-          const adds = terms(on) - terms(s), opened = gain(on, side, slap), worth = side === 'corp' ? Math.max(cover, opened) : cover + opened;
+          const adds = terms(on) - terms(s), worth = Math.max(cover, gain(on, side, slap));
           expect(Math.abs(adds - worth), `#${game} on ${cardDef(host).title} ${side}: adds ${adds}, worth ${worth}`).toBeLessThan(P(K.click));
           const lost = asked(on, side, () => coverageLost(on, slap) + breakerRelief(on, slap));
-          expect(Math.abs(lost - (side === 'corp' ? worth : cover)), `#${game} on ${cardDef(host).title} ${side} lost`).toBeLessThan(P(K.click));
-          if (opened > 0) hosts++;
+          expect(Math.abs(lost - worth), `#${game} on ${cardDef(host).title} ${side} lost`).toBeLessThan(P(K.click));
+          if (gain(on, side, slap) > 0) hosts++;
         }
       }
     }
@@ -226,8 +249,8 @@ describe("the icebreakers are paid once too on the Corp's board, at the larger o
   it('with no ice rezzed nothing is taken back', () => {
     const s = structuredClone(midGame(142));
     for (const v of Object.values(s.corp.servers)) for (const i of v.ice) i.isRezzed = false;
-    expect(asked(s, 'corp', () => rezzedCover(s, s.runner.rig.programs))).toBe(0);
-    expect(asked(s, 'corp', () => paidOnIce(s, 'corp'))).toBe(0);
+    expect(asked(s, 'runner', () => rezzedCover(s, s.runner.rig.programs))).toBe(0);
+    expect(asked(s, 'runner', () => paidOnIce(s, 'runner'))).toBe(0);
   });
 });
 

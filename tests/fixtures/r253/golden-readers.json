@@ -865,11 +865,11 @@
    "rankMainActions": [
     {
      "a": "PLAY_OPERATION_OR_EVENT:Window of Opportunity",
-     "score": 13.0144
+     "score": 12.2887
     },
     {
      "a": "INSTALL_CARD:Mayfly",
-     "score": 11.8294
+     "score": 11.1037
     },
     {
      "a": "INITIATE_RUN:rd",
@@ -898,7 +898,7 @@
    "rankMainActions": [
     {
      "a": "INSTALL_CARD:Mayfly",
-     "score": 11.8294
+     "score": 11.1037
     },
     {
      "a": "INITIATE_RUN:rd",

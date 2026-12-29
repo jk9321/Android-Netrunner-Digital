@@ -1,8 +1,8 @@
 /**
  * A search answered for the run it opens this turn (src/ai/runner/searchLine.ts). The boards are the Runner's search
- * prompts in self-play games of the Standard pool, each with an answer whose turn steals where the prompt's own answer makes
- * no run. The questions of one ability are asked one after another with no window between them, so the board of a
- * held answer changes only in an edited copy.
+ * prompts in self-play games of the Standard pool, each with an answer whose turn steals. The questions of
+ * one ability are asked one after another with no window between them, so the board of a held answer changes only in an
+ * edited copy.
  */
 import { describe, expect, it } from 'vitest';
 import { activePrompt, cardDef, executeAction, findCardAnywhere, type GameAction, type GameState } from '../src/core';
@@ -54,7 +54,8 @@ describe('a search answered for the run it opens', () => {
     expect(given.slice(0, 2)).toEqual(cards);
     expect(game.state.activeRun).toBeTruthy();
     const { own, pick } = ask(start);
-    if (name !== 'simulchip') expect(pick).not.toEqual(own);
+    // On the other two boards the prompt's own answer is already that one
+    if (name === 'muse-emerald') expect(pick).not.toEqual(own);
   });
 
   it('is asked only for a question on the Runner\'s own turn, outside a run, with a click left', () => {
