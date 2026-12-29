@@ -169,6 +169,9 @@ describe('the Corp learns nothing of the real grip from it', () => {
     const stowaway = s.runner.rig.programs.find(c => cardDef(c).title === 'Stowaway')!;
     s = executeAction(s, { type: 'INSTALL_CARD', player: 'runner', cardInstanceId: grip.instanceId, hostInstanceId: remote.ice[0].instanceId, trashFirst: [stowaway.instanceId] } as GameAction);
     s = executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-1' } as GameAction);
+    // Its last counters gone, Propeller breaks nothing more: with 2 left the Runner may keep it and let Pharos end the run
+    s = structuredClone(s);
+    s.runner.rig.programs.find(c => cardDef(c).title === 'Propeller')!.tokens = {};
     const before = s;
     const g = new GameRunner({ ...s }, { corp: createAgent('corp', 'normal'), runner });
     while (g.state.activeRun && !g.state.winner) if (!g.step()) break;

@@ -155,6 +155,8 @@ const CARD_COMPARISONS: Record<string, string> = {
     'hostedTrojans: generic, the code its caller passes (counterValues.ts hostShare since B3b: the first copy of an idle trojan on a host)',
   'runner/walkTranslate.ts: return !!run && (src.cardCode === run.eventCode || run.runEffects.some(e => e.instanceId === src.instanceId));':
     "runSource (R-D 3b B1): a prompt's card is the run's own event, a card identity read from the run, not a card's fact",
+  'unseenIce.ts: const from = ice.cardCode === as.cardCode ? undefined : unseenIcePool(state).find(c => c.cardCode === as.cardCode)?.instanceId;':
+    'turnedUp: generic, which hidden copy trades places with the facedown ice, so the pool of unseen cards stays the same',
 };
 
 describe('AI code health (audit guards)', () => {

@@ -97,14 +97,17 @@ describe('F230: the counters an ice places on itself as it is rezzed', () => {
     expect(without(ENVELOPMENT, holds)).toBe(false);
   });
 
-  it('the Runner prices an Envelopment it has not seen as before, and reads one it has seen with its counters', () => {
+  it('the Runner prices an unseen Envelopment as unseen ice, the chance to get past it with the counters it is rezzed with, and reads one it has seen with its counters', () => {
     const { s, id } = remote(ENVELOPMENT);
     startRunnerTurn(s);
     const price = () => {
       const at = structuredClone(s); // answers are cached per state
-      return asSide('runner', () => [iceCost(at, cardOf(at, id)), unknownRoutePrice(at, [cardOf(at, id)], at.runner.credits)]);
+      return asSide('runner', () => ({ cost: iceCost(at, cardOf(at, id)), chance: unknownRoutePrice(at, [cardOf(at, id)], at.runner.credits).chance }));
     };
-    expect(price()).toEqual(without(ENVELOPMENT, price));
+    const bare = without(ENVELOPMENT, price);
+    expect(price().cost).toEqual(bare.cost);
+    // "When you rez this ice, place 4 power counters on it": each is an "End the run." it has when it is met, and without them it only trashes itself
+    expect(price().chance).toBeLessThan(bare.chance);
     cardOf(s, id).runnerKnows = true;
     expect(counters(rezzedOn(s, [id]).remote1.ice[0], 'power')).toBe(4);
   });
