@@ -12,8 +12,9 @@ import { installCorpForTest, installProgramForTest, newGame, scoreForTest } from
 
 /**
  * An operation a clock reads while it waits in HQ is paid there: a tag punisher on the tag clock, a sure hit on the damage
- * clock. The hand pays only what its own price is over that threat (evaluate.ts threatSteps), by count (handCount) and by
- * card (ownHandValue, which prompts read), so the board holds the larger of the two, never both. Retribution: "Play only if
+ * clock. A hand priced card by card (ownHandValue: what a prompt fetches, installs or gives up) pays only what the card's own
+ * price is over that threat (evaluate.ts threatSteps), so the two together are the larger, never the sum. A hand by count
+ * keeps the card's place: tests/corpOwnHandClock.test.ts, End of the Line at the discard. Retribution: "Play only if
  * the Runner is tagged. Trash 1 installed program or piece of hardware." End of the Line: "Remove 1 tag. Do 4 meat damage."
  * Boards: persons' recorded games, the middle one of the Corp's turns from turn 5, the Runner tagged, three cards of HQ
  * kept (from the fourth on, a card in hand adds its own price and no more).
@@ -44,12 +45,12 @@ const last = (s: GameState, code: string): GameState => ({ ...s, corp: { ...s.co
 const prices = (s: GameState, root = s) => asked(root, 'corp', () => ({ count: handCount(s, 'corp', 'corp'), cards: ownHandValue(s, 'corp'), tags: tagsWorth(s, 'corp'), damage: damageClock(s, 'corp') }));
 
 describe('a held punisher is paid once', () => {
-  it.each(GAMES)('game %i: Retribution on the tag clock, by card and by count', game => {
+  it.each(GAMES)('game %i: Retribution on the tag clock, by card; its place in the count stays', game => {
     const s = midGame(game, RETRIBUTION), held = prices(s), without = prices(less(s), s), plain = prices(last(s, PALISADE), s);
     const threat = held.tags - without.tags, own = asked(s, 'corp', () => heldWorth(s, s.corp.hq.at(-1)!, 'corp')), place = plain.count - without.count;
     expect(threat).toBeGreaterThan(0.05);
     expect(held.cards - without.cards + threat).toBeCloseTo(Math.max(own, threat), 9);
-    expect(held.count - without.count + threat).toBeCloseTo(Math.max(place, threat), 9);
+    expect(held.count - without.count).toBeCloseTo(place, 9);
   });
 
   it('End of the Line on the damage clock, read against the same hand with a card no clock reads', () => {
