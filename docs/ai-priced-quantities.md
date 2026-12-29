@@ -354,7 +354,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 
 ### V21 to V25 (rows the V-A recount found missing, added in V-B B1; ruling 12)
 - **V21, a point on the clock:** `pointValue` (`src/ai/valueModel.ts:89`) (the sum of the point steps) [at `pointGain` (`src/ai/valueModel.ts:269`), `pointsTerm` (`src/ai/valueModel.ts:364`)]
-- **V22, icebreaker coverage in the rig:** `breakerTypeWorth` (`src/ai/iceValues.ts:740`): 3 x the … [at `breakerTypeWorth` (`src/ai/evaluate.ts:364`); names `coverageWorth`, `coverShares`, `rezzedCover`]
+- **V22, icebreaker coverage in the rig:** `breakerTypeWorth` (`src/ai/iceValues.ts:740`): 3 x the … [at `breakerTypeWorth` (`src/ai/evaluate.ts:364`); names `coverageWorth`, `coverShares`, `sharesOf`, `rezzedCover`]
 - **V23, an agenda lost to Archives:** `archivedAgendaLoss` (`src/ai/evaluate.ts:644`): in the Corp's … [at `archivedAgendaLoss` (`src/ai/evaluate.ts:1141`), `archivedAgendaLoss` (`src/ai/cards/systemGateway.ts:501`), `archivedAgendaLoss` (`src/ai/iceValues.ts:535`)]
 - **V24, a memory unit:** `muWorth` (`src/ai/effectValues.ts:153`): `MU`, doubled while the programs …
 - **V25, advancement counters on ice (K3, ai-corp-ice-counters; folded 2026-12-15):** owner … [names `placedIceWorth`, `advanceTempo`]

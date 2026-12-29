@@ -347,7 +347,7 @@ export const isOneUse = (card: CardInstance): boolean => !!CARDS[card.cardCode]?
 
 /** The part of each ice type's worth that `programs` cover: all of it for a type broken wherever it stands, else an AI breaker's discount or a one-ice breaker's share, the larger. */
 function coverShares(state: GameState, programs: CardInstance[]): (type: string) => number {
-  // The installed rig's own is asked twice a board (coverageWorth, rezzedCover)
+  // The installed rig's own is kept a board: coverageWorth and rezzedCover both read it
   if (programs === state.runner.rig.programs) return memo(state, 'coverShares', () => sharesOf(state, programs));
   return sharesOf(state, programs);
 }
