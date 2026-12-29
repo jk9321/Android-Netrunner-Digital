@@ -258,8 +258,8 @@ function iceWithout(state: GameState, gone: readonly CardInstance[], viewer: Sid
   });
 }
 
-/** One group's two payments for the same thing: by itself (`own`), and by what the ice's price moves by in its side's favour (`ice`). */
-type IcePart = { own: number; ice: number };
+/** One group's two payments for the same thing: by itself (`own`), and by what the ice's price moves by in its side's favour (`ice`, at least 0; asked only where it can matter: it prices all the ice again). */
+type IcePart = { own: number; ice: () => number };
 /**
  * One side's groups that act on ice, each paid by itself and by the ice's price: its cards acting on ice (onIceCards, `own` their
  * entries), then the Runner's icebreakers (`own` their cover for the ice rezzed already). Strength and rez costs matter to the
@@ -268,17 +268,20 @@ type IcePart = { own: number; ice: number };
  */
 function onIceParts(state: GameState, side: SideCode, viewer: SideCode, but?: CardInstance, priced?: IcePrices): IcePart[] {
   const stays = (c: CardInstance) => c.instanceId !== but?.instanceId;
-  const acting = onIceCards(state, side).filter(stays), breakers = side === 'runner' && viewer === 'runner' ? breakersOnIce(state).filter(stays) : [];
+  const acting = onIceCards(state, side).filter(stays), breakers = side === 'runner' ? breakersOnIce(state).filter(stays) : [];
   const groups: [CardInstance[], () => number][] = [
     [acting, () => acting.reduce((n, c) => n + ownOnIce(state, c, viewer), 0)],
-    [breakers, () => rezzedCover(state, state.runner.rig.programs.filter(stays))],
+    [breakers, () => rezzedCover(state, but ? state.runner.rig.programs.filter(stays) : state.runner.rig.programs)],
   ];
   let gone = but ? [but] : [];
   return groups.filter(([cards]) => cards.length).map(([cards, own]) => {
     const before = gone;
-    gone = [...gone, ...cards];
-    const moved = iceWithout(state, gone, viewer) - iceWithout(state, before, viewer, before.length ? undefined : priced);
-    return { own: own(), ice: Math.max(0, side === 'runner' ? moved : -moved) };
+    const after = (gone = [...gone, ...cards]);
+    const ice = () => {
+      const moved = iceWithout(state, after, viewer) - iceWithout(state, before, viewer, before.length ? undefined : priced);
+      return Math.max(0, side === 'runner' ? moved : -moved);
+    };
+    return { own: own(), ice };
   });
 }
 
@@ -291,13 +294,13 @@ function onIceParts(state: GameState, side: SideCode, viewer: SideCode, but?: Ca
  * What losing a Runner card costs past its entry: heldRelief; a breaker, past its cover: breakerRelief.
  */
 export function paidOnIce(state: GameState, viewer: SideCode, priced?: IcePrices): number {
-  const paid = (side: SideCode) => onIceParts(state, side, viewer, undefined, priced).reduce((n, p) => n + Math.min(p.own, p.ice), 0);
+  const paid = (side: SideCode) => onIceParts(state, side, viewer, undefined, priced).reduce((n, p) => n + (p.own <= 0 ? p.own : Math.min(p.own, p.ice())), 0);
   return paid('runner') - paid('corp');
 }
 
 /** What the board loses past its own entry, or past the cover lost with it, when `card`, a Runner card acting on ice or a breaker, leaves: the larger of the two payments of each group (paidOnIce) with it and without it. */
 function onIceRelief(state: GameState, card: CardInstance, viewer: SideCode): number {
-  const worth = (but?: CardInstance) => onIceParts(state, 'runner', viewer, but).reduce((n, p) => n + Math.max(p.own, p.ice), 0);
+  const worth = (but?: CardInstance) => onIceParts(state, 'runner', viewer, but).reduce((n, p) => n + Math.max(p.own, p.ice()), 0);
   const programs = state.runner.rig.programs;
   const own = CARDS[card.cardCode]?.onIce ? ownOnIce(state, card, viewer) : rezzedCover(state, programs) - rezzedCover(state, programs.filter(c => c.instanceId !== card.instanceId));
   return worth() - worth(card) - own;
@@ -324,7 +327,7 @@ export function heldRelief(state: GameState, card: CardInstance, held: number): 
  * any other card. The walk's price of a breaker lost (walkWorth.ts lostCardPrice) is the rig-wide trashedCardCost, without it.
  */
 export function breakerRelief(state: GameState, card: CardInstance): number {
-  return (runnerFrame() ? 'runner' : 'corp') === 'runner' && breakersOnIce(state).some(c => c.instanceId === card.instanceId) ? onIceRelief(state, card, runnerFrame() ? 'runner' : 'corp') : 0;
+  return breakersOnIce(state).some(c => c.instanceId === card.instanceId) ? onIceRelief(state, card, runnerFrame() ? 'runner' : 'corp') : 0;
 }
 
 /**

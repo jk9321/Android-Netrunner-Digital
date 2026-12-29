@@ -1,5 +1,5 @@
 /**
- * R-23's arms on the Standard pool (R-D's ruling, r-d/r23/ruling-1.md): every deal played by srcor (R-515) on both sides, then with
+ * R-23's arms on the Standard pool (R-D's ruling, r-d/r23/ruling-1.md): every deal played by srcor (beta) on both sides, then with
  * the Runner of srcr (the Runner's view paid once) against srcor's Corp, then with srcor's Runner against the Corp of srcc (the Corp's
  * view paid once). One JSON line a deal. `per` deals a pairing, shuffled over the machines; the open lists, or held=1: the pairings
  * with a held-back list, in one total with no list named. Measurement only.
@@ -14,7 +14,7 @@ async function load(at: string): Promise<any> {
   const [core, ai, playout, decks, pool, value] = await Promise.all(['core', 'ai', 'ai/playout', 'data/decks', 'data/testDecks/standardPool', 'ai/valueModel'].map(m => import(`../../${at}/${m}`)));
   return { core, ai, playout, decks, pool, value };
 }
-const beta = await load('srcor'), next: Record<string, any> = { runner: await load('srcr'), corp: await load('srcc') };
+const beta = await load('srcor'), next: Record<string, any> = Object.fromEntries(await Promise.all(arms.map(async w => [w, await load(w === 'runner' ? 'srcr' : 'srcc')])));
 const { core } = beta;
 const back = (d: any) => beta.pool.STANDARD_HELD_BACK.includes(d.id);
 const side = (s: string) => (beta.pool.STANDARD_POOL_DECKS as any[]).filter(d => d.side === s);
@@ -31,7 +31,7 @@ const STOWAWAY = 'Stowaway';
 
 function play(which: 'base' | 'runner' | 'corp', seed: number, corp: any, runner: any) {
   // The build target is kept per game id: no arm reads another's
-  for (const T of [beta, next.runner, next.corp]) T.value.clearBuildTargets();
+  for (const T of [beta, ...Object.values(next)]) T.value.clearBuildTargets();
   const s0 = { ...core.createInitialGameState(beta.decks.deckGameSetup(seed, corp, runner)), stops: { corp: 'ai', runner: 'ai' } };
   const agent = (s: 'corp' | 'runner') => (which === s ? next[s] : beta).ai.createAgent(s, 'normal');
   const g = new beta.playout.GameRunner(s0, { corp: agent('corp'), runner: agent('runner') });

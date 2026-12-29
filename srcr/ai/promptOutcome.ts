@@ -146,7 +146,7 @@ export function walkBoardTerms(state: GameState): number {
 /**
  * RULE-ONE-OWNER, the in-run half: a card an in-run answer's
  * board lost by chance from the grip (byChance: damage, a trash at random) is priced by its owner, the walk's damage
- * mark (runner/walkWorth.ts damageMark, with the clicks the walk's line from that board leaves to draw back): runRest
+ * mark (damageClock.ts damageMark, with the clicks the walk's line from that board leaves to draw back): runRest
  * takes the count as `lost`. Dropped for those cards: the board's count and clock (walkBoardTerms reads `board`, the
  * answer's board with them still held) and their 0.5 x keep (the hand terms read the same board).
  */

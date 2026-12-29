@@ -5,9 +5,10 @@ import { iceCost, rezzableAside } from './iceCosts';
 import { openedIce } from './keptInstall';
 import { asRezzed, runnerTurnToBegin } from './subroutineCosts';
 import { findInstalledCorpCard, isAdvanceable } from '../core/engine/helpers';
+import { breakerScript } from '../core/engine/ice';
 import { CARDS, runnerTurnStartCountersOf } from './cards';
 import { RATES, StealPrice, freezeAsked, guardLoop, logValue, memo, stolenAgendaCost, turnsLeft } from './valueModel';
-import { advanceTempo, archivedAgendaLoss, corpCardValue } from './evaluate';
+import { advanceTempo, archivedAgendaLoss, corpCardValue, rezzedCover } from './evaluate';
 import { corpKeepValue, runnerCardValue } from './cardValues';
 import { centralAccess, encounterShare, runRate } from './accessRisk';
 import { freeRezTargets } from './freeRez';
@@ -232,7 +233,13 @@ function onIceCards(state: GameState, side: SideCode): CardInstance[] {
   const lists = side === 'runner' ? [programs, hardware, resources] : Object.values(state.corp.servers).map(s => s.root);
   return lists.flatMap(list => list.filter(c => CARDS[c.cardCode]?.onIce && (side === 'runner' || c.isRezzed)));
 }
-/** What such a card's own entry pays on the board (evaluate.ts addRigCard, corpCardValue). */
+/**
+ * The Runner's installed icebreakers, whose cover for the ice rezzed already (evaluate.ts rezzedCover) is paid by that ice's price
+ * as well, where `viewer`'s board takes the second payment back: the Corp's. None on the Runner's own board, which still pays both.
+ */
+const breakersOnIce = (state: GameState, viewer: SideCode): CardInstance[] =>
+  viewer === 'corp' ? state.runner.rig.programs.filter(c => breakerScript(c) && !CARDS[c.cardCode]?.onIce) : [];
+/** What the entry of a card acting on ice pays on the board (evaluate.ts addRigCard, corpCardValue). */
 const ownOnIce = (state: GameState, card: CardInstance, viewer: SideCode): number =>
   cardDef(card).side_code === 'corp' ? corpCardValue(card, state, viewer) : RATES.rigCardScale * runnerCardValue(card.cardCode, state, card);
 
@@ -243,7 +250,7 @@ type IcePrices = ReadonlyMap<string, number>;
 function iceWithout(state: GameState, gone: readonly CardInstance[], viewer: SideCode, priced?: IcePrices): number {
   const total = (board: GameState) => Object.values(board.corp.servers).reduce((n, s) => s.ice.reduce((m, c) => m + (board === state && priced?.get(c.instanceId) || iceWorth(board, c, viewer)), n), 0);
   if (!gone.length) return total(state);
-  return memo(state, `iceWithout:${gone.map(c => c.instanceId).join()}:${viewer}`, () => {
+  return memo(state, `iceWithout:${gone.map(c => c.instanceId).sort().join()}:${viewer}`, () => {
     const stays = (c: CardInstance) => !gone.some(x => x.instanceId === c.instanceId);
     const rig = state.runner.rig;
     const board: GameState = {
@@ -255,37 +262,49 @@ function iceWithout(state: GameState, gone: readonly CardInstance[], viewer: Sid
   });
 }
 
+/** One group's two payments for the same thing: by itself (`own`), and by what the ice's price moves by in its side's favour (`ice`). */
+type IcePart = { own: number; ice: number };
 /**
- * What one side's cards acting on ice (onIceCards) pay by their entries (`entries`) and by what the ice's price moves by in
- * their owner's favour (`ice`); `but`: with that one of them gone already.
+ * One side's groups that act on ice, each paid by itself and by the ice's price: its cards acting on ice (onIceCards, `own` their
+ * entries), then the Runner's icebreakers (breakersOnIce, `own` their cover for the ice rezzed already). Strength and rez costs matter to the
+ * ice's price through the breakers, so the acting cards' `ice` is read beside the breakers and the breakers' without them.
+ * `but`: with that one card gone already.
  */
-function onIceParts(state: GameState, side: SideCode, viewer: SideCode, but?: CardInstance, priced?: IcePrices): { entries: number; ice: number } {
-  const cards = onIceCards(state, side);
-  const kept = cards.filter(c => c.instanceId !== but?.instanceId);
-  if (!kept.length) return { entries: 0, ice: 0 };
-  const moved = iceWithout(state, cards, viewer) - iceWithout(state, but ? [but] : [], viewer, but ? undefined : priced);
-  return { entries: kept.reduce((n, c) => n + ownOnIce(state, c, viewer), 0), ice: Math.max(0, side === 'runner' ? moved : -moved) };
+function onIceParts(state: GameState, side: SideCode, viewer: SideCode, but?: CardInstance, priced?: IcePrices): IcePart[] {
+  const stays = (c: CardInstance) => c.instanceId !== but?.instanceId;
+  const acting = onIceCards(state, side).filter(stays), breakers = side === 'runner' ? breakersOnIce(state, viewer).filter(stays) : [];
+  const groups: [CardInstance[], () => number][] = [
+    [acting, () => acting.reduce((n, c) => n + ownOnIce(state, c, viewer), 0)],
+    [breakers, () => rezzedCover(state, state.runner.rig.programs.filter(stays))],
+  ];
+  let gone = but ? [but] : [];
+  return groups.filter(([cards]) => cards.length).map(([cards, own]) => {
+    const before = gone;
+    gone = [...gone, ...cards];
+    const moved = iceWithout(state, gone, viewer) - iceWithout(state, before, viewer, before.length ? undefined : priced);
+    return { own: own(), ice: Math.max(0, side === 'runner' ? moved : -moved) };
+  });
 }
 
 /**
  * The part of the installed ice's price (iceWorth, as `viewer` has it) that the entries of the cards acting on ice (CardAI
- * onIce) pay already, taken back once: together one side's cards are worth the larger of their entries and what they do to
- * the ice, never both. What the Runner's cards take off the ice is added again, what the Corp's add to it is taken off. One
- * of the ice's terms (evaluate.ts corpBoardValue), so an in-run answer leaves both out (promptOutcome.ts walkBoardTerms).
- * What losing a Runner card costs past its entry: heldRelief.
+ * onIce) and the breakers' cover for rezzed ice pay already, taken back once: each group (onIceParts) is worth the larger of
+ * what it is paid for itself and what it does to the ice, never both; the cover for ice still to come stands beside. What the
+ * Runner's cards take off the ice is added again, what the Corp's add to it is taken off. One of the ice's terms (evaluate.ts
+ * corpBoardValue), so an in-run answer leaves both out (promptOutcome.ts walkBoardTerms).
+ * What losing a Runner card costs past its entry: heldRelief; a breaker, past its cover: breakerRelief.
  */
 export function paidOnIce(state: GameState, viewer: SideCode, priced?: IcePrices): number {
-  const paid = (side: SideCode) => {
-    const { entries, ice } = onIceParts(state, side, viewer, undefined, priced);
-    return Math.min(entries, ice);
-  };
+  const paid = (side: SideCode) => onIceParts(state, side, viewer, undefined, priced).reduce((n, p) => n + Math.min(p.own, p.ice), 0);
   return paid('runner') - paid('corp');
 }
 
-/** What the board loses past its own entry when `card`, a Runner card acting on ice, leaves: the larger of the two (paidOnIce) with it and without it. */
+/** What the board loses past its own entry, or past the cover lost with it, when `card`, a Runner card acting on ice or a breaker, leaves: the larger of the two payments of each group (paidOnIce) with it and without it. */
 function onIceRelief(state: GameState, card: CardInstance, viewer: SideCode): number {
-  const larger = (p: { entries: number; ice: number }) => Math.max(p.entries, p.ice);
-  return larger(onIceParts(state, 'runner', viewer)) - larger(onIceParts(state, 'runner', viewer, card)) - ownOnIce(state, card, viewer);
+  const worth = (but?: CardInstance) => onIceParts(state, 'runner', viewer, but).reduce((n, p) => n + Math.max(p.own, p.ice), 0);
+  const programs = state.runner.rig.programs;
+  const own = CARDS[card.cardCode]?.onIce ? ownOnIce(state, card, viewer) : rezzedCover(state, programs) - rezzedCover(state, programs.filter(c => c.instanceId !== card.instanceId));
+  return worth() - worth(card) - own;
 }
 
 /**
@@ -294,13 +313,23 @@ function onIceRelief(state: GameState, card: CardInstance, viewer: SideCode): nu
  *   being 0 there. A run that spends counters gives back the difference. 0 off rezzed ice (the entry pays there).
  * - a card whose entry prices what it does to ice (CardAI onIce): what the board loses past that entry (onIceRelief), below 0
  *   where another such card saves the same credits.
- * 0 for any other card.
+ * 0 for any other card; an icebreaker's is breakerRelief.
  */
 export function heldRelief(state: GameState, card: CardInstance, held: number): number {
   if (CARDS[card.cardCode]?.onIce) return onIceRelief(state, card, runnerFrame() ? 'runner' : 'corp');
   if (!card.hostedOnId || !opensHost(card.cardCode)) return 0;
   const host = findInstalledCorpCard(state, card.hostedOnId)?.card;
   return host?.isRezzed ? memo(state, `heldRelief:${card.instanceId}:${held}`, () => trojanRelief(state, card, host, held)) : 0;
+}
+
+/**
+ * What the board loses past the coverage lost with an installed icebreaker (evaluate.ts coverageLost) when it leaves: the ice's
+ * price rises by more than its cover for that ice (onIceRelief), below 0 where another breaker saves the same credits; 0 for
+ * any other card and in the Runner's view (breakersOnIce). The walk's price of a breaker lost (walkWorth.ts lostCardPrice) is the rig-wide trashedCardCost, without it.
+ */
+export function breakerRelief(state: GameState, card: CardInstance): number {
+  const viewer = runnerFrame() ? 'runner' : 'corp';
+  return breakersOnIce(state, viewer).some(c => c.instanceId === card.instanceId) ? onIceRelief(state, card, viewer) : 0;
 }
 
 /**

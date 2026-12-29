@@ -17,7 +17,7 @@ import { loweringSpent } from './iceTrash';
 import { serverApproachTolls } from './walk/tolls';
 import { smallestMixes } from './walk/trashMix';
 import { K } from './params';
-import { approachFacts, BLOCK, BLOCKED, botulusBreaks, cheaper, clickBreaks, encounterSubs, fitsIce, type IcePrice, meets, onceFree, plannedSubroutines, runClick, runFactsOf, selfBreakCredits, spendCost, subroutineBlocks, tagCost, tankDamage, tankOf, total } from './subroutineCosts';
+import { approachFacts, BLOCK, BLOCKED, botulusBreaks, cheaper, clickBreaks, encounterSubs, fitsIce, type IcePrice, meets, onceFree, ownRun, plannedSubroutines, runClick, runFactsOf, selfBreakCredits, spendCost, subroutineBlocks, tagCost, tankDamage, tankOf, total } from './subroutineCosts';
 import { bestBreakPlan, breakPlans, breakRoom, runBudget } from './breakPlans';
 import type { RunOptions } from './runs';
 
@@ -94,36 +94,48 @@ function poolDamages(state: GameState, ice: CardInstance): number[] {
 /**
  * The damage risk of the unknown unrezzed ice on one route, together: each is an independent draw from the unseen pool
  * (poolDamages; drawn with replacement, a stated approximation), the damages summed over the route and priced once by
- * damageWorth, so two unknown ice against a small grip read the flatline their sum risks where one by one they did not.
- * `taken`: the damage the Runner already takes from the known ice on the same route (its tanks), which comes off the
- * grip first. Read by every Runner-view run price of unknown ice: the walk's outside price, runRestWorth and the Corp's
- * steal gate (unknownRoutePrice). Memoed per state by the number of ice and `taken`.
+ * `cost`, so two unknown ice against a small grip read the flatline their sum risks where one by one they did not.
+ * `cost(t)`: what the Runner's cards cost with `t` damage from this ice on top of what the way takes already. The risk is
+ * what `t` adds, so the clicks that draw cards back are counted once for the whole way. Read by every Runner-view run
+ * price of unknown ice: the walk's end price (walkWorth.ts endParts), runRestWorth and the Corp's steal gate
+ * (unknownRoutePrice).
  */
-export function unrezzedRouteRisk(state: GameState, ices: CardInstance[], taken = 0): number {
-  if (ices.length === 0) return 0;
-  const damages = poolDamages(state, ices[0]);
-  if (damages.length === 0) return 0;
-  return memo(state, `unrezzedRouteRisk:${ices.length}:${taken}`, () => {
+export function unrezzedRouteRisk(state: GameState, ices: CardInstance[], cost: (t: number) => number): number {
+  const before = cost(0);
+  return overUnseen(state, ices, t => (t > 0 ? cost(t) - before : 0));
+}
+/**
+ * `worth` averaged over the damage the unknown unrezzed ice on one route may do (routeDamages): the one loop over those
+ * chances, for their price (unrezzedRouteRisk) and for the breach behind them, read at the grip they leave (walkWorth.ts
+ * endParts, runRestWorth). With none that does damage it is `worth(0)` itself.
+ */
+export function overUnseen(state: GameState, ices: CardInstance[], worth: (t: number) => number): number {
+  const route = routeDamages(state, ices);
+  if (route.size === 1 && route.has(0)) return worth(0);
+  let sum = 0;
+  for (const [t, p] of route) sum += p * worth(t);
+  return sum;
+}
+/** The chance of each total damage from the unknown unrezzed ice on one route (overUnseen). Memoed per state by the number of ice. */
+function routeDamages(state: GameState, ices: CardInstance[]): Map<number, number> {
+  const none = new Map<number, number>([[0, 1]]);
+  if (ices.length === 0) return none;
+  return memo(state, `routeDamages:${ices.length}`, () => {
+    const damages = poolDamages(state, ices[0]);
+    if (damages.length === 0) return none;
     const one = new Map<number, number>();
     for (const d of damages) one.set(d, (one.get(d) ?? 0) + 1 / damages.length);
-    let route = new Map<number, number>([[0, 1]]);
+    let route = none;
     for (let k = 0; k < ices.length; k++) {
       const next = new Map<number, number>();
       for (const [t, p] of route) for (const [d, q] of one) next.set(t + d, (next.get(t + d) ?? 0) + p * q);
       route = next;
     }
-    const grip = Math.max(0, state.runner.grip.length - taken);
-    let risk = 0;
-    for (const [t, p] of route) if (t > 0) risk += p * damageWorth(state, t, false, grip, true);
-    return risk;
+    return route;
   });
 }
-/**
- * The Runner's price of the unknown unrezzed ice on one route: icePrice's credit guess for each, and in its value their
- * damage risk together (unrezzedRouteRisk, after `taken` from the known ice). Read by the walk's outside price
- * (walkWorth.ts outsidePrice) and the Corp's stealOdds gate (effectValues.ts seenWayIn, the Runner's view).
- */
-export function unknownRoutePrice(state: GameState, ices: CardInstance[], taken = 0): IcePrice {
+/** The unknown unrezzed ice on one route at icePrice's guess for each, their damage risk apart (unrezzedRouteRisk). */
+export function unknownIcePrice(state: GameState, ices: CardInstance[]): IcePrice {
   let credits = 0;
   let value = 0;
   for (const ice of ices) {
@@ -131,7 +143,17 @@ export function unknownRoutePrice(state: GameState, ices: CardInstance[], taken 
     credits += price.credits;
     value += price.value;
   }
-  return { credits, value: value + unrezzedRouteRisk(state, ices, taken) };
+  return { credits, value };
+}
+/**
+ * The Runner's price of the unknown unrezzed ice on one route, for a reader with no line: icePrice's credit guess for
+ * each, and in its value their damage risk together after `taken` from the known ice, with the draws the known ice's
+ * damage reads (ownRun). Read by the Corp's stealOdds gate (effectValues.ts seenWayIn, the Runner's view).
+ */
+export function unknownRoutePrice(state: GameState, ices: CardInstance[], taken = 0): IcePrice {
+  const { credits, value } = unknownIcePrice(state, ices);
+  const cost = (t: number) => (taken + t > 0 ? damageWorth(state, taken + t, ownRun(state), undefined, true) : 0);
+  return { credits, value: value + unrezzedRouteRisk(state, ices, cost) };
 }
 /** Estimated cost to get past one piece of ice, as the Runner sees it: icePrice's credits and value together. */
 export function iceCost(state: GameState, ice: CardInstance): number {
@@ -169,20 +191,24 @@ function keptPrice(state: GameState, ice: CardInstance, kept: { cost: number; la
   const ways = breakWays(state, ice, subs.length, funhouse);
   const plan = ways.some(w => w.plan);
   const noDamage = ways.map((w): IcePrice => ({ credits: w.credits, value: w.value })).reduce(cheaper, BLOCKED);
-  // Under a break limit, part broken and the rest let through is a tank of the rest (its damage the rest's)
+  // Under a break limit, the ice's or the breaker's, part broken and the rest let through is a tank of the rest (its damage the rest's)
   const through = plan ? tank : cheaper(tank, limitedBreak(state, ice, kept, funhouse));
   const best = cheaper(through, noDamage);
   return best === through && (through.damage ?? 0) > 0 && total(noDamage) < BLOCK ? { ...through, noDamage } : best;
 }
+/** The subroutines of `ice` the installed breaker `b` may break in one encounter: the ice's limit (breakRoom) and, on its host, its own (runFacts.breaker.breaksPerEncounter: Slap Vandal's 1). */
+const roomOf = (state: GameState, ice: CardInstance, b: CardInstance): number =>
+  Math.min(breakRoom(state, ice, b), b.hostedOnId === ice.instanceId ? (runFactsOf(b.cardCode)?.breaker?.breaksPerEncounter ?? Infinity) : Infinity);
 /**
- * The way past an ice whose break limit (breakableTogether: Unsmiling Tsarevna's 1, Hammer's 1 but for killers)
- * stops every breaker short of all of `kept` (dearest first): the dearest the best breaker may break, broken, and the rest
- * let through at their subroutine price, in printed order (tankDamage; BLOCK where one ends the run or the damage is more
- * than the grip). BLOCKED where no limit is the reason (no breaker at all, or one that breaks none).
+ * The way past an ice that a break limit keeps the breakers from breaking all of `kept` of (dearest first): the ice's
+ * (breakableTogether: Unsmiling Tsarevna's 1, Hammer's 1 but for killers) or a breaker's own (roomOf). The dearest the
+ * roomiest limited breaker may break, broken, and the rest let through at their subroutine price, in printed order
+ * (tankDamage; BLOCK where one ends the run or the damage is more than the grip). BLOCKED where no limit is the reason (no
+ * breaker at all, or one that breaks none). Asked only where no plan breaks them all.
  */
 function limitedBreak(state: GameState, ice: CardInstance, kept: { cost: number; label: string; i: number }[], funhouse: number): IcePrice {
-  const room = Math.max(0, ...installedIcebreakers(state).map(b => breakRoom(state, ice, b)));
-  if (room <= 0 || room >= kept.length) return BLOCKED;
+  const room = Math.max(0, ...installedIcebreakers(state).map(b => roomOf(state, ice, b)).filter(n => n < kept.length));
+  if (room <= 0) return BLOCKED;
   const plan = bestBreakPlan(state, ice, room);
   if (!plan) return BLOCKED;
   const rest = kept.slice(room);

@@ -341,7 +341,7 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   if (typeof q === 'string') return { worth: -Infinity, reaches: false, first: null, line: [], end: null, rig: [], plans: {}, refused: q };
   const rig = q.rig.map(c => c.instanceId);
   const own = opts.worth;
-  const outside = own ? { credits: 0, lost: 0, waste: 0 } : outsidePrice(state, q, options);
+  const outside = own ? { credits: 0, lost: 0, waste: 0, unknown: [], share: 1 } : outsidePrice(state, q, options);
   const start = startOf(state, server, q, outside);
   // One question's memos: the end boards' worths, shared by the search and the line pass,
   // and the breach's worth by the fields it reads (walkWorth.ts endParts, BreachMemo). Each is a number of the question's
