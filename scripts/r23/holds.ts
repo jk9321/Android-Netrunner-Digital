@@ -52,7 +52,9 @@ function play(s0: any, side: 'runner' | 'corp', n: string, from: any, v: number)
   return { r: r1 - r0, c: c1 - c0, dead: +(x.winner === 'corp' && x.corp.score < 7), win: x.winner ?? '', used, cr: [x.runner.credits, x.corp.credits], ...(v ? {} : { moves }) };
 }
 const punisher = (c: any) => { const e = CARDS[c.cardCode ?? c]; return C.getCardDefinition(c.cardCode ?? c).type_code === 'operation' && !!e && (e.tagUse !== undefined || !!e.corpTurnDamage || e.damageAtOnce !== undefined); };
-const titles = new Set(Object.keys(CARDS).filter(k => { try { return punisher(k); } catch { return false; } }).map(k => C.getCardDefinition(k).title));
+// The Corp lists played: those with a tag punisher the Corp plays from HQ (`punisher` also names the damage operations, for the list of cards given up)
+const tagCard = (k: string) => CARDS[k]?.tagUse?.from === 'hq' && CARDS[k].tagUse.clock !== false && punisher(k);
+const titles = new Set(Object.keys(CARDS).filter(k => { try { return tagCard(k); } catch { return false; } }).map(k => C.getCardDefinition(k).title));
 for (let i = corps.length - 1; i >= 0; i--) if (!Object.keys(corps[i].cards).some(t => titles.has(t))) corps.splice(i, 1);
 const jobs = Array.from({ length: per }, (_, i) => i).flatMap(i => runners.flatMap((runner: any, ri: number) => corps.map((corp: any, ci: number) => ({ runner, corp, seed: from + i * 10000 + ri * 100 + ci })))).flatMap((d: any) => fixes.map(fx => ({ ...d, fx }))).filter((_: any, i: number) => i % of === k);
 for (const { runner, corp, seed, fx } of jobs) {
