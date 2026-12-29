@@ -200,7 +200,7 @@ describe('W1 commit 3: the hidden-information tests through the play path (M8, M
       expect(met).toMatchObject({ id: known, rezzed: false, rezCost: 3, inS: false, corpMay: true, liability: false });
       expect(met.subs.length).toBeGreaterThan(0);
       expect(q.unrezzed).toEqual([]);
-      expect(outsidePrice(s, q, {})).toEqual({ credits: 0, lost: 0, waste: 0 });
+      expect(outsidePrice(s, q, {})).toEqual({ credits: 0, lost: 0, waste: 0, unknown: [], share: 1 });
     });
   });
 });

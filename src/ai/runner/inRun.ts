@@ -5,7 +5,7 @@ import { runRestWorth, type RunOptions, type RunnerMemory } from '../runs';
 import { CARDS } from '../cards';
 import { runLine } from './runLine';
 import { approachAhead, beginCard } from './walkView';
-import { damageMark } from './walkWorth';
+import { damageMark } from '../damageClock';
 import { translate, type LineAt } from './walkTranslate';
 import { type HeldInstall, heldInstallAnswer, plannedFetch, runInstall } from './runInstall';
 import { gripInstaller, gripUseSpent, keptCards } from '../keptInstall';

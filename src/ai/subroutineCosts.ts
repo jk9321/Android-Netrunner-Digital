@@ -162,7 +162,7 @@ export function subroutineCost(state: GameState, label: string, host?: CardInsta
  * damageWorth's draw-back input, whether the run is under way or being chosen (the clicks it
  * will have left after the run's own click; drawBackClicks). The Corp's view of the same subroutine leaves it off.
  */
-const ownRun = (state: GameState): boolean => state.activePlayer === 'runner' && actingSide() === 'runner';
+export const ownRun = (state: GameState): boolean => state.activePlayer === 'runner' && actingSide() === 'runner';
 /** The prices' damage test (`n > grip`, 10.4.4): below it damageWorth is finite (a flatline is flatlineWorth, not BLOCK). */
 const lethal = (state: GameState, n: number) => n > state.runner.grip.length;
 const never = () => false;

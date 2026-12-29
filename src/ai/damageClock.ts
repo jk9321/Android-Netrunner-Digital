@@ -116,6 +116,34 @@ export function damageWorth(state: GameState, n: number, drawBack = false, grip 
 }
 
 /**
+ * The asked board as the end board's prices read it once the line is played (one copy per board, on its memo).
+ * The draw-back (5.2.7c: a click draws a card) reads the clicks the line leaves, at most one a card the stack holds;
+ * a counter kept is priced without this encounter's and run's boosts, which expire with them (3.9.5b and c, 10.3.1b:
+ * else Botulus's counter reads the breaker as boosted). A line that lands on `landed` carries its successful run in
+ * runsThisTurn, as the end board's record does (read.ts), so the Corp's "successful run during their last turn" cards
+ * (ranSuccessfully) read open on its prices and closed on a line that doesn't land.
+ */
+export function drawBackBoard(state: GameState, clicks: number, landed?: string): GameState {
+  const at = Math.max(0, Math.min(clicks, state.runner.stack.length)) + (state.activeRun ? 0 : 1);
+  const record = landed !== undefined && !state.runsThisTurn.some(r => r.successful);
+  if (at === state.runner.clicks && !record) return state;
+  return memo(state, `walkDrawBack:${at}${record ? `|${landed}` : ''}`, () => ({
+    ...state,
+    ...(record ? { runsThisTurn: [...(state.activeRun ? state.runsThisTurn.slice(0, -1) : state.runsThisTurn), { server: landed, successful: true }] } : {}),
+    runner: { ...state.runner, clicks: at },
+  }));
+}
+/**
+ * The walk's damage mark, the one owner of a grip card lost to damage or by chance in the run under way:
+ * `cards` lost on the line and `lost` before it (promptOutcome.ts walkDamage; still counted in the grip the damage lands on),
+ * drawn back with the clicks the line leaves (`clicks`, drawBackBoard).
+ */
+export function damageMark(state: GameState, cards: number, clicks: number, lost = 0, landed?: string): number {
+  const n = cards + lost;
+  return n > 0 ? damageWorth(drawBackBoard(state, clicks, landed), n, state.activePlayer === 'runner', state.runner.grip.length + lost, true) : 0;
+}
+
+/**
  * The grip that will stand against the Corp's damage on its turn: at most the hand size limit (the rest is discarded
  * first). On the Runner's own turn, outside a run,
  * each click left can draw a card back, so a card played now isn't a card less against the next Corp turn yet.
