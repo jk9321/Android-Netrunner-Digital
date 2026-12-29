@@ -1071,7 +1071,35 @@ export function handCount(state: GameState, side: SideCode, viewer: SideCode): n
   // The money operation moneyReach puts on the Corp's credit slide is worth its credits there, not
   // a card in HQ as well (held, Hedge Fund was counted twice and playing it scored below a click for a credit)
   const reached = side === 'corp' && viewer === 'corp' && reachCard(state) ? 1 : 0;
+  // A held tag punisher keeps its place here beside its threat on the tag clock (threatSteps): the count is the same for any
+  // card kept, and an end-of-turn discard weighs the cards by it, their keep and the clocks
   return handValue(hand.length - reached, player.handSizeLimit, viewer);
+}
+
+/**
+ * What each tag punisher in HQ adds to the Corp's own tag clock (tagsWorth) while the Runner is tagged, by instance: the
+ * largest alone first, each next one on top of those before it (a second Retribution adds less than the first), so the steps
+ * add up to what the clock pays for them all. The use it is priced by there is the one its own price is made of, so
+ * ownHandValue gives the smaller of the two back. A damage operation is no such double: the damage clock pays the kill
+ * alone, not the cards the Runner loses. Only in the Corp's own decisions: the Runner doesn't see HQ.
+ */
+export function threatSteps(state: GameState): ReadonlyMap<string, number> {
+  const punishes = (c: CardInstance) => tagPunisher(c, 'corp', state);
+  if (runnerFrame() || state.runner.tags <= 0 || !state.corp.hq.some(punishes)) return new Map();
+  return memo(state, 'threatSteps', () => {
+    const held = state.corp.hq.filter(punishes), rest = state.corp.hq.filter(c => !punishes(c));
+    const clock = (cards: readonly CardInstance[]) => tagsWorth({ ...state, corp: { ...state.corp, hq: [...rest, ...cards] } }, 'corp');
+    const none = clock([]);
+    const order = held.map(card => ({ card, alone: clock([card]) })).sort((a, b) => b.alone - a.alone);
+    const steps = new Map<string, number>();
+    let was = none;
+    order.forEach(({ card, alone }, i) => {
+      const now = i === 0 ? alone : clock(order.slice(0, i + 1).map(o => o.card));
+      steps.set(card.instanceId, Math.max(0, now - was));
+      was = now;
+    });
+    return steps;
+  });
 }
 
 /**
