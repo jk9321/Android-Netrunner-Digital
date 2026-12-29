@@ -19,11 +19,11 @@ import { deckGameSetup } from '../src/data/decks';
  * and what the ice's own price moves by, never both (evaluate.ts paidOnIce). "Each piece of ice gets -1 strength" (The
  * Tungsten Tailor), "Each installed non-AI icebreaker gets +2 strength" (K2CP Turbine), "Host ice gets -2 strength. Each
  * other piece of ice protecting this server gets -1 strength" (Monkeywrench), "The rez cost of each piece of ice is
- * increased by 1" (Fransofia Ward). The Runner's icebreakers are paid the same way: their cover for the ice rezzed already
+ * increased by 1" (Fransofia Ward), and Hush, which takes its host's abilities. The Runner's icebreakers are paid the same way: their cover for the ice rezzed already
  * (rezzedCover) stands beside those entries, and what all of them take off the ice against the sum (paidOnce).
  * Boards: persons' recorded games, the middle one of the Runner's turns from turn 5.
  */
-const TAILOR = '36003', TURBINE = '33090', MONKEYWRENCH = '34006', WARD = '35021';
+const TAILOR = '36003', TURBINE = '33090', MONKEYWRENCH = '34006', WARD = '35021', HUSH = '33071';
 const asked = <T>(s: GameState, side: SideCode, fn: () => T): T => asSide(side, () => inDecision(s, side, fn));
 
 /** The middle Runner turn's board of a recorded game, or the board after its move `move`. */
@@ -63,7 +63,7 @@ function gain(s: GameState, side: SideCode, ...cards: CardInstance[]): number {
 }
 /** What the Runner's cards acting on ice and its icebreakers are worth: each group the larger of what it is paid for itself and what the ice loses to it, the acting cards beside the breakers. */
 function paidOnce(s: GameState, side: SideCode): number {
-  const acting = [...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources].filter(c => [TAILOR, TURBINE, MONKEYWRENCH, WARD].includes(c.cardCode));
+  const acting = [...s.runner.rig.programs, ...s.runner.rig.hardware, ...s.runner.rig.resources].filter(c => [TAILOR, TURBINE, MONKEYWRENCH, WARD, HUSH].includes(c.cardCode));
   const breakers = s.runner.rig.programs.filter(c => breakerScript(c));
   const entries = acting.reduce((n, c) => n + entry(s, c, side), 0), ice = gain(s, side, ...acting);
   const cover = asked(s, side, () => rezzedCover(s, s.runner.rig.programs));
@@ -119,6 +119,32 @@ describe('a card that acts on ice is paid once, at the larger of its entry and w
       }
     }
     expect(Math.max(...gained)).toBeGreaterThan(0);
+  });
+
+  it('Hush on its host: the larger of its entry and what the host loses; nothing is taken back where the host gets dearer', () => {
+    const FUNHOUSE = '30054', BRAN = '30039';
+    // Funhouse loses its toll on encounter; Brân loses the click that breaks a subroutine
+    const onHost = (game: number, code: string) => {
+      const s = structuredClone(midGame(game));
+      const host = { ...createCardInstance(s, code), isRezzed: true, runnerKnows: true };
+      s.corp.servers.hq.ice.push(host);
+      const { s: on, cards: [card] } = withCards(s, HUSH);
+      card.hostedOnId = host.instanceId;
+      return { s, on, card };
+    };
+    let most = 0;
+    for (const game of [136, 142, 146]) {
+      for (const side of ['runner', 'corp'] as const) {
+        const { s, on, card } = onHost(game, FUNHOUSE);
+        const gained = gain(on, side, card), worth = paidOnce(on, side) - paidOnce(s, side), adds = forRunner(on, side) - forRunner(s, side);
+        most = Math.max(most, gained);
+        expect(Math.abs(adds - worth), `#${game} ${side}: adds ${adds}, worth ${worth}`).toBeLessThan(P(K.click));
+        const dearer = onHost(game, BRAN), taken = (b: GameState) => asked(b, side, () => paidOnIce(b, side));
+        expect(gain(dearer.on, side, dearer.card), `#${game} ${side}`).toBeLessThan(0);
+        expect(taken(dearer.on), `#${game} ${side}`).toBeCloseTo(taken(dearer.s), 6);
+      }
+    }
+    expect(most).toBeGreaterThan(0.5);
   });
 
   it('two at once are worth the larger of both entries and what the ice loses to both, and losing one is the step between', () => {

@@ -102,6 +102,7 @@ export const PARHELION: Record<string, CardAI> = {
   '33070': { takesFromRd: true, synergy: { gives: { breakers: 1, draw: 0.5 } } },
   // Hush
   '33071': {
+    onIce: true,
     synergy: { gives: { breakers: 0.5, denial: 0.5 } },
     value: { rig: 1.5 },
     // Its host loses all but its printed subroutines (Starlit Knight's gain, a rez or encounter rider)
