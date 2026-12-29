@@ -19,7 +19,7 @@ import { corpInstallCost } from '../core/engine/actions/install';
 import { corpInstallOptions } from '../core/scripts/effects';
 import { hasKeyword } from '../core/scripts/cardHelpers';
 import { chainStats, installChainAudit, runTermStats, runnerOtherKinds } from './stepCounts';
-import { ArrivalHow, answerNames, arrivalHow, freeRezSaving, hand, scoreOutcome, seenArrivals, simulate, withHand } from './promptOutcome';
+import { ArrivalHow, answerNames, arrivalHow, discardQuestion, freeRezSaving, hand, scoreOutcome, seenArrivals, simulate, withHand } from './promptOutcome';
 import { answerBoard, answerPrompt, optionOf, promptAnswers } from './prompts';
 
 /**
@@ -27,11 +27,15 @@ import { answerBoard, answerPrompt, optionOf, promptAnswers } from './prompts';
  * nested under it (each answer scored inside a chain counts 1), carried as an argument, never a module counter. Past it,
  * every answer of that prompt is scored at one step (`oneStep`), and a card one step leaves set aside is priced as held
  * (scoreAnswer): a bound on work never decides a pick between answers. `used`: what the prompt's chains scored.
+ * A discard to hand size is first built card by card on a new budget (`byCard`, prompts.ts greedyDiscard); past that too,
+ * every question it opens is declined (declinedEnd), so all its answers are still read at one point of the turn.
  */
 export interface ChainWork {
   left: number;
   used: number;
   readonly oneStep: boolean;
+  /** A discard whose answers' chains passed the budget together: it is built one card at a time. */
+  readonly byCard?: boolean;
   /** Set on refuseOverrun's own work: scoreAnswer only counts an answer, and a chain ends at its first question. */
   readonly counting?: boolean;
 }
@@ -55,15 +59,19 @@ const sourceOf = (state: GameState) => {
   const p = activePrompt(state);
   return p && 'source' in p ? `${p.source.cardCode}:${p.source.step ?? ''}` : (p?.kind ?? '-');
 };
-/** Runs `fn` as the scoring of one answered prompt on `state`, with a new budget; past it, again at one step (counted). */
-export function withChainWork<T>(state: GameState, fn: (at: ChainAt) => T): T {
-  const work: ChainWork = { left: CHAIN_BUDGET.size, used: 0, oneStep: false };
+/**
+ * Runs `fn` as the scoring of one answered prompt on `state`, with a new budget; past it, a discard to hand size again card
+ * by card with a new one, and then (any other prompt at once) again at one step (counted).
+ */
+export function withChainWork<T>(state: GameState, fn: (at: ChainAt) => T, byCard = false): T {
+  const work: ChainWork = { left: CHAIN_BUDGET.size, used: 0, oneStep: false, byCard };
   try {
     const out = fn({ work, depth: 0 });
     if (chainStats.on && work.used > 0 && chainStats.used.length < 1e6) chainStats.used.push(work.used);
     return out;
   } catch (e) {
     if (!(e instanceof ChainBudgetOut)) throw e;
+    if (!byCard && activePrompt(state)?.kind === 'discard') return withChainWork(state, fn, true);
     if (chainStats.on) bump(chainStats.capped, sourceOf(state));
     return fn({ work: { left: Infinity, used: 0, oneStep: true }, depth: 0 });
   }
@@ -164,6 +172,8 @@ const followsUse = (code: string): boolean => dividendsOf(code) > 0 || !!CARDS[c
  * Domain's and Mutual Favor's install of the card they found, Muse's host step). Up to 3 follow-ups, each answered
  * inside the chain's work (ChainAt) and in a frame with the seen arrivals so far (`how`; null: the null slot, none
  * kept). The seen set is cut to the cards still in the hand at each step (the stale rule for the chain's own marks).
+ * A discard to hand size, and a question it opened (discardQuestion), are followed through every question of the side until
+ * the turn has passed: an answer that opens one is then read at the same point of the turn as one that opens none.
  * `stop`: why the chain ended (for the set-aside count): 'other' a prompt of another source or side waits (a cut),
  * 'none' no prompt, 'depth' the limit, 'one' one step (past the budget), 'end' the next prompt names no answered card.
  */
@@ -181,19 +191,22 @@ function followChain(
   // The cards the side's own answers named, the first and each followed step's (byChance: a departure no answer named is chance; scoreAnswer's set-aside cards it can take)
   const named = answerNames(prompt, action);
   const out = (board: GameState, stop: 'other' | 'none' | 'depth' | 'one' | 'end') => ({ board, seen, named, stop });
-  if (at.work.oneStep) return out(after, 'one');
+  const discards = prompt.kind === 'discard' || !!discardQuestion(before, side);
+  if (at.work.oneStep) return out(discards ? declinedEnd(after, side) : after, 'one');
   const identity = 'source' in prompt && getCardDefinition(prompt.source.cardCode).type_code === 'identity';
   // Followed from the card's own question only (its yes/no or mode, an effect_choice): a pick inside it (Cohort Guidance's
   // Archives card to flip) is scored by the narrow test, and the question's loop still follows that pick's next prompt
   const uses = 'source' in prompt && prompt.kind === 'effect_choice' && followsUse(prompt.source.cardCode);
-  if (!('source' in prompt)) return out(after, 'end');
+  if (!discards && !('source' in prompt)) return out(after, 'end');
   let state = after;
   let last = action;
-  for (let depth = 0; depth < 3; depth++) {
+  for (let depth = 0; discards || depth < 3; depth++) {
     const next = activePrompt(state);
     if (!next) return out(state, 'none');
-    if (next.side !== side || !('source' in next) || next.source.instanceId !== prompt.source.instanceId) return out(state, 'other');
-    if (!identity) {
+    if (discards) {
+      if (!discardQuestion(state, side)) return out(state, 'other');
+    } else if (next.side !== side || !('source' in next) || !('source' in prompt) || next.source.instanceId !== prompt.source.instanceId) return out(state, 'other');
+    else if (!identity) {
       const id = next.source.data?.cardId;
       // A Dividends agenda's "use" (or a chainUse card's, Gaslight's) names no card but opens its own next question:
       // followed, so "use" is judged after that answer, on the same footing as "no" (the turn passed). A general yes/no is
@@ -216,6 +229,18 @@ function followChain(
     last = answer;
   }
   return out(state, 'depth');
+}
+
+/** The board once the turn has passed after a discard, every question it opened declined (one that can't be: its first answer). */
+function declinedEnd(state: GameState, side: SideCode): GameState {
+  while (discardQuestion(state, side)) {
+    const answers = promptAnswers(state, side);
+    const no = answers.find(a => a.type === 'RESOLVE_PROMPT' && (a.choice.kind === 'effect_cards' ? !a.choice.cardInstanceIds.length : a.choice.kind === 'effect_choice' && a.choice.optionId === 'no'));
+    const next = simulate(state, no ?? answers[0]);
+    if (!next) return state;
+    state = next;
+  }
+  return state;
 }
 
 /** The one-step boards the run term simulated, by answer, for the fallback on the same state (the same simulate, not done twice). */

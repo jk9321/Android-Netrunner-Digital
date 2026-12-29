@@ -394,8 +394,8 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   }
 
   // A discard with more answers than the chain prices (10 cards down to 5 has 252): build it one card at a time, either
-  // side's. Under the cap every answer is priced, below.
-  if (prompt.kind === 'discard' && choose(hand(state, side).length, prompt.count) > ANSWER_CAP) {
+  // side's, and so is one whose answers' chains passed the budget (withChainWork). Else every answer is priced, below.
+  if (prompt.kind === 'discard' && (at.work.byCard || choose(hand(state, side).length, prompt.count) > ANSWER_CAP)) {
     return greedyDiscard(state, side, prompt, base, memory, at);
   }
 

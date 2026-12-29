@@ -16,7 +16,7 @@ import { certainHandCards } from '../core/engine/helpers';
 import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, corpKnownRdSlots, decisionBudget, guessHidden, guessRunnerView, sampledReply } from './runnerReply';
 import { corpSeenGrip, plannerCandidates } from './oracle';
 import { fingerprint, freezeAsked } from './valueModel';
-import { arrivalHow, seenArrivals } from './promptOutcome';
+import { arrivalHow, discardQuestion, seenArrivals } from './promptOutcome';
 import { withKnownCards } from './handValues';
 
 /**
@@ -478,10 +478,12 @@ export function replyRounds(ai: PlannerAI, budget: ReplyBudget, meter: () => num
 /**
  * A playout that has spent its clicks over its maximum
  * hand size plays the discard step before it is scored, so a line that draws past the limit is not scored with the
- * extra cards still in hand. The engine plays it (END_TURN, then the discard prompt answered by the AI's own discard
- * choice: rules 5.6.3a for the Corp, 5.7.2a for the Runner); the leaf takes the hand and the discard pile from it and
- * keeps the rest of the end-of-action-phase position, because the engine hands the turn over once the window after
- * discarding (5.6.3b, 5.7.2b) closes, and every candidate must be scored at the same point of the turn.
+ * extra cards still in hand. The engine plays it (END_TURN, then the discard prompt and any question the discard opened,
+ * promptOutcome.ts discardQuestion, answered by the AI's own choices: rules 5.6.3a for the Corp, 5.7.2a for the Runner).
+ * The engine hands the turn over once the window after discarding (5.6.3b, 5.7.2b) closes, and every candidate must be
+ * scored at the same point of the turn: the leaf takes the hand and the discard pile and keeps the rest of the
+ * end-of-action-phase position; where a question was answered, it takes the whole board those answers leave as that
+ * window opens (an install: its card, host, cost and what was trashed for it).
  * Under the limit, or with clicks left, the end state is left as it is.
  */
 export function discardStep(state: GameState, side: SideCode, ai: PlannerAI): GameState {
@@ -489,13 +491,21 @@ export function discardStep(state: GameState, side: SideCode, ai: PlannerAI): Ga
   const hand = side === 'corp' ? state.corp.hq.length : state.runner.grip.length;
   if (hand <= Math.max(0, maxHandSize(state, side))) return state;
   try {
+    const answers: GameAction[] = [];
     let next = builtBoard(state, { type: 'END_TURN', player: side } as GameAction);
     for (let i = 0; i < 8 && !next.winner; i++) {
       const prompt = activePrompt(next);
-      if (!prompt || prompt.kind !== 'discard' || prompt.side !== side) break;
-      next = builtBoard(next, ai.answer(next));
+      if (!prompt || prompt.side !== side || (prompt.kind !== 'discard' && !discardQuestion(next, side))) break;
+      const answer = ai.answer(next);
+      answers.push(answer);
+      next = builtBoard(next, answer);
     }
     if (next.winner) return next;
+    if (answers.length > 1) {
+      // The same answers with this side stopping at the window, so the turn is not handed over
+      const at = answers.reduce(builtBoard, builtBoard({ ...state, stops: { ...state.stops, [side]: 'full' } }, { type: 'END_TURN', player: side }));
+      if (at.priority?.holder === side) return { ...at, stops: state.stops, turnStep: null, priority: null };
+    }
     return side === 'corp'
       ? { ...state, corp: { ...state.corp, hq: next.corp.hq, archives: next.corp.archives } }
       : { ...state, runner: { ...state.runner, grip: next.runner.grip, heap: next.runner.heap } };

@@ -304,6 +304,16 @@ export function shownByPrompt(before: GameState, side: SideCode): ReadonlySet<st
   facesShown.set(before, (shown = out));
   return shown;
 }
+/**
+ * `side`'s prompt raised by the discard to hand size it just made ("whenever you discard", rules 5.6.3a, 5.7.2a), or by a
+ * card one of those questions installed: the turn has not passed yet, and passes once the last is answered.
+ */
+export function discardQuestion(state: GameState, side: SideCode): Prompt | undefined {
+  const step = state.turnStep;
+  const prompt = step?.kind === 'end_turn' && step.stage === 'discarded' && step.side === side ? activePrompt(state) : undefined;
+  return prompt?.side === side ? prompt : undefined;
+}
+
 /** The card ids an answer names: its chosen cards, the inst ids in its option, and the prompt's install data. */
 export function answerNames(prompt: Prompt | undefined, action: GameAction | undefined): Set<string> {
   const ids = new Set<string>();
