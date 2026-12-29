@@ -17,7 +17,7 @@ import { loweringSpent } from './iceTrash';
 import { serverApproachTolls } from './walk/tolls';
 import { smallestMixes } from './walk/trashMix';
 import { K } from './params';
-import { approachFacts, BLOCK, BLOCKED, botulusBreaks, cheaper, clickBreaks, encounterSubs, fitsIce, type IcePrice, meets, onceFree, ownRun, plannedSubroutines, runClick, runFactsOf, selfBreakCredits, spendCost, subroutineBlocks, tagCost, tankDamage, tankOf, total } from './subroutineCosts';
+import { approachFacts, BLOCK, BLOCKED, botulusBreaks, cheaper, clickBreaks, encounterSubs, encounterToll, fitsIce, type IcePrice, meets, onceFree, ownRun, plannedSubroutines, runClick, runFactsOf, selfBreakCredits, spendCost, subroutineBlocks, tagCost, tankDamage, tankOf, total } from './subroutineCosts';
 import { bestBreakPlan, breakPlans, breakRoom, runBudget } from './breakPlans';
 import type { RunOptions } from './runs';
 
@@ -174,25 +174,32 @@ export function physarumCost(state: GameState, ice: CardInstance): number | unde
 function plainIcePrice(state: GameState, ice: CardInstance): IcePrice {
   // Botulus breaks the worst subroutines for free; the rest are tanked or broken (the tank on resolvingBoard), or the worst of them broken first by
   // the break cards (cardBreaksOn) at the cards' worth
-  const { kept, funhouse } = encounterSubs(resolvingBoard(state, ice.cardCode), ice);
-  const plain = keptPrice(state, ice, kept, funhouse);
+  const board = resolvingBoard(state, ice.cardCode);
+  const planned = plannedSubroutines(board, ice);
+  const funhouse = encounterToll(board, ice);
+  // One that ends the run closes the tank whatever the others cost: with none broken for free they are priced only under a break limit (limitedBreak)
+  const ends = botulusBreaks(board, ice) === 0 && cardBreaksOn(state, ice, planned.length).breaks === 0 && planned.some(p => subroutineBlocks(board, p.label, ice));
+  if (ends) return keptPrice(state, ice, planned.length, () => encounterSubs(board, ice).kept, funhouse, true);
+  const { kept } = encounterSubs(board, ice);
+  const plain = keptPrice(state, ice, kept.length, () => kept, funhouse);
   const by = cardBreaksOn(state, ice, kept.length);
   if (!by.breaks) return plain;
   const worth = by.cards.reduce((n, c) => n + (runnerEffect(state, c.cardCode, c) ?? 0), 0);
-  const rest = keptPrice(state, ice, kept.slice(by.breaks), funhouse);
+  const left = kept.slice(by.breaks);
+  const rest = keptPrice(state, ice, left.length, () => left, funhouse);
   const paid = (p: IcePrice): IcePrice => ({ ...p, value: p.value + worth });
   return cheaper(plain, rest.noDamage ? { ...paid(rest), noDamage: paid(rest.noDamage) } : paid(rest));
 }
-/** The way past an ice whose subroutines `kept` (dearest first) are still to be broken or let through. */
-function keptPrice(state: GameState, ice: CardInstance, kept: { cost: number; label: string; i: number }[], funhouse: number): IcePrice {
-  const subs = kept.map(p => p.cost);
-  if (subs.length === 0) return { credits: 0, value: funhouse };
-  const tank = tankOf(resolvingBoard(state, ice.cardCode), kept, funhouse);
-  const ways = breakWays(state, ice, subs.length, funhouse);
+type KeptSubs = { cost: number; label: string; i: number }[];
+/** The way past an ice whose `count` subroutines `kept` (dearest first) are still to be broken or let through (`ends`: one of them ends the run, so there is no letting them all through). */
+function keptPrice(state: GameState, ice: CardInstance, count: number, kept: () => KeptSubs, funhouse: number, ends = false): IcePrice {
+  if (count === 0) return { credits: 0, value: funhouse };
+  const tank = ends ? BLOCKED : tankOf(resolvingBoard(state, ice.cardCode), kept(), funhouse);
+  const ways = breakWays(state, ice, count, funhouse);
   const plan = ways.some(w => w.plan);
   const noDamage = ways.map((w): IcePrice => ({ credits: w.credits, value: w.value })).reduce(cheaper, BLOCKED);
   // Under a break limit, the ice's or the breaker's, part broken and the rest let through is a tank of the rest (its damage the rest's)
-  const through = plan ? tank : cheaper(tank, limitedBreak(state, ice, kept, funhouse));
+  const through = plan ? tank : cheaper(tank, limitedBreak(state, ice, count, kept, funhouse));
   const best = cheaper(through, noDamage);
   return best === through && (through.damage ?? 0) > 0 && total(noDamage) < BLOCK ? { ...through, noDamage } : best;
 }
@@ -206,12 +213,12 @@ const roomOf = (state: GameState, ice: CardInstance, b: CardInstance): number =>
  * (tankDamage; BLOCK where one ends the run or the damage is more than the grip). BLOCKED where no limit is the reason (no
  * breaker at all, or one that breaks none). Asked only where no plan breaks them all.
  */
-function limitedBreak(state: GameState, ice: CardInstance, kept: { cost: number; label: string; i: number }[], funhouse: number): IcePrice {
-  const room = Math.max(0, ...installedIcebreakers(state).map(b => roomOf(state, ice, b)).filter(n => n < kept.length));
+function limitedBreak(state: GameState, ice: CardInstance, count: number, kept: () => KeptSubs, funhouse: number): IcePrice {
+  const room = Math.max(0, ...installedIcebreakers(state).map(b => roomOf(state, ice, b)).filter(n => n < count));
   if (room <= 0) return BLOCKED;
   const plan = bestBreakPlan(state, ice, room);
   if (!plan) return BLOCKED;
-  const rest = kept.slice(room);
+  const rest = kept().slice(room);
   const value = rest.reduce((n, p) => n + p.cost, 0);
   const { damage, lethal, tagEnd } = tankDamage(resolvingBoard(state, ice.cardCode), rest);
   return value === BLOCK || lethal !== undefined || tagEnd !== undefined ? BLOCKED : { credits: plan.credits, value: plan.value + value + funhouse, damage };
@@ -491,7 +498,7 @@ interface BreakWay extends IcePrice {
  * selfBreakCredits) or else by clicks (a bioroid, while clickBreaks and within breakClicksLeft), a click at clickRate,
  * the flat CLICK, in every frame. Not runClick: its worth reads the grip's cards, whose run worths read this price (a
  * value loop, met by guardLoop on a Corp-frame board, tests/rd253CountFirst), and in the Corp's frame the grip is a dealt
- * guess. `toll`, Funhouse's encounter toll (encounterSubs), is paid on every way that breaks.
+ * guess. `toll`, Funhouse's encounter toll (encounterToll), is paid on every way that breaks.
  */
 function breakWays(state: GameState, ice: CardInstance, subCount: number, toll = 0): BreakWay[] {
   const ways: BreakWay[] = [];

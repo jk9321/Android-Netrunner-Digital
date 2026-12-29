@@ -840,12 +840,12 @@ export function subroutinesDearestFirst(state: GameState, ice: CardInstance): { 
 }
 /** The subroutines an ice's encounter is priced on (Botulus breaks the worst for free) and Funhouse's encounter toll. */
 export function encounterSubs(state: GameState, ice: CardInstance): { kept: { cost: number; label: string; i: number }[]; funhouse: number } {
-  const priced = subroutinesDearestFirst(state, ice);
-  const kept = priced.slice(botulusBreaks(state, ice));
-  // Funhouse: take a tag or the run ends. Its entry's holdFacts.encounter (the walk reads it too), in this shape only: the run ends unless N tags, no threat line
+  return { kept: subroutinesDearestFirst(state, ice).slice(botulusBreaks(state, ice)), funhouse: encounterToll(state, ice) };
+}
+/** Funhouse: take a tag or the run ends. Its entry's holdFacts.encounter (the walk reads it too), in this shape only: the run ends unless N tags, no threat line. 0 for any other ice. */
+export function encounterToll(state: GameState, ice: CardInstance): number {
   const toll = iceFacts(state, ice)?.encounter;
-  const funhouse = toll?.toll?.endRun && toll.unless?.tags && toll.threatAtLeast === undefined ? toll.unless.tags * tagCost(state) : 0;
-  return { kept, funhouse };
+  return toll?.toll?.endRun && toll.unless?.tags && toll.threatAtLeast === undefined ? toll.unless.tags * tagCost(state) : 0;
 }
 /**
  * Letting an ice's subroutines resolve (no credits; what they do is value lost): the damage the tank lets through,
