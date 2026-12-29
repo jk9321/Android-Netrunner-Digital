@@ -314,7 +314,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 ### V11. A Corp card's worth on the board
 - **Owner:** `corpCardValue` (`src/ai/evaluate.ts:469`) with its body `corpCardWorth` … [at `corpCardWorth` (`src/ai/evaluate.ts:471`); names `corpKeepValue`]
 - **Copies:** the loop fallback with no state, `corpKeepValue(card.cardCode)` (`src/ai/evaluate.ts:470`): the card's flat CARD_VALUES worth. Asks counted (site `corpCardValue flat (loop)`). Comparable: against `corpCardValue(card, state, viewer, left)`.
-- **Readers:** `averagedCardValue` (`src/ai/evaluate.ts:503`) (the worth, or inside a draw's average …) [at `corpCardValue` (`src/ai/evaluate.ts:817`), `corpCardValue` (`src/ai/accessPrices.ts:658`), `corpCardValue` (`src/ai/cardPlans.ts:145`); names `corpKeepValue`, `serverWorth`]
+- **Readers:** `averagedCardValue` (`src/ai/evaluate.ts:503`) (the worth, or inside a draw's average …), `runCardLoss` (`src/ai/evaluate.ts:479`) (what a run costs the Corp, one owner for the walk's `loss` and an unseen ice's trasher: an ice at `iceWorth`, a stopper's later stops `K.stopCardKept`, any other card here) [at `corpCardValue` (`src/ai/evaluate.ts:817`), `corpCardValue` (`src/ai/accessPrices.ts:658`), `corpCardValue` (`src/ai/cardPlans.ts:145`); names `corpKeepValue`, `serverWorth`]
 - **Caches, context:** `guardLoop`'s key (title, instance, `left`). Context: `viewer`, `left`.
 
 ### V12. A Corp card's worth before it is installed
