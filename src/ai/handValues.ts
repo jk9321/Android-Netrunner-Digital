@@ -6,7 +6,7 @@ import { CARDS } from './cards';
 import { printedGain } from './printedGains';
 import { corpKeepValue, runnerCardValue } from './cardValues';
 import { iceWorth, placedIceWorth } from './iceValues';
-import { agendaWorth, coverageWorth, rootAssetKeep, runnerRigValue } from './evaluate';
+import { agendaWorth, coverageWorth, rootAssetKeep, runnerRigValue, threatSteps } from './evaluate';
 import { counterWorth } from './counterValues';
 import { handPlanWorth } from './cardPlans';
 import { DrawWhen, RATES, cardRate, handFilter, logValue, pricingApart, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial, freezeAsked } from './valueModel';
@@ -475,14 +475,16 @@ export function ownHandValue(state: GameState, side: SideCode): number {
   const seen = pricing().known[side];
   // The money operation moneyReach already puts on the Corp's credit slide isn't counted again in HQ
   const reach = side === 'corp' ? reachCard(state) : undefined;
+  // A tag punisher in HQ pays its threat on the tag clock too: the smaller of the two comes back (threatSteps)
+  const steps = side === 'corp' ? threatSteps(state) : undefined;
   const values = hand
     // plan.oracle.rd: a card the Corp drew in a look-ahead is one it knew was coming
-    .map(c => (seen && !seen.has(c.instanceId) && !(side === 'corp' && corpKnowsRd()) ? logValue('cardDrawn', 'ownHandValue drawWorth', state, side === actingSide() ? cardRate(state, side, 'now') : drawWorth(state, side, 'now'), side) : c === reach ? P(K.handFloor) : heldWorth(state, c, side)))
-    .sort((a, b) => b - a);
+    .map(c => ({ c, worth: seen && !seen.has(c.instanceId) && !(side === 'corp' && corpKnowsRd()) ? logValue('cardDrawn', 'ownHandValue drawWorth', state, side === actingSide() ? cardRate(state, side, 'now') : drawWorth(state, side, 'now'), side) : c === reach ? P(K.handFloor) : heldWorth(state, c, side) }))
+    .sort((a, b) => b.worth - a.worth);
   let value = 0;
   for (let i = 0; i < values.length; i++) {
     if (i < RATES.handCoreCards) value += P(K.handCore) - P(K.drawnCard); // having cards at all
-    value += i < limit ? values[i] : i === limit ? handFilter() : 0;
+    value += i < limit ? values[i].worth - Math.min(steps?.get(values[i].c.instanceId) ?? 0, Math.max(0, values[i].worth)) : i === limit ? handFilter() : 0;
   }
   return value;
 }
