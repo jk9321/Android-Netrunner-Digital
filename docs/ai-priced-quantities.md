@@ -364,7 +364,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **V26, a card the Corp loses to sabotage (rules 10.12):** `sabotageWorth` … [at `sabotageWorth` (`src/ai/effectValues.ts:594`)]
 - **A side's progress to its win (F201, brief netrunner-ai/fixes/f201-f202 rev 1):** `progress` … [at `progress` (`src/ai/valueModel.ts:82`); names `pointsTerm`]
 - **Points an agenda adds as it is scored now (Uprising):** `scoredPointsOf` (cards/index.ts, CardAI …)
-- **Counters one use of a card places on this board (build 1 part 1b, 1b red team S1):** … [at `countersOneUsePlaces` (`src/ai/cards/index.ts:84`), `places` (`src/ai/winNow.ts:61`), `clicksGivenOf` (`src/ai/cards/index.ts:71`)]
+- **Counters one use of a card places on this board (build 1 part 1b, 1b red team S1):** … [at `countersOneUsePlaces` (`src/ai/cards/index.ts:86`), `places` (`src/ai/winNow.ts:61`), `clicksGivenOf` (`src/ai/cards/index.ts:71`)]
 
 ### Concept rows: quantities no stage listed (F272; map: `/mnt/project-files/audits/2026-12-14-valuation-inventory/report.md`)
 These questions have no single owner yet.
@@ -468,12 +468,12 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 
 | count | value |
 |---|--:|
-| hand-set literals in the valuation layer (val-lits.mjs: table + scattered) | 1684 (1568 + 116) |
+| hand-set literals in the valuation layer (val-lits.mjs: table + scattered) | 1682 (1566 + 116) |
 | quantities with one named owner (V1 to V26) | 26 |
 | live copies, all quantities (the live lines of "Copy lines") | 25 |
 | other copy lines, by kind (not counted) | gone 9, reader 7, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 2 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 35277 |
+| lines of src/ai | 35290 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 0, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->

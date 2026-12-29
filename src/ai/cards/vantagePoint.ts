@@ -408,6 +408,7 @@ export const VANTAGE_POINT: Record<string, CardAI> = {
   // Hype Machine
   '36055': {
     placesOn: 'advanceable',
+    noEffectInCentral: true,
     // Hype Machine: trash, 1 in its root
     placesCounters: () => 1,
     synergy: { gives: { advance: 1 }, when: ['onScore'] },

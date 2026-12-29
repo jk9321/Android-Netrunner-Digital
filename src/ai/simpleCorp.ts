@@ -47,7 +47,7 @@ import { runBudget } from './breakPlans';
 import { BLOCK, asRezzed, clickBreaks, plannedSubroutines, subroutineBlocks } from './subroutineCosts';
 import { CARD_PROFILES } from './cardProfiles';
 import { firesOnIceApproach, placedCounterWorth } from './effectValues';
-import { SYNERGY, agendaCountersOf, bareBonusOf, countersOneUsePlaces, countsIcedRootsOf, placesCountersOf, rezEffectOf, turnStartPlacesOf } from './cards';
+import { SYNERGY, agendaCountersOf, bareBonusOf, countersOneUsePlaces, countsIcedRootsOf, noEffectInCentralOf, placesCountersOf, rezEffectOf, turnStartPlacesOf } from './cards';
 import { knownIncome } from './nextTurnMoney';
 import { WINNING_SCORE } from '../core/engine/helpers';
 import { iceFitsRig, iceNeedNow, lockRezCost, remoteLocked } from './iceFit';
@@ -1497,12 +1497,12 @@ function engineAction(ctx: Ctx, floor: number): GameAction | undefined {
   // Econ that nets credits (operations, click abilities)
   const money = moneyAction(ctx);
   if (money && money.type !== 'GAIN_CREDIT') return money;
-  // Upgrades into the scoring remote (or a central when there is none)
+  // Upgrades into the scoring remote, or HQ when they can't go there; one with no effect in a central waits in hand
   const remote = scoringRemoteNow(s);
   for (const c of hq.filter(isUpgrade)) {
     if (s.corp.credits < floor) break;
     const into = (v: ServerState) => (holdsSameCard(v, c) ? undefined : installTo(ctx, c, v));
-    const a = (remote && into(remote)) || into(s.corp.servers.hq);
+    const a = (remote && into(remote)) || (noEffectInCentralOf(c.cardCode) ? undefined : into(s.corp.servers.hq));
     if (a) return a;
   }
   // Other assets into their own remote (not traps: those wait as bluffs below)
@@ -1608,6 +1608,8 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
     if (isUpgrade(card)) {
       // One that fires on an ice approach is past every approach here (6.9.4e): it cannot fire on this run
       if (firesOnIceApproach(card)) continue;
+      // One with no effect in a central is never worth a credit there
+      if (isCentral(serverId) && noEffectInCentralOf(card.cardCode)) continue;
       // The rez trashes an active copy of the same unique card (10.1.1): never one in this server, which defends it already;
       // one elsewhere only for a stake here
       const copies = sameNameUniques(state, card);

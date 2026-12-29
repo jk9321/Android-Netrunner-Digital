@@ -431,6 +431,7 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // Vladisibirsk City Grid: 2 hosted advancement counters moved onto another card in its root once a turn
   '33056': {
     placesOn: 'advanceable',
+    noEffectInCentral: true,
     // Vladisibirsk City Grid: 2 on another card in its root
     placesCounters: () => 2,
     synergy: { gives: { advance: 1.5 } },
