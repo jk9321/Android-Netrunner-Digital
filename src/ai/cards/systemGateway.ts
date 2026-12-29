@@ -581,6 +581,7 @@ export const SYSTEM_GATEWAY: Record<string, CardAI> = {
   // Malapert Data Vault
   '30066': {
     takesFromRd: true,
+    noEffectInCentral: true,
     synergy: { gives: { draw: 0.5 }, when: ['onScore'] },
     value: { keep: 2, upgrade: [1.5, 0] },
     // Fetch a card of choice from R&D on each score here

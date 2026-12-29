@@ -485,6 +485,11 @@ export interface CardAI {
    * score an agenda from the root of this server"): a certain read of it asks whether that server can score
    * (damageClock.ts agendaScorable with a server), not any server. */
   onScoreOwnServer?: true;
+  /** Corp upgrade with no effect in the root of a central: every ability of it needs an agenda or another card in its own
+   * server's root, and a central's root holds upgrades only (rule 4.6.6e). Its worth there (value.upgrade, corp's
+   * upgrade) is 0 or less. Read by simpleCorp.ts: never installed in HQ (engineAction), never rezzed on a run at a central
+   * (runRez). Not on a "Remote server only" card, which the rules keep out (tests/cardMarks.test.ts). */
+  noEffectInCentral?: true;
   /** Corp card that, while active, does `n` damage of `type` on each successful run on a server protected by ice (Argus
    * Crackdown, a lockdown): the walk takes it as the run is declared successful (WalkBoard.successDamage, 10.4.4). */
   successRunDamage?: { n: number; type: 'net' | 'meat' | 'core' };
