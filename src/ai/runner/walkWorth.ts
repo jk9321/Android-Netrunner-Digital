@@ -32,7 +32,7 @@
 import { CardInstance, GameState } from '../../core';
 import { hiddenFromRunner } from '../../core/engine/helpers';
 import { availableCredits, counters } from '../../core/engine/cardEffects';
-import { runnerEffect } from '../effectValues';
+import { ICE_PASS, runnerEffect } from '../effectValues';
 import { coreStep, damageMark, drawBackBoard, flatlineOdds, lifeGrip } from '../damageClock';
 import { counterSteps, counterWorth, countersWorth, firstCounterPriced } from '../counterValues';
 import { RATES, cardRate, creditsLessCost, flatlineWorth, memo, stealWinWorth } from '../valueModel';
@@ -49,7 +49,7 @@ import type { BreachPurse } from '../accessPrices';
 import { iceSubroutines } from '../../core/engine/ice';
 import type { RunnerQuestion } from './walkView';
 import { type CardPayer, cardSpendWorth, leftAfter, runPayers, takeRate } from './cardCredits';
-import { P } from '../pricing';
+import { P, pricing } from '../pricing';
 import { K } from '../params';
 
 /** An end board (4.2's table), the fields the worth reads. */
@@ -533,7 +533,16 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     const from = options.successFrom ? [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].find(c => c.instanceId === options.successFrom) : undefined;
     if (from) payoff -= g * counterWorth(state, from, 'credit');
   }
-  return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outsideCost, corpMoney, corpLoss, payoff, win, sure, trashes, ...(offClock ? { offClock } : {}) };
+  const got = e.kind === 'breach' ? unseenPass(state, outside) : 1;
+  return { breach: got * breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outsideCost, corpMoney, corpLoss, payoff: got * payoff, win: got * win, sure, trashes, ...(offClock ? { offClock } : {}) };
+}
+
+/** The comparison arm of unseenPass, for the Runner's own decisions; a script may turn it off. This branch is never merged. */
+export const flatArm = { on: true };
+/** The chance the run passes the unknown unrezzed ice ahead (outsidePrice's: a bypassed one is free), at runSuccess's flat rates (effectValues.ts ICE_PASS). */
+function unseenPass(state: GameState, outside: Outside): number {
+  if (!flatArm.on || pricing().rootSide !== 'runner' || outside.unknown.length === 0) return 1;
+  return (corpRezzes(state) ? ICE_PASS.unrezzedRich : ICE_PASS.passed) ** outside.unknown.length;
 }
 
 /** The run card's own run was successful on this end: a breach end that is not a rerun (5.2.7f: a rerun's success is the rerun's). */
