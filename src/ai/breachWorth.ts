@@ -1,4 +1,4 @@
-import { CardInstance, GameState, activePrompt, cardDef, findCardAnywhere, getCardDefinition } from '../core';
+import { CardInstance, GameState, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getLegalActions } from '../core';
 import type { PromptChoice } from '../core/types/prompts';
 import { STEAL_COST_STEP, cardBreachAccesses, mayAccess, stealCost } from '../core/engine/actions/run';
 import { certainInArchives, hiddenFromRunner, isAdvanceable } from '../core/engine/helpers';
@@ -9,19 +9,21 @@ import { damageWorth, isOpenScoreHit } from './damageClock';
 import { stealWins } from './valueModel';
 import { P, plan } from './pricing';
 import { arrangeInsteadOf, stolenPointsOf } from './cards';
-import type { AccessToll } from './cards/types';
+import type { AccessToll, PromptAsk } from './cards/types';
+import { builtBoard } from './boards';
+import { runnerPorts } from './runnerPorts';
 import { K } from './params';
 import { runFactsOf, tagCost } from './subroutineCosts';
 import { bestBreakPlan } from './breakPlans';
 import { accessTrap, eachRdPlace, isAgendaCode, isTrap, remoteAgendaOdds, rootDeny, rootTrapShare, sureHqTraps, unseenTraps } from './serverOdds';
-import { accessSteal, accessTag, accessTrash, arrangeLineWorth, breachAccesses, breachedServer, type BreachPurse, canPaySteal, fire, freshStealTolls, hurtPrice, knownWins, rdWin, serverDeny, spendOn, spentBoard, type StealAt, stealHit, stealSaves, stealSet, stealTax, stealWorth, tollCards, tollDamage, trapCost, trapHit, trashNet, UNSEEN_AGENDA, unseenAgendas, unseenSteal, useTolls } from './accessPrices';
+import { abilityBreachCost, accessSteal, accessTag, accessTrash, arrangeLineWorth, breachAccesses, breachedServer, type BreachPurse, canPaySteal, fire, freshStealTolls, hurtPrice, knownWins, rdWin, serverDeny, spendOn, spentBoard, type StealAt, stealHit, stealSaves, stealSet, stealTax, stealWorth, tollCards, tollDamage, trapCost, trapHit, trashNet, UNSEEN_AGENDA, unseenAgendas, unseenSteal, useTolls } from './accessPrices';
 import type { OffClock, RunnerMemory } from './runs';
 
 /**
  * What one breach of a server is worth to the Runner: the server's worth summed over its accesses (serverWorth,
  * serverValue, serverValueWin: R&D's places, HQ's agendas, the centrals' traps, the root's cards, the purse's trashes),
  * the answer to an access prompt and its steal tolls (accessAnswer, tollPays), one more access (extraAccessWorth) and a
- * card ability's breach (abilityBreachWorth). Each access's own price is accessPrices.ts's. It reads only the
+ * card ability's breach (abilityBreachWorth), and where to put cards on R&D (rdPlacedAnswer). Each access's own price is accessPrices.ts's. It reads only the
  * RunnerMemory type from runs.ts.
  */
 
@@ -446,6 +448,59 @@ export function accessAnswer(state: GameState, purseOf: (state: GameState) => Br
     return { kind: 'effect_choice', optionId: tollPays(state, run.server, source, toll, purse, (p, g) => (g < 0 ? 0 : serverValue(state, breached, run.extraAccesses, memory, { ...rest, purse: p }, g))) ? 'pay' : 'no' };
   }
   return undefined;
+}
+/**
+ * What the R&D runs still to come this turn are worth on a board whose top cards the Runner has just placed: the run on it
+ * (runnerPorts.runWorth, 0 when it is refused or loses), then, while the place above is an agenda the Runner surely knows
+ * (it is stolen, 7.4.7a: the next card is the new top) and a click is left, one more run on the next place at the first
+ * run's cost. A known card that is not an agenda stays on top, so it ends the line. `use`: the rig card whose own breach
+ * ability (CardAI.abilityBreach) may stand in for the run, where that is worth more.
+ */
+function rdRunsWorth(state: GameState, memory?: RunnerMemory, use?: CardInstance): number {
+  const board: GameState = { ...state, activeRun: null, pendingPrompts: [] };
+  const placeWorth = (k: number) =>
+    serverValue(board, 'rd', 0, memory, { under: { root: new Set(k ? [] : board.corp.servers.rd.root.map(c => c.instanceId)), zoneLeft: 1, chosen: new Set(board.corp.rd.slice(0, k).map(c => c.instanceId)) } });
+  const breach = use && abilityBreachCost(board, use, 'rd', board.runner.clicks);
+  const run = board.runner.clicks > 0 ? runnerPorts.runWorth(board, 'rd', { memory }) : -Infinity;
+  const first = Math.max(run, breach === undefined ? -Infinity : abilityBreachWorth(board, 'rd', memory).value - breach);
+  if (first <= 0) return 0;
+  const cost = placeWorth(0) - first;
+  let worth = first;
+  for (let k = 1; k < board.runner.clicks; k++) {
+    let agenda = false;
+    eachRdPlace(board, k - 1, 1, (e, share) => (agenda ||= share === 1 && isAgendaCode(e.code)), () => undefined);
+    const next = agenda ? placeWorth(k) - cost : 0;
+    if (next <= 0) break;
+    worth += next;
+  }
+  return worth;
+}
+/**
+ * The Runner's answer to its own card's question that puts cards the Runner has seen on R&D (Burner: which 2, then each on
+ * the top or the bottom; Cataloguer: the order of the top 4): each answer followed to the card's last such question and
+ * priced by the R&D runs the board then offers (rdRunsWorth). On a tie the bottom: a card on top is the Corp's next draw.
+ * With no top or bottom to choose, a tie of every answer is no answer (undefined: the rest of the chain has it).
+ */
+export function rdPlacedAnswer({ state, side, memory }: PromptAsk): PromptChoice | undefined {
+  const asked = activePrompt(state);
+  if (side !== 'runner' || !asked || !('source' in asked)) return undefined;
+  const { instanceId } = asked.source;
+  const options = (s: GameState): { choice: PromptChoice; after: GameState }[] => {
+    const p = activePrompt(s);
+    if (!p || p.side !== 'runner' || !('source' in p) || p.source.instanceId !== instanceId) return [];
+    const places = p.kind === 'effect_choice' && p.options.some(o => o.id === 'bottom');
+    if (p.kind !== 'effect_cards' && !places) return [];
+    const all = getLegalActions(s, 'runner').flatMap(a => (a.type === 'RESOLVE_PROMPT' ? [{ choice: a.choice, after: builtBoard(s, a) }] : []));
+    const bottom = (o: { choice: PromptChoice }) => o.choice.kind === 'effect_choice' && o.choice.optionId === 'bottom';
+    return places ? [...all.filter(bottom), ...all.filter(o => !bottom(o))] : all;
+  };
+  const worth = (s: GameState): number => {
+    const next = options(s);
+    return next.length ? Math.max(...next.map(o => worth(o.after))) : rdRunsWorth(s, memory, findCardAnywhere(s, instanceId));
+  };
+  const priced = options(state).map(o => ({ choice: o.choice, worth: worth(o.after) }));
+  if (!priced.length || (asked.kind === 'effect_cards' && priced.every(o => o.worth === priced[0].worth))) return undefined;
+  return priced.reduce((best, o) => (o.worth > best.worth ? o : best)).choice;
 }
 /** A steal toll's prompt ids (the engine's Thule Subsea flow, parhelion/corp/identities.ts): pay its `unless`, or take its hit. tests/rd246StealToll.test.ts pins them. */
 export const TOLL_OPTIONS = ['pay', 'no'] as const;

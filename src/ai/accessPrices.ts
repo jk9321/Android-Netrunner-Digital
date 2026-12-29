@@ -191,6 +191,13 @@ export function bestOfRdWorth(state: GameState, seen: number): number {
   const any = rdWin(state, seen, zoneAgendaOdds(state).rd, 0, undefined, () => true);
   return any * Math.max(0, unseenSteal(state, 'rd', P(K.denyCentral), undefined, state.runner.grip.length));
 }
+/** What one use of a card's breach ability on `server` costs (CardAI.abilityBreach): its clicks (runClick) and its counter (counterWorth); undefined when the card has none, or `clicks` or its counters can't pay it. */
+export function abilityBreachCost(state: GameState, card: CardInstance, server: string, clicks: number): number | undefined {
+  const breach = abilityBreachOf(card.cardCode);
+  if (breach?.server !== server || counters(card, breach.counter) < 1) return undefined;
+  const need = getCardScript(card.cardCode)?.abilities?.[breach.ability]?.clicks ?? 0;
+  return clicks < need ? undefined : need * runClick(state) + counterWorth(state, card, breach.counter);
+}
 /**
  * The arrange-then-breach line (CardAI.arrangeInstead with the same card's abilityBreach on `server`): on a successful run
  * there the card spends a counter to see and arrange the top `seen` cards of R&D instead of breaching, then its click
@@ -207,10 +214,10 @@ export function arrangeLineWorth(state: GameState, server: string, clicks: numbe
     const arrange = arrangeInsteadOf(card.cardCode);
     const breach = abilityBreachOf(card.cardCode);
     if (!arrange || !breach || arrange.server !== server || breach.server !== server) continue;
-    const need = getCardScript(card.cardCode)?.abilities?.[breach.ability]?.clicks ?? 0;
-    const paid = arrange.counter === breach.counter ? counters(card, arrange.counter) >= 2 : counters(card, arrange.counter) >= 1 && counters(card, breach.counter) >= 1;
-    if (clicks < need || !paid) continue;
-    const worth = bestOfRdWorth(state, arrange.seen) - need * runClick(state) - counterWorth(state, card, arrange.counter) - counterWorth(state, card, breach.counter);
+    const paid = arrange.counter === breach.counter ? counters(card, arrange.counter) >= 2 : counters(card, arrange.counter) >= 1;
+    const cost = abilityBreachCost(state, card, server, clicks);
+    if (cost === undefined || !paid) continue;
+    const worth = bestOfRdWorth(state, arrange.seen) - cost - counterWorth(state, card, arrange.counter);
     best = best === undefined ? worth : Math.max(best, worth);
   }
   return best;

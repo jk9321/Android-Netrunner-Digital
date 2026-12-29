@@ -328,8 +328,8 @@ export function answerNames(prompt: Prompt | undefined, action: GameAction | und
 
 /**
  * The cards the active prompt shows the Runner in place (runner/prompt.ts reads it from here): its source entry's
- * `promptShows.inPlace` key of the prompt's data, and with `promptShows.stackTop` the stack cards the prompt shows face
- * up (shownByPrompt), which the card text puts on top of the stack. Read from the card's fact, never from where the real
+ * `promptShows.inPlace` key of the prompt's data (one card, or a list), and with `promptShows.stackTop` the stack cards the
+ * prompt shows face up (shownByPrompt), which the card text puts on top of the stack. Read from the card's fact, never from where the real
  * cards sit: a search's cards keep their identity only.
  */
 export function promptInPlaceIds(state: GameState): Set<string> {
@@ -337,8 +337,8 @@ export function promptInPlaceIds(state: GameState): Set<string> {
   const out = new Set<string>();
   if (!prompt || prompt.side !== 'runner' || !('source' in prompt)) return out;
   const shows = CARDS[prompt.source.cardCode]?.promptShows;
-  const id = shows?.inPlace ? prompt.source.data?.[shows.inPlace] : undefined;
-  if (typeof id === 'string') out.add(id);
+  const named: unknown = shows?.inPlace ? prompt.source.data?.[shows.inPlace] : undefined;
+  for (const id of Array.isArray(named) ? named : [named]) if (typeof id === 'string') out.add(id);
   if (shows?.stackTop) {
     const stack = new Set(state.runner.stack.map(c => c.instanceId));
     for (const shown of shownByPrompt(state, 'runner')) if (stack.has(shown)) out.add(shown);

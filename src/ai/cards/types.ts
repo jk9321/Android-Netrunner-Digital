@@ -648,7 +648,8 @@ export interface CardAI {
    * answered by the Runner) stay in prompts.ts. */
   promptAnswer?: (ask: PromptAsk) => PromptChoice | undefined;
   /** What this card's prompt shows the Runner besides its face-up cards (runner/prompt.ts): `inPlace`, the
-   * key of the prompt's data naming a card it shows by its text whose place the Runner knows (MuslihaT's top card);
+   * key of the prompt's data naming a card it shows by its text, or a list of cards it had the Runner look at,
+   * whose places the Runner knows (MuslihaT's top card, Cataloguer's 4);
    * `stackTop`, the card text looks at or reveals the top of the Runner's own stack, so the stack cards its prompt shows
    * face up are the top ones, in stack order (Blueberry!™ Diesel's top 2, The Class Act's next card, Prognostic
    * Q-Loop's revealed card). A search shows its cards but not their places: no fact. */

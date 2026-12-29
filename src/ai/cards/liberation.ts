@@ -6,7 +6,7 @@ import { accessWorth, centralSuccess, counterWorthOf, deckCount, deckShare, muWo
 import { threatReach, damageWorth } from '../damageClock';
 import { keptCountersWorth } from '../placedCounters';
 import type { RunOptions } from '../runs';
-import { extraAccessWorth } from '../breachWorth';
+import { extraAccessWorth, rdPlacedAnswer } from '../breachWorth';
 import { breachedServer } from '../accessPrices';
 import { tagCost } from '../subroutineCosts';
 import { CardAI, PromptAsk, TagUse } from './types';
@@ -707,6 +707,9 @@ export const LIBERATION: Record<string, CardAI> = {
     run: (state?: GameState): RunOptions => {
       return { noBreach: true, successBonus: state && state.corp.hq.length > 0 ? 3 : 0 };
     },
+    // Its question names the revealed card by text ("add <title> to the top or bottom of R&D?")
+    promptShows: { inPlace: 'cardId' },
+    promptAnswer: ask => rdPlacedAnswer(ask),
   },
   // Spree (event)
   '34086': {
@@ -738,6 +741,9 @@ export const LIBERATION: Record<string, CardAI> = {
     // "[click], hosted power counter: Breach R&D" (after a successful R&D run this turn), and the arrange it follows
     abilityBreach: { server: 'rd', ability: 0, counter: 'power' },
     arrangeInstead: { server: 'rd', seen: 4, counter: 'power' },
+    // The 4 cards looked at, the ones already placed too (8.3.3)
+    promptShows: { inPlace: 'ids' },
+    promptAnswer: ask => rdPlacedAnswer(ask), // The order of the 4; its "arrange instead?" is the access answer's
   },
   // Coalescence
   '34089': {
