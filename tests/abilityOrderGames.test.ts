@@ -1,7 +1,8 @@
 /**
- * X-05 red team S7: the order question (rules 9.2.8d) is neutral for the AI by construction. A self-play game is move for
- * move the same, apart from prompt ids, with and without the question when the AI answers it with option 0 (the
- * engine's order, src/ai/prompts.ts answerAt). The wider check, 16 games of round 1's pool, is
+ * X-05 red team S7: the order question (rules 9.2.8d) changes nothing by being asked. A self-play game is move for
+ * move the same, apart from prompt ids, with and without the question when the AI answers it with option 0, the
+ * engine's order. The Runner always does; the Corp prices the orders (src/ai/prompts.ts pricedOrder, a tie keeps option 0), so
+ * a game where it finds another order better goes on differently, and is no example. The wider check, 16 games of round 1's pool, is
  * scripts/x05/identical-games.ts (all the same on the X-05 branch, hand-off). Slow: one whole game twice.
  */
 import { describe, expect, it } from 'vitest';
@@ -78,7 +79,8 @@ describe('X-05: the order question does not change self-play (red team S7)', () 
   // in 8105 and 8115 a Mycoweb rez question answers by the short install chain where the full one stops at its depth cap
   // (promptChain.ts SETTLE_DEPTH), which tests/setup.ts reads as a difference. The Corp's board pays the breakers once with the
   // ice they open (iceValues.ts paidOnIce): 8109 no longer asks; 8100, 8101, 8103, 8105, 8106, 8108, 8110 and 8111 scanned:
-  // 8100, 8105, 8110 and 8111 ask it, 8105 and 8110 the same game without it, 8110 the quicker (430 moves, 148 s v 200 s)
+  // 8100, 8105, 8110 and 8111 ask it, 8105 and 8110 the same game without it, 8110 the quicker (430 moves, 148 s v 200 s). In
+  // 8100 and 8111 the Corp puts Send a Message's rez before Poétrï's install: its own pick (pricedOrder)
   it('seed 8110, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 420_000 }, () => {
     const before = play(8110, 'core-fashion-lab', 'core-dashing-mad', true);
     const after = play(8110, 'core-fashion-lab', 'core-dashing-mad', false);
