@@ -27,15 +27,18 @@ import { answerBoard, answerPrompt, optionOf, promptAnswers } from './prompts';
  * nested under it (each answer scored inside a chain counts 1), carried as an argument, never a module counter. Past it,
  * every answer of that prompt is scored at one step (`oneStep`), and a card one step leaves set aside is priced as held
  * (scoreAnswer): a bound on work never decides a pick between answers. `used`: what the prompt's chains scored.
- * A discard to hand size is first built card by card on a new budget (`byCard`, prompts.ts greedyDiscard); past that too,
- * every question it opens is declined (declinedEnd), so all its answers are still read at one point of the turn.
+ * A discard to hand size is first built card by card on a new budget (`byCard`, prompts.ts greedyDiscard), following the first
+ * question each card opens and declining what that opens (Muse's search); past that too, every question is declined
+ * (declinedEnd), so all its answers are still read at one point of the turn.
  */
 export interface ChainWork {
   left: number;
   used: number;
   readonly oneStep: boolean;
-  /** A discard whose answers' chains passed the budget together: it is built one card at a time. */
+  /** A discard whose answers' chains passed the budget together: built one card at a time, only the first question of each followed. */
   readonly byCard?: boolean;
+  /** The answers to a discard's questions so far, by board and seen cards (askedOnce). */
+  asked?: WeakMap<GameState, Map<string, GameAction>>;
   /** Set on refuseOverrun's own work: scoreAnswer only counts an answer, and a chain ends at its first question. */
   readonly counting?: boolean;
 }
@@ -205,6 +208,7 @@ function followChain(
     if (!next) return out(state, 'none');
     if (discards) {
       if (!discardQuestion(state, side)) return out(state, 'other');
+      if (at.work.byCard && (depth > 0 || prompt.kind !== 'discard')) return out(declinedEnd(state, side), 'other');
     } else if (next.side !== side || !('source' in next) || !('source' in prompt) || next.source.instanceId !== prompt.source.instanceId) return out(state, 'other');
     else if (!identity) {
       const id = next.source.data?.cardId;
@@ -216,7 +220,8 @@ function followChain(
       if (chainStats.on && !at.work.counting && at.depth === 0 && depth === 0 && side === 'runner' && !pricing().frozen && pricing().anchor?.root === before) chainStats.rootRunner++;
     }
     const inner: ChainAt = { work: at.work, depth: at.depth + depth + 1 };
-    const answer = withKnownCards(side, seen, () => answerPrompt(state, side, memory, inner));
+    const ask = () => withKnownCards(side, seen, () => answerPrompt(state, side, memory, inner));
+    const answer = discards ? askedOnce(at.work, state, seen, ask) : ask();
     if (at.work.counting) return out(state, 'end');
     const resolved = simulate(state, answer);
     if (!resolved) return out(state, 'end');
@@ -229,6 +234,17 @@ function followChain(
     last = answer;
   }
   return out(state, 'depth');
+}
+
+/** The answer to a question a discard opened, asked once per prompt: scoring the answer before it and following that answer both need it. */
+function askedOnce(work: ChainWork, state: GameState, seen: string[], ask: () => GameAction): GameAction {
+  const key = [...seen].sort().join();
+  work.asked ??= new WeakMap();
+  const asked = work.asked.get(state) ?? new Map<string, GameAction>();
+  work.asked.set(state, asked);
+  const answer = asked.get(key) ?? ask();
+  asked.set(key, answer);
+  return answer;
 }
 
 /** The board once the turn has passed after a discard, every question it opened declined (one that can't be: its first answer). */

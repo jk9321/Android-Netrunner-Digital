@@ -92,11 +92,14 @@ describe('a discard to hand size that opens a question', () => {
       // The end of the action phase: the discard prompt taken back
       return { ...s, pendingPrompts: [], turnStep: null } as GameState;
     })();
-    const ai = { answer: (s: GameState) => createAgent('runner', 'normal').chooseAction(s) } as never;
-    const end = discardStep(before, 'runner', ai);
+    const ai = { answer: (s: GameState) => createAgent('runner', 'normal').chooseAction(s) };
+    const end = discardStep(before, 'runner', ai as never);
     expect(end.runner.grip).toHaveLength(5);
-    expect(titles(end)).toEqual(expect.arrayContaining([...titles(before), 'Simulchip']));
-    expect(end.runner.credits).toBe(before.runner.credits - 1);
+    let played = atDiscard(11);
+    while (activePrompt(played)?.side === 'runner') played = executeAction(played, ai.answer(played));
+    expect(titles(end)).not.toEqual(titles(before));
+    expect(titles(end)).toEqual(titles(played));
+    expect(end.runner.credits).toBe(played.runner.credits);
     expect([end.activePlayer, end.turnNumber, end.runner.clicks, end.priority ?? null, end.turnStep ?? null]).toEqual(['runner', before.turnNumber, 0, null, null]);
     expect(end.corp).toEqual(before.corp);
   });

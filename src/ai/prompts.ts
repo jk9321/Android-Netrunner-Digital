@@ -20,7 +20,7 @@ import { ABILITY_ORDER_STEP } from '../core/engine/triggers';
 import { tally } from './diagnostics';
 import { runnerPorts } from './runnerPorts';
 import { chainStats, installChainAudit, installPlayStats, noteSwallowed, runTermStats, runnerOtherKinds } from './stepCounts';
-import { answerNames, deckLevel, freeRezSaving, guardPass, hand, settled, simulate } from './promptOutcome';
+import { answerNames, deckLevel, discardQuestion, freeRezSaving, guardPass, hand, settled, simulate } from './promptOutcome';
 import { ChainAt, refuseOverrun, runAfters, runAnswer, scoreAnswer, stopperPaidScore, withChainWork } from './promptChain';
 import { COHORT, PEER_REVIEW, SYNAPSE, archivesShufflePick, balancedCoverageType, holoManMove, ipEnforcementAgenda, meliesSide, mulligan, peerReviewHide, sabotagePick, shufflesArchivesIntoRD, traceAnswer, turnEndMove, turnStartDraw, untaianPick } from './promptCards';
 import { psiBid } from './psiBid';
@@ -485,10 +485,10 @@ function scoredAnswer(state: GameState, side: SideCode, prompt: Prompt, memory: 
     if (score === undefined) scores.set(i, (score = scoreOf(options[i])));
     return score;
   };
-  // A pick with trash answers inside a Corp decision (its imagined Runner turns): stage 1, then the plays of the card
+  // A pick with trash answers inside a Corp decision (its imagined Runner turns) or a discard's question: stage 1, then the plays of the card
   // stage 1 scores best (installStages). The Runner's own look-ahead scores every distinct play.
   // The decision's side is in the context keys through the anchor (frameKeys).
-  const stages = plays && pricing().rootSide === 'corp' ? installStages(state, options, plays, scored) : null;
+  const stages = plays && (pricing().rootSide === 'corp' || discardQuestion(state, side)) ? installStages(state, options, plays, scored) : null;
   if (stages) {
     if (installPlayStats.on) installPlayStats.staged += plays!.unique.length - stages.length;
     if (frameChecks.on && stages.some(i => !plays!.unique.includes(i))) throw new Error('R-272b: a staged answer is not one of the distinct plays');
@@ -558,7 +558,8 @@ export function installPlays(state: GameState, side: SideCode, prompt: Prompt, o
 
 /**
  * A look-ahead install pick with trash answers (Muse with the memory full) inside a Corp decision (the Corp's
- * imagined Runner turns; the Runner's own look-ahead keeps every distinct play) in two stages
+ * imagined Runner turns) or a question of a discard to hand size, many of which share one budget (the Runner's other
+ * look-ahead keeps every distinct play), in two stages
  * (runner-rework/r272b/ruling-step0.md): stage 1 scores in full, among the distinct plays, every decline, for each card
  * the play whose trash the filter (installFilter) rates best, and for each trash set the card the filter rates best;
  * stage 2 adds every play of the card whose stage 1 play scored best. The answer is the best full score among them
