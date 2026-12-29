@@ -44,12 +44,14 @@ afterEach(() => { STEAL.deals = deals; });
 
 describe('R-440: a card clear goes in the basic clear\'s place, and nowhere else', () => {
   // Deck-pass positions vic-clears-tag-1 (700394 #19: T1, 3 clicks, 11 credits, 1 tag) and -2 (700289 #188: T10, 4 clicks,
-  // 7 credits, 1 tag): the ranking's pick is REMOVE_TAG; Vic's clear is played in its place
+  // 7 credits, 1 tag; asked on its last click, since with more the look-ahead draws first): the pick is REMOVE_TAG; Vic's clear is
+  // played in its place
   for (const name of ['vic-700394', 'vic-700289']) {
     it(`${name}: REMOVE_TAG stays the flat; the agent plays Vic's clear, then its turn goes on legally`, () => {
       // The pick is the ranking's: a steal line (runner/stealLine.ts) would run remote-1 first on vic-700289
       STEAL.deals = 0;
       const { s, ai } = recorded(name);
+      if (name === 'vic-700289') Object.assign(s, { runner: { ...s.runner, clicks: 1 } });
       expect(s.runner.tags).toBeGreaterThan(0);
       const ranked = ai.rankMainActions(structuredClone(s));
       expect(ranked.find(r => r.action.type === 'REMOVE_TAG')!.score).toBe(flatOf(s));

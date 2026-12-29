@@ -131,6 +131,8 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'subroutineCosts:BLOCKED': STATIC,
   'subroutineCosts:SWAPPED_SUB': STATIC,
   'iceCosts:firstIceByOption': STATIC,
+  'unseenIce:PAST': STATIC,
+  'unseenIce:OUT': STATIC,
   'accessPrices:UNSEEN_AGENDA': STATIC,
   'accessPrices:NO_STEAL_HIT': STATIC,
   'accessPrices:accessFires': STATS,

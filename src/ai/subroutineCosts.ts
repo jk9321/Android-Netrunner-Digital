@@ -763,6 +763,8 @@ export interface IcePrice {
   value: number;
   /** Cards the Runner loses to the damage it lets resolve on the way past (for what a steal's damage meets after it); 0 when broken. */
   damage?: number;
+  /** The part of `value` that is that damage's price, for a reader that prices all of a run's damage together (unseenIce.ts). */
+  damageValue?: number;
   /** When the tank is the cheaper way past: the cheapest way that lets no damage through (break it), for a run whose tanks together are more damage than the grip. */
   noDamage?: IcePrice;
   /** The way past is a trasher's (iceCosts.ts iceTrashOn): no subroutine resolves, and a bioroid takes no clicks. */
@@ -834,6 +836,21 @@ export function tankDamage(state: GameState, subs: readonly { label: string; i: 
   }
   return { damage, lethal, flatline, tagEnd };
 }
+/**
+ * The damage these subroutines do to a Runner they stop, one at a time in printed order (9.8.7b), until the run ends: at the
+ * first that ends it, at one the Runner answers by ending it (Semak-samun: "end the run unless the Runner suffers N net
+ * damage", Lionsmane: "unless the Runner jacks out"), or after one that lets it jack out (Karunā).
+ */
+export function stopDamage(state: GameState, subs: readonly { label: string; i: number }[]): number {
+  let damage = 0;
+  for (const p of [...subs].sort((a, b) => a.i - b.i)) {
+    const f = subroutineFacts(p.label);
+    if (f.unless?.netDamage !== undefined || f.unless?.jackOut || (f.does.some(e => e.kind === 'endRun') && subroutineBlocks(state, p.label))) break;
+    damage += subroutineDamage(f, state.runner.tags, state.runner.credits);
+    if (f.does.some(e => e.kind === 'mayJackOut')) break;
+  }
+  return damage;
+}
 /** The ice's subroutines with what letting each resolve costs (subroutineCost), dearest first: the order hosted counters break them in. */
 export function subroutinesDearestFirst(state: GameState, ice: CardInstance): { cost: number; label: string; i: number }[] {
   return plannedSubroutines(state, ice).map((s, i) => ({ cost: subroutineCost(state, s.label, ice), label: s.label, i })).sort((a, b) => b.cost - a.cost);
@@ -857,8 +874,14 @@ export function encounterToll(state: GameState, ice: CardInstance): number {
 export function tankOf(state: GameState, kept: { cost: number; label: string; i: number }[], funhouse: number): IcePrice {
   const { damage, lethal, tagEnd } = tankDamage(state, kept);
   const tankValue = kept.reduce((sum, p) => sum + p.cost, 0) + funhouse;
-  return tankValue === BLOCK || lethal !== undefined || tagEnd !== undefined ? BLOCKED : { credits: 0, value: tankValue, damage };
+  return tankValue === BLOCK || lethal !== undefined || tagEnd !== undefined ? BLOCKED : { credits: 0, value: tankValue, damage, damageValue: damageValueOf(state, kept) };
 }
+/** What the damage of these subroutines is in their prices, each on its own as the price rules have it: never more than the subroutine's whole price. */
+export const damageValueOf = (state: GameState, subs: readonly { cost: number; label: string }[]): number =>
+  subs.reduce((sum, p) => {
+    const d = subroutineDamage(subroutineFacts(p.label), state.runner.tags, state.runner.credits);
+    return d > 0 ? sum + Math.min(p.cost, damageOf(state, d)) : sum;
+  }, 0);
 /**
  * The way past one rezzed ice with `left` credits to pay from (rule 1.16.1: a cost that can't be paid in full is not
  * paid): its price (runPrices') while the credits cover it, else its tank (tankPrice) where that is a way past and

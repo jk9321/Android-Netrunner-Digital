@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { GameState, cardDef, createCardInstance, findCardAnywhere } from '../src/core';
 import { createAgent } from '../src/ai';
-import { icePrice, unknownRoutePrice, unseenIcePool } from '../src/ai/iceCosts';
+import { icePrice } from '../src/ai/iceCosts';
+import { unknownRoutePrice, unseenIcePool, unseenRoute } from '../src/ai/unseenIce';
 import { gatherRun } from '../src/ai/runner/walkView';
 import { runLine } from '../src/ai/runner/runLine';
 import { type EndBoard, endParts, outsidePrice } from '../src/ai/runner/walkWorth';
@@ -15,7 +16,7 @@ import { installIceForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 
 /**
- * R-374: the damage risk of the unknown unrezzed ice on a route (iceCosts.ts unrezzedRouteRisk), read by the walk's end
+ * R-374: the damage risk of the unknown unrezzed ice on a route (unseenIce.ts unseenRoute), read by the walk's end
  * price, runRestWorth and the Corp's steal gate. Rules: 6.9.2c (an unrezzed ice may be rezzed on approach), 9.8.7b and
  * 10.4.4 (net damage more than the grip flatlines), 1.16.11 and 9.3.6f (Attini's threat ability: no credits spent while its
  * subroutines resolve from threat 3).
@@ -38,7 +39,7 @@ function position(code: string, n: number, grip: number, o: { credits?: number; 
   s.id = `r374-${code}-${n}-${grip}-${JSON.stringify(o)}`;
   return s;
 }
-const risk = (s: GameState, n = s.corp.servers['remote-9'].ice.length, taken = 0) => asSide('runner', () => unknownRoutePrice(s, s.corp.servers['remote-9'].ice.slice(0, n), taken).value);
+const risk = (s: GameState, n = s.corp.servers['remote-9'].ice.length, taken = 0) => asSide('runner', () => unknownRoutePrice(s, s.corp.servers['remote-9'].ice.slice(0, n), s.runner.credits, taken).value);
 
 const fixture = (name: string): GameState => JSON.parse(readFileSync(new URL(`./fixtures/${name}.json`, import.meta.url), 'utf8')).state;
 const pick = (s: GameState): string => {
@@ -49,20 +50,20 @@ const pick = (s: GameState): string => {
 const honest = <T>(s: GameState, f: () => T): T => withPricing({ plan: { ...plan(), hiddenDraws: true } }, () => asSide('runner', () => inDecision(s, 'runner', f)));
 
 describe('R-374: the unknown ice of a route priced together', () => {
-  it('two unknown Karunā (4 net each when tanked) against a 5-card grip: one alone is no flatline, the two together are', () => {
+  it('two unknown Karunā (4 net each when tanked) against a 5-card grip: one is a way in, the two together are none (10.4.4)', () => {
     const s = position(KARUNA, 2, 5);
     expect(unseenIcePool(s).map(c => c.cardCode)).toEqual([KARUNA, KARUNA]);
-    const one = risk(s, 1);
-    const two = risk(s, 2);
-    expect(one).toBeGreaterThan(0);
-    // Priced one by one (the old read) the two were 2 x one; together they flatline (10.4.4)
-    expect(two).toBeGreaterThan(2 * one);
+    const chance = (n: number, taken = 0) => asSide('runner', () => unknownRoutePrice(s, s.corp.servers['remote-9'].ice.slice(0, n), s.runner.credits, taken).chance);
+    expect(risk(s, 1)).toBeGreaterThan(0);
+    // One by one each of the two is survived; together they are 8 net. The Runner jacks out of the first after its 2 ("may jack out")
+    expect([chance(1), chance(2)]).toEqual([1, 0]);
+    expect(risk(s, 2)).toBeLessThan(risk(s, 1));
   });
 
-  it('the damage the known ice already does counts first: one unknown Karunā after 2 taken from a 5-card grip flatlines, at the price of the game less the 2', () => {
+  it('the damage the known ice already does counts first: one unknown Karunā (2 net before the Runner may jack out) after 4 taken from a 5-card grip flatlines, at the price of the game less the 4', () => {
     const s = position(KARUNA, 1, 5);
-    expect(risk(s, 1, 2)).toBeGreaterThan(risk(s, 1, 0));
-    honest(s, () => expect(unknownRoutePrice(s, s.corp.servers['remote-9'].ice, 2).value).toBeCloseTo(flatlineWorth(s) - damageMark(s, 2, s.runner.clicks - 1), 6));
+    expect(risk(s, 1, 4)).toBeGreaterThan(risk(s, 1, 0));
+    honest(s, () => expect(unknownRoutePrice(s, s.corp.servers['remote-9'].ice, s.runner.credits, 4).value).toBeCloseTo(flatlineWorth(s) - damageMark(s, 4, s.runner.clicks - 1), 6));
   });
 
   /** The asked line of a run on remote-9 and the parts of its end with `clicks` left and `damage` taken. */
@@ -77,7 +78,7 @@ describe('R-374: the unknown ice of a route priced together', () => {
   it('known and unknown damage on one line: together they cost what their sum costs, so each click draws one card back once (5.2.7c)', () => {
     const s = position(ANEMONE, 1, 5);
     honest(s, () => {
-      const { view, parts } = priced(s, () => ({ damage: 2, clicks: 1 }));
+      const { view, parts } = priced(s, () => ({ damage: 2, grip: 3, clicks: 1 }));
       expect(parts.damage + parts.outside).toBeCloseTo(damageMark(view, 5, 1, 0, 'remote-9'), 6);
       // The one click is taken by the known damage: the unknown 3 (its rez and its subroutines) cost more than alone
       expect(parts.outside).toBeGreaterThan(damageMark(view, 3, 1, 0, 'remote-9'));
@@ -97,7 +98,7 @@ describe('R-374: the unknown ice of a route priced together', () => {
   it('known and unknown damage over the grip together is the game lost whatever the clicks (10.4.4)', () => {
     const s = position(KARUNA, 1, 5);
     honest(s, () => {
-      const { view, parts } = priced(s, () => ({ damage: 2, clicks: 3 }));
+      const { view, parts } = priced(s, () => ({ damage: 4, grip: 1, clicks: 3 }));
       expect(parts.damage + parts.outside).toBeCloseTo(flatlineWorth(view), 6);
     });
   });
@@ -132,8 +133,8 @@ describe('R-374: the unknown ice of a route priced together', () => {
     honest(s, () => expect(breaches(s).with.breach).toBe(0));
   });
 
-  it('with no unknown ice that does damage, the breach is the same number to the last digit', () => {
-    const s = position(PALISADE, 1, 5);
+  it('with an unknown ice the Corp cannot pay for (6.9.2c), the breach is the same number to the last digit', () => {
+    const s = position(PALISADE, 1, 5, { corp: 2 });
     s.corp.servers['remote-9'].root.push(createCardInstance(s, '30045'));
     s.id = `${s.id}-none`;
     honest(s, () => {
@@ -144,8 +145,12 @@ describe('R-374: the unknown ice of a route priced together', () => {
   });
 
   it('Attini (resolvingNoSpend from threat 3; 1.16.11, 9.3.6f): at threat 2 a Runner with credits pays its "unless", at threat 3 it cannot', () => {
-    expect(risk(position(ATTINI, 1, 5, { score: 2, credits: 10 }))).toBe(0);
-    expect(risk(position(ATTINI, 1, 5, { score: 3, credits: 10 }))).toBeGreaterThan(0);
+    const taken = (score: number) => {
+      const s = position(ATTINI, 1, 5, { score, credits: 10 });
+      return asSide('runner', () => unseenRoute(s, s.corp.servers['remote-9'].ice, { corp: 10, left: 10, grip: 5 }).map(o => [o.in, o.damage]));
+    };
+    expect(taken(2)).toEqual([[true, 0]]);
+    expect(taken(3)).toEqual([[true, 3]]);
   });
 
   it('a rezzed Attini read the same way (icePrice, so runPrices and the grip the unknown ice meet): at threat 3 its tank is 3 net, at threat 2 none', () => {
@@ -190,6 +195,9 @@ describe('R-374 boards', () => {
   it('match point holds: Esâ at 6 points v A Kingly Gift 700797 #107 (grip 4, no credits, 1 unknown ice on R&D) still runs R&D', () => {
     const s = fixture('r374-esa-kingly-700797-107');
     expect(s.runner.score).toBe(6);
+    // Two clicks: the open Archives (seven facedown cards) is the surer first run, R&D the run where Archives holds nothing
+    expect(pick(s)).toBe('INITIATE_RUN archives');
+    s.corp.archives = { ...s.corp.archives, faceDown: [], faceUp: [] };
     expect(pick(s)).toBe('INITIATE_RUN rd');
   }, 60_000);
 });

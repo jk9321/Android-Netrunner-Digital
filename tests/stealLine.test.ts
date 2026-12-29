@@ -147,15 +147,16 @@ describe('steal lines: prepare, then run', () => {
     expect(pick).toEqual(line.plays[0]);
   });
 
-  it("Bravado's board: the plan runs the server the search's line is for, so its turn finds no line", () => {
+  it("Bravado's board: the plan stays off the server the search's line is for, so its turn plays the line", () => {
     const start = board(BRAVADO);
     const { target } = searched(board(BRAVADO))!;
-    expect(ask(start).line).toBeNull();
-    const bravado = start.runner.grip.find(c => cardDef(c).title === 'Bravado')!.instanceId;
+    const { line, pick } = ask(start);
+    expect(line).toMatchObject({ target });
+    expect(pick).toEqual(line!.plays[0]);
     const game = new GameRunner(start, { corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
     const played: GameAction[] = [];
     while (!game.state.activeRun && game.state.turnNumber === start.turnNumber && game.step()) played.push(game.last!);
-    expect(played).toContainEqual(expect.objectContaining({ type: 'PLAY_OPERATION_OR_EVENT', cardInstanceId: bravado }));
+    expect(played[0]).toEqual(line!.plays[0]);
     expect(game.state.activeRun?.server).toBe(target);
   });
 

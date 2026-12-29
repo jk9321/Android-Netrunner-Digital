@@ -48,7 +48,7 @@ function walked(s: GameState, server: string, tail: (ws: RunnerWalkState) => str
   const q = gatherRun(s, server, {});
   if (typeof q === 'string') return NaN;
   const outside = outsidePrice(s, q, {});
-  const start: RunnerWalkState = { ...q.first, pool: q.locked ? q.pool : Math.max(0, q.pool - outside.credits), damage: 0, core: 0, discard: 0, bounced: [], noSteal: false, labels: [] };
+  const start: RunnerWalkState = { ...q.first, pool: q.pool, damage: 0, core: 0, discard: 0, bounced: [], noSteal: false, labels: [] };
   const worth = (e: EndBoard) => endWorth(s, q, {}, outside, start.pool, e, 0, new Map());
   const walk = new Traversal<number, RunnerWalkState>(runnerReading(NUMBERS, q, worth, flatlineLoss(s), new Map(), tail), q.board, [q.target]);
   return walk.fromRunStart(start);

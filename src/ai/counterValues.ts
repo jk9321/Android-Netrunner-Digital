@@ -5,7 +5,7 @@ import { logValue } from './valueModel';
 
 import type { CounterType } from './cards';
 import { CARDS, COUNTER_FORMULAS, COUNTER_WORTH, FIRST_COUNTER } from './cards';
-import { unseenIcePool } from './iceCosts';
+import { unseenIcePool } from './unseenIce';
 import { trojanRelief } from './iceValues';
 import { hostedTrojans } from './subroutineCosts';
 import { lock, mean, memo, perTurn } from './valueModel';
@@ -53,9 +53,9 @@ export function paidOneATurn(n: number): number {
  * counters, what Botulus takes off the ice's price), read by the one owner of a host's worth (issue #68). The
  * host prompt, the install action and the reply all read it through the board's own term.
  * - Input 1: a facedown host the Runner doesn't know (the engine's hiddenFromRunner; rule 10.2.2a) is worth the formula
- *   averaged over the unseen ice pool (iceCosts.ts unseenIcePool, the pool unrezzedRouteRisk reads), each pool card standing
+ *   averaged over the unseen ice pool (unseenIce.ts unseenIcePool, the pool unseenRoute reads), each pool card standing
  *   in for the host: one multiset, so the same on the real state and on any deal of the same knowledge. Worked out once
- *   per state and trojan code; the first such host asked stands for the place, as unrezzedRouteRisk's pool does.
+ *   per state and trojan code; the first such host asked stands for the place.
  * - Input 2: a later copy of an 'idle' trojan (runFacts.trojan.second) is worth 0. One that 'adds' (Botulus) is priced
  *   beside the copies already there by its formula (iceValues.ts trojanRelief).
  * Not installed yet (in hand): on the best rezzed ice it could go on, else 0.5 (unchanged).

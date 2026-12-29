@@ -4,7 +4,8 @@ import { RunFlag, runFlagOf } from '../core/engine/flags';
 import type { RedirectFacts } from './cards/types';
 import { BLOCK, BLOCKED, type IcePrice, payOrTank, spendCost, total } from './subroutineCosts';
 import { runBudget } from './breakPlans';
-import { approachCost, bioroidClicks, bypassesAhead, icePrice, iceTrashOn, overUnseen, unrezzedRouteRisk } from './iceCosts';
+import { approachCost, bioroidClicks, bypassesAhead, icePrice, iceTrashOn } from './iceCosts';
+import { TRASHER, unseenRoute } from './unseenIce';
 import { breachAccesses, breachedServer } from './accessPrices';
 import { breachRest, offeredValueWin } from './breachWorth';
 import { damageMark } from './damageClock';
@@ -140,14 +141,15 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory): number {
   let credits = 0;
   let lost = 0;
   let damage = 0;
-  const prices = runPrices(state, ahead, skip);
+  // The ice ahead by its own price; the unrezzed ice together below (unseenRoute), a known one too (a named approximation)
+  const up = ahead.filter(ice => ice.isRezzed);
+  const prices = runPrices(state, up, skip);
   if (!prices) return 0; // a flatline on the way in whatever is broken (10.4.4)
-  for (const ice of ahead) {
-    const price = prices.get(ice.instanceId)!;
+  for (const price of prices.values()) {
     if (total(price) === BLOCK) return 0;
     credits += price.credits;
     lost += price.value;
-    if (ice.isRezzed) damage += price.damage ?? 0;
+    damage += price.damage ?? 0;
   }
   // Once the breach has begun, only what is still to come (the cards already accessed, and the one a prompt is about, are
   // priced by their own answers: counted here too they were a double count, the 0.8 in scoreOutcome partly hiding it)
@@ -158,7 +160,7 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory): number {
   // approach toll from what is left (approachCost, the clicks after the bioroids' click breaks). The ice the run bypasses
   // (bypassesAhead, as iceCreditsAhead reads it) takes nothing. So the rest of a run is priced on money the Runner has, and
   // never falls as the bank grows
-  const rezzed = ahead.filter(ice => ice.isRezzed && !skip.has(ice.instanceId));
+  const rezzed = up.filter(ice => !skip.has(ice.instanceId));
   let left = runBudget(state);
   for (const ice of [...rezzed].reverse()) {
     const price = prices.get(ice.instanceId)!;
@@ -170,17 +172,20 @@ export function runRestWorth(state: GameState, memory?: RunnerMemory): number {
     damage += (way.damage ?? 0) - (price.damage ?? 0);
   }
   if (!approachCost(state, runDestination(run), state.runner.clicks - bioroidClicks(state, rezzed.filter(ice => !prices.get(ice.instanceId)!.trash)), left, true)) return 0;
-  // The unrezzed ice ahead together, on top of the rezzed ice's tanks, with the clicks left to draw back (unrezzedRouteRisk)
-  const unseen = ahead.filter(ice => !ice.isRezzed);
-  lost += unrezzedRouteRisk(state, unseen, t => damageMark(state, damage + t, state.runner.clicks));
   // The server the run breaches (breachedServer), not the attacked one; before the breach, with the rig's and cards' extra
   // accesses less what they spend (accessPrices.ts breachAccesses), as the walk's breach end prices them
   const breached = breachedServer(run);
   const rest = breachRest(state);
   const extra = rest?.under ? { accesses: 0, offered: 0, cost: 0 } : breachAccesses(state, breached, { runServer: run.server, before: run.extraAccesses });
-  // At the grip the damage on the way leaves, the unrezzed ice's too; more than it ends the game before the breach (10.4.4)
+  // Over the ways the unrezzed ice can end from what the rezzed ice leaves (unseenIce.ts): the breach of those that get in,
+  // at the grip they leave, less what each spends, with the clicks left to draw back, as the walk's end prices them
   const grip = state.runner.grip.length - damage;
-  const worth = overUnseen(state, unseen, t => (t > grip ? 0 : offeredValueWin(state, breached, run.extraAccesses + extra.accesses, extra.offered, memory, rest, grip - t).value));
-  return Math.max(0, worth - extra.cost - spendCost(state, credits) - lost);
+  const mark = (cards: number) => damageMark(state, cards, state.runner.clicks);
+  let worth = 0;
+  for (const o of unseenRoute(state, ahead.filter(ice => !ice.isRezzed), { corp: state.corp.credits, left, grip, spent: [...prices.values()].some(p => p.trash) ? [TRASHER] : [] })) {
+    const breach = o.in ? offeredValueWin(state, breached, run.extraAccesses + extra.accesses, extra.offered, memory, rest, grip - o.damage).value - extra.cost : 0;
+    worth += o.p * (breach - spendCost(state, credits + o.credits) - o.harm - (o.damage > 0 ? mark(damage + o.damage) - mark(damage) : 0));
+  }
+  return Math.max(0, worth - lost);
 }
 

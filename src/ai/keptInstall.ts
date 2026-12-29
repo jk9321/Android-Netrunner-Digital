@@ -176,7 +176,7 @@ export function handTrojans(state: GameState): CardInstance[] {
 }
 
 /** Getting past `ice` with the program `card` of the grip installed at it, its worth in the hand not in the price. */
-const handUse = (state: GameState, ice: CardInstance, card: CardInstance): KeptUse | undefined =>
+export const handUse = (state: GameState, ice: CardInstance, card: CardInstance): KeptUse | undefined =>
   memo(state, `handUse:${card.cardCode}:${ice.instanceId}:${iceStrength(state, ice)}`, () => useOf(state, ice, card, cardDef(card).cost ?? 0, [undefined, ...losable(state, ice)]));
 
 /** The installed card or identity that installs a program from the grip during a run, once a turn and for no click (Arissana). */

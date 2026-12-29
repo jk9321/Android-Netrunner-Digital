@@ -238,7 +238,7 @@ describe('AI code health (audit guards)', () => {
     const runner = (readdirSync(new URL('../src/ai/runner/', import.meta.url)) as string[]).filter(f => f.endsWith('.ts')).map(f => `runner/${f}`);
     expect(runner).toContain('runner/run.ts');
     // runs.ts's peels stay inside this guard
-    const files = ['runs.ts', 'subroutineCosts.ts', 'breakPlans.ts', 'iceCosts.ts', 'serverOdds.ts', 'accessPrices.ts', 'breachWorth.ts', 'runnerAI.ts', ...runner];
+    const files = ['runs.ts', 'subroutineCosts.ts', 'breakPlans.ts', 'iceCosts.ts', 'unseenIce.ts', 'serverOdds.ts', 'accessPrices.ts', 'breachWorth.ts', 'runnerAI.ts', ...runner];
     const source = (f: string) => readFileSync(new URL(`../src/ai/${f}`, import.meta.url), 'utf8');
     // Card-code constants: defined in either file (`const NAME = '3dddd'`), whether used there or imported from runs.ts
     const constants = files.flatMap(f => [...source(f).matchAll(/const ([A-Z_]+) = '3\d{4}'/g)].map(m => m[1]));
@@ -537,6 +537,7 @@ describe('AI code health (audit guards)', () => {
     'accessPrices.ts': 'runs.ts',
     'serverOdds.ts': 'runs.ts',
     'iceCosts.ts': 'runs.ts',
+    'unseenIce.ts': 'runs.ts',
     'keptInstall.ts': 'runs.ts',
     'breakPlans.ts': 'runs.ts',
     'subroutineCosts.ts': 'runs.ts',
@@ -600,11 +601,10 @@ describe('AI code health (audit guards)', () => {
       creditsAhead: { 'accessPrices.ts#accessCredits': HELPER('accessCredits') },
       iceCreditsAhead: { 'iceCosts.ts#creditsAhead': HELPER('creditsAhead') },
       // A Crew takes one ice, so every reader that adds up ice asks with its whole list
-      iceTrashOn: { 'iceCosts.ts#creditNeeds': 'the credit readers\' list', 'runs.ts#runPrices': "the price readers' list" },
+      iceTrashOn: { 'iceCosts.ts#creditNeeds': 'the credit readers\' list', 'runs.ts#runPrices': "the price readers' list", 'unseenIce.ts#rowsOf': 'the one unseen ice asked about: a route takes a trasher once (TRASHER)' },
       creditNeeds: {
         'accessPrices.ts#outsideNeeds': "accessCredits' ice before a run, and accessClicks' bioroids (a trashed one asks no clicks)",
         'iceCosts.ts#iceCreditsAhead': HELPER('creditsAhead'),
-        'runner/walkWorth.ts#outsidePrice': "the walk's waste term",
       },
       // R-157: the access's purse when serverValue gets none
       accessCredits: {
@@ -637,8 +637,7 @@ describe('AI code health (audit guards)', () => {
   });
 
   // D2's list: no run decision reads the per-ice price. Its readers, by file and function: the Corp's valuations and rezzes, iceValues.ts's Runner
-  // view (iceWorthOf), runSuccess's passOdds and Vantage Point's sum (debt row), and the walk's outside price (D4's two
-  // named approximations). A new reader fails.
+  // view (iceWorthOf), runSuccess's passOdds and Vantage Point's sum (debt row), and the unseen ice's cards (unseenIce.ts). A new reader fails.
   it('reads icePrice, iceCost and iceCreditNeed only at these readers (D2, R-C1 W2)', () => {
     const CORP = "the Corp's valuation or rez (D2: leave)";
     const D2: Record<string, Record<string, string>> = {
@@ -646,7 +645,7 @@ describe('AI code health (audit guards)', () => {
         'iceCosts.ts#iceCost': 'its total',
         'accessPrices.ts#outsideNeeds': "the purse and the clicks before a run when serverValue gets none (R-157)",
         'runs.ts#runPrices': "runRestWorth's (R-149)",
-        'iceCosts.ts#unknownIcePrice': "D4: the unknown ice's outside price, today's policy (V8, CP2: unknown ice only; a known one is walked); their damage risk together apart (unrezzedRouteRisk); read by the walk's outsidePrice and stealOdds' run gate (seenWayIn), so the two agree",
+        'unseenIce.ts#rowsOf': "each card the unseen ice may be, turned up: the ways past it, read by every run price (unseenRoute) and stealOdds' run gate (seenWayIn), so the two agree; a known ice is walked",
       },
       iceCost: {
         'iceValues.ts#iceWorthOf': "the Runner's guess for unrezzed ice in its own view",
@@ -659,7 +658,7 @@ describe('AI code health (audit guards)', () => {
         'iceCosts.ts#weakestIce': "the Corp's install prompt that trashes ice first (Mercia B4LL4RD, Ansel 1.0): not a run decision",
       },
       iceCreditNeed: {
-        'iceCosts.ts#creditNeeds': "a list's needs with the Runner's ice trashers taken once each: the walk's waste term (walkWorth.ts outsidePrice, D4's second named approximation: the rezzed ice outward of an unknown unrezzed one)",
+        'iceCosts.ts#creditNeeds': "a list's needs with the Runner's ice trashers taken once each",
         'accessPrices.ts#accessCredits': "the purse when serverValue gets none (R-157)",
         'iceCosts.ts#iceCreditsAhead': "creditsAhead's, for accessCredits' purse (R-157; its refusal-fallback reader went with R-C1 CP2 O's B1)",
         'simpleCorp.ts#runIceNeed': "the clean-sheet Corp's run rez (runRez): the Runner's need for the approached ice in the run under way; lock, fit and lock money read the hold walk (iceFit.ts)",

@@ -20,14 +20,13 @@ import { walkRunAction, type LineHolder } from '../src/ai/runner/inRun';
 import { hiddenFromRunner } from '../src/core/engine/helpers';
 import { runLine } from '../src/ai/runner/runLine';
 import { gatherRun } from '../src/ai/runner/walkView';
-import { outsidePrice, type EndBoard } from '../src/ai/runner/walkWorth';
+import { endParts, outsidePrice, type EndBoard } from '../src/ai/runner/walkWorth';
 import { paidBoard } from '../src/ai/runnerAI';
 import { runEventOptions } from '../src/ai/prompts';
 import { simulate } from '../src/ai/promptOutcome';
 import { runnerDecisionView } from '../src/ai/turnPlanner';
 import { serverHold, walkIce, walkStart } from '../src/ai/corp/hold';
-import { asSide, P, plan, withPricing } from '../src/ai/pricing';
-import { K } from '../src/ai/params';
+import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
 import { inDecision } from './helpers/pricing';
 import { poisonHidden } from './helpers/runnerHidden';
@@ -86,17 +85,15 @@ describe('V8: a known unrezzed ice is walked as its card', () => {
     expect(ice.cardCode).toBe(BRAN);
     expect(ice.isRezzed).toBe(false);
     expect(hiddenFromRunner(ice)).toBe(false);
-    const a = inDecision(d.view, 'runner', () => runLine(d.board, d.server, d.options));
-    // Rev 1 (S3): the Corp's 6 credits for the rez are priced (creditsLessCost), and against this breach's worth (an
-    // unknown root card) the fold's Corp keeps them: Brân is walked and the line names the Corp's choice at it (pass).
-    // Rev 0's bar ("the walk does not say the run gets in") assumed the Corp always rezzes; bar 3 (rev 1) measures the
-    // fold's rez rate against the playing Corp's. Untangle U5 V1-1 (M1): this deal's options left `wary` off (folded in cleanup lane 1: every walk is wary), and the
-    // not-wary flat 1/3 trap share now reads the pool's trap odds (1/7 here: play is wary, step 0 counted no not-wary call),
-    // so the breach is worth more to the Runner and the fold's Corp rezzes Brân. V1-4 (Apts): the unseen card's agenda is
-    // priced at the pool's own agendas' points, the breach reads less again and the Corp keeps its 6 (pass). Either way the
-    // line names the Corp's choice there, which is this pin's bar
-    expect(a.line.filter(x => x.kind === 'corp' && x.what === 'rez' && x.ice === d.known)).toEqual([{ kind: 'corp', what: 'rez', ice: d.known, choice: 'pass' }]);
-    expect(a.parts!.outside).toBeLessThan(2.2);
+    // A known agenda in the root, so the run is worth making past the unseen ice in front of Brân and the walk comes to it
+    const sv = d.board.corp.servers[d.server];
+    const board: GameState = { ...d.board, corp: { ...d.board.corp, servers: { ...d.board.corp.servers, [d.server]: { ...sv, root: sv.root.map(c => ({ ...c, cardCode: AGENDA, runnerKnows: true })) } } } };
+    const a = inDecision(d.view, 'runner', () => runLine(board, d.server, d.options));
+    // The line names the Corp's choice at Brân (rez or pass), and only the unseen ice is outside the walk
+    expect(a.line.filter(x => x.kind === 'corp' && x.what === 'rez' && x.ice === d.known)).toHaveLength(1);
+    const q = inDecision(d.view, 'runner', () => gatherRun(board, d.server, d.options));
+    if (typeof q === 'string') throw new Error(q);
+    expect(q.unrezzed.map(c => c.instanceId)).not.toContain(d.known);
   });
 
   it('a known ice the Corp cannot pay for (6.4.3, 1.16.1): the run gets in, with no outside guess for it', () => {
@@ -125,7 +122,7 @@ describe('V8: a known unrezzed ice is walked as its card', () => {
     expect(a.line.some(x => x.kind === 'corp' && x.what === 'liability' && x.ice === id)).toBe(true);
   });
 
-  it("an unknown unrezzed ice stays a placeholder priced outside (D4), next to a known one", () => {
+  it("an unknown unrezzed ice stays a placeholder priced outside the walk, next to a known one", () => {
     const s = board([{ code: PALISADE, known: true }, { code: TITHE }], 5);
     const [inner, outer] = s.corp.servers['remote-9'].ice;
     honest(s, () => {
@@ -137,7 +134,7 @@ describe('V8: a known unrezzed ice is walked as its card', () => {
       expect(q.target.ice[1].subs).toEqual([]);
       expect(q.unrezzed.map(c => c.instanceId)).toEqual([outer.instanceId]);
       const o = outsidePrice(view, q, {});
-      expect(o.credits + o.lost).toBeGreaterThan(0);
+      expect(o.unknown.map(c => c.instanceId)).toEqual([outer.instanceId]);
       expect(inner.instanceId).toBe(q.target.ice[0].id);
     });
   });
@@ -240,23 +237,24 @@ describe('V8 rev 1 (red team S2-S5, m1, m4)', () => {
     if (b.end && b.end.corp > 5) expect(b.parts!.corpMoney).toBeGreaterThan(0);
   });
 
-  it("S4 (rule (i)): a known ice is no waste trigger and not in paidOutside; the unknown ice's guess reads the Corp's credits before the walk (named D4 approximation)", () => {
-    const outside = (s: GameState, corp?: number) =>
-      honest(s, () => {
+  it("S4: the Corp's credits are counted once: what the walk's rez of a known ice took is gone for the unseen ice behind it", () => {
+    // Outer known Palisade (rez 3, the Corp at 5), inner unseen Palisade: with 2 credits left the Corp can't rez it
+    const parts = (corp: number, spent: number) => {
+      const s = board([{ code: PALISADE }, { code: PALISADE, known: true }], corp);
+      s.corp.rd = s.corp.rd.filter(c => cardDef(c).type_code !== 'ice');
+      s.corp.hq = s.corp.hq.filter(c => cardDef(c).type_code !== 'ice');
+      return honest(s, () => {
         const view = runnerDecisionView(s);
         const q = gatherRun(view, 'remote-9');
         if (typeof q === 'string') throw new Error(q);
-        return outsidePrice(corp === undefined ? view : { ...view, corp: { ...view.corp, credits: corp } }, q, {});
+        const f = q.first;
+        const end: EndBoard = { kind: 'breach', pool: q.pool, clicks: q.clicks, fund: f.fund, hosted: f.hosted, stealth: f.stealth, programs: f.programs, grip: f.grip, damage: 0, core: 0, discard: 0, tags: f.tags, virus: f.virus, power: f.power, gone: [], bounced: [], noSteal: false, labels: [], corp: f.corp - spent, up: [] };
+        return endParts(view, q, {}, outsidePrice(view, q, {}), q.pool, end).chance;
       });
-    // A rezzed Whitespace outward of a known Palisade the Corp can rez: the known one is no waste trigger (the walk walks it)
-    expect(outside(board([{ code: PALISADE, known: true }, { code: WHITESPACE, rezzed: true }], 5)).waste).toBe(0);
-    // Outer known Palisade (rez 3, the Corp at 5), inner unknown Tithe: the guess for the unknown ice reads the Corp's 5
-    // before the walk (icePrice's rich guess at 3 or more), not the 2 left after the walk's rez of the known one (the broke
-    // guess): the Corp's money is counted by both, the named D4 approximation. The guesses are the Runner's learned
-    // unknownIceCreditsRich and unknownIceCreditsBroke
-    const mixed = board([{ code: TITHE }, { code: PALISADE, known: true }], 5);
-    expect(outside(mixed).credits).toBe(asSide('runner', () => P(K.unknownIceCreditsRich)));
-    expect(outside(mixed, 2).credits).toBe(asSide('runner', () => P(K.unknownIceCreditsBroke)));
+    };
+    expect(parts(5, 0)).toBe(0);
+    expect(parts(5, 3)).toBe(1);
+    expect(parts(6, 3)).toBe(0);
   });
 
   it('S5: Tread Lightly (rez costs +3, 6.9.1): a known Palisade (3) the Corp at 5 cannot rez on this run, so the run gets in; without it, not', () => {

@@ -120,7 +120,7 @@ describe('R-264 item B: one Runner walk question is bounded (a memo-entry budget
         const q = gatherRun(s, 'remote-4', {});
         if (typeof q === 'string') throw new Error(q);
         const outside = outsidePrice(s, q, {});
-        const start: RunnerWalkState = { ...q.first, pool: Math.max(0, q.pool - outside.credits), damage: 0, core: 0, discard: 0, bounced: [], noSteal: false, labels: [] };
+        const start: RunnerWalkState = { ...q.first, pool: q.pool, damage: 0, core: 0, discard: 0, bounced: [], noSteal: false, labels: [] };
         const w = (e: EndBoard) => endWorth(s, q, {}, outside, start.pool, e, 0, new Map());
         return new Traversal<number, RunnerWalkState>(runnerReading(NUMBERS, q, w, flatlineLoss(s), new Map(), marksTail, undefined, grain), q.board, [q.target]).fromRunStart(start);
       });

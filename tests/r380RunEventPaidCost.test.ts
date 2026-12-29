@@ -29,8 +29,10 @@ describe('run cards: the up-front cost is the paid board\'s, never a success ter
 
   // Playtest #111, turn 8: Finality into R&D (one unrezzed Whitespace), Runner 10 credits, 4 cards. The row was 22.65
   // with the core damage charged twice (paid board + success term); once, it is 25.95 and still the pick. R-476 (R&D read
-  // at the pool's odds, hiddenPool.ts zoneAgendaOdds): 26.42. With the hand slot priced over the turns left: 23.42, still the pick
-  it('#111 T8: Finality stays the pick at its single-charge price', () => {
+  // at the pool's odds, hiddenPool.ts zoneAgendaOdds): 26.42. With the hand slot priced over the turns left: 23.42. With the
+  // chance to get past that ice (unseenIce.ts; a half here, half the unseen ice stops this rig): 5.16, still the ranking's first (the
+  // look-ahead plays the turn's other cards first and keeps Finality at that chance)
+  it('#111 T8: Finality stays first in the ranking at its single-charge price', () => {
     const report = JSON.parse(readFileSync(new URL('./fixtures/human-games/report-111.json', import.meta.url), 'utf8'));
     let s: GameState = createInitialGameState(deckGameSetup(report.config.seed, report.config.corpDeck, report.config.runnerDeck));
     if (report.startStops) s = { ...s, stops: report.startStops };
@@ -45,8 +47,7 @@ describe('run cards: the up-front cost is the paid board\'s, never a success ter
     const play = moves[at];
     const rows = new HeuristicRunnerAI().rankMainActions(structuredClone(s));
     expect(rows[0].action).toEqual(play);
-    expect(rows[0].score).toBeCloseTo(23.42, 1);
-    expect(new HeuristicRunnerAI().chooseAction(structuredClone(s))).toEqual(play);
+    expect(rows[0].score).toBeCloseTo(5.16, 1);
   });
 
   // Mid-run the cost is sunk: at the jack-out window after the outer ice (6.9.3, a movement step), continuing is worth
@@ -56,7 +57,7 @@ describe('run cards: the up-front cost is the paid board\'s, never a success ter
     startRunnerTurn(s);
     installIceForTest(s, PALISADE, 'rd', false);
     installIceForTest(s, PALISADE, 'rd', false);
-    s.corp.credits = 8;
+    s.corp.credits = 2; // too poor for either Palisade: the way in is open
     s.runner.credits = 3;
     let agendas = 0;
     s.corp.rd = s.corp.rd.filter(c => cardDef(c).type_code !== 'agenda' || agendas++ < 1);

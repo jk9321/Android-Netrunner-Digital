@@ -386,22 +386,22 @@ describe('F6, the run\'s riders are read from the run itself (exploit hunt 2; br
     expect([o.breachAs, o.extraAccesses]).toEqual(['rd', 1]);
   });
 
-  it('a run event\'s own credits are counted once mid-run (red team R2-4): the outside price reads the run\'s fund, not the entry\'s bonus again', () => {
+  it('a run event\'s own credits are counted once mid-run (red team R2-4): the unseen ice is paid from the run\'s fund, not the entry\'s bonus again', () => {
     const s = newGame();
     startRunnerTurn(s);
     s.runner.rig = { ...s.runner.rig, programs: [], hardware: [], resources: [] };
     s.runner.credits = 3;
     s.corp.credits = 10;
-    installIceForTest(s, TITHE_ICE, 'hq', false); // inner, unrezzed: the Corp can rez it
-    installIceForTest(s, PALISADE, 'hq', true); // outer, rezzed: what passing it costs is the wasted share's base
+    installIceForTest(s, TITHE_ICE, 'hq', false); // unrezzed: the Corp can rez it
+    // What the run can pay the unseen ice with: the pool, the fund and the credits on cards (walkWorth.ts unseenEnds)
     const price = (b: GameState, bonus: number) =>
       inDecision(b, 'runner', () => {
-        const q = gatherRun(b, 'hq');
+        const q = gatherRun(b, 'hq', bonus ? { bonusCredits: bonus } : {});
         if (typeof q === 'string') throw new Error(q);
-        return outsidePrice(b, q, bonus ? { bonusCredits: bonus } : {}).waste;
+        return q.pool + q.first.fund + q.first.hosted + q.first.stealth;
       });
     // Planning (no run): the event's 5 are the run's to come, so they count
-    expect(price(s, 5)).not.toBe(price(s, 0));
+    expect(price(s, 5)).toBe(price(s, 0) + 5);
     // Mid-run with Overclock's 5 on the run: the engine's budget holds them already
     const run = executeAction(structuredClone(s), { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' });
     const mid = structuredClone(run);

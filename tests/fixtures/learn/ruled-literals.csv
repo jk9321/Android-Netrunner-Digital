@@ -98,10 +98,6 @@ row,entry,file,line,text,name
 270,coreSlotUse,src/ai/effectValues.ts,486,0.5,CORE_SLOT_USE
 274,bluffShare,src/ai/effectValues.ts,604,0.3,
 276,bluffFloor,src/ai/effectValues.ts,607,0.3,
-1373,rezTaxShare,src/ai/runner/walkWorth.ts,98,0.3,
-1375,outsideWasteBroke,src/ai/runner/walkWorth.ts,123,0.5,
-1377,outsideWasteShort,src/ai/runner/walkWorth.ts,123,0.25,
-1378,outsideWasteRich,src/ai/runner/walkWorth.ts,123,0.1,
 1379,subUnknown,src/ai/runner/walkWorth.ts,193,2,
 1380,subUnknown,src/ai/runner/walkWorth.ts,197,2,
 1657,promptDrawnKeep,src/ai/prompts.ts,71,0.5,

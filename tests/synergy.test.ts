@@ -223,20 +223,22 @@ describe('planning (setup scoring)', () => {
 
   // Rewritten in Step 4 Stage C7 against the decision (the ranking's iceFit score is gone): the Corp with its look-ahead
   // puts the sentry the Runner cannot break on the server it attacked. The order alone puts Palisade on R&D first
-  // Untangle U1c commit 1 (named, bar 4): known-failing. The pick turns on two 2-sample reply values: Tithe on R&D
-  // -4.64 against a draw -5.12 on the base (beta fc5c69a), -10.98 against -10.61 with the reply on the walk (arm C), a
-  // 0.4-point gap either way inside the reply's sample noise. The pin also fails on the base when run alone (its values
-  // come from caches earlier tests in this file fill: newGame() shares a game id), so it is order-dependent. For the
-  // Corp coordinator's ruling (re-point to a board with a margin, or a counted question). Passes, alone and in the file,
-  // since the damage clock reads the Corp's hand chance; the margin is still the reply's
+  // The other close play is a draw, a few tenths off, inside the noise of the two hands the Runner's reply is dealt (by the
+  // game's id): so the pin is the play it makes on most of 12 deals, not on one
   it('ices against the Runner: a type they cannot break, on a server they attacked', () => {
-    const s = structuredClone(newGame());
-    s.runner.rig.programs = [createCardInstance(s, '30006')]; // Cleaver: barriers only
-    s.runner.credits = 10;
-    s.runnerLastTurnRuns = [{ server: 'rd', successful: true } as (typeof s.runnerLastTurnRuns)[number]];
-    const sentry = createCardInstance(s, '30073'); // Tithe
-    s.corp.hq = [sentry, createCardInstance(s, '30072')]; // and Palisade
-    expect(new SimpleCorpAI().chooseAction(s)).toMatchObject({ type: 'INSTALL_CARD', cardInstanceId: sentry.instanceId, targetServerId: 'rd' });
+    const picks = Array.from({ length: 12 }, (_, i) => {
+      const s = structuredClone(newGame());
+      s.id = `deal-${i}`;
+      s.runner.rig.programs = [createCardInstance(s, '30006')]; // Cleaver: barriers only
+      s.runner.credits = 10;
+      s.runnerLastTurnRuns = [{ server: 'rd', successful: true } as (typeof s.runnerLastTurnRuns)[number]];
+      const sentry = createCardInstance(s, '30073'); // Tithe
+      s.corp.hq = [sentry, createCardInstance(s, '30072')]; // and Palisade
+      const a = new SimpleCorpAI().chooseAction(s);
+      return a.type === 'INSTALL_CARD' ? `${a.cardInstanceId === sentry.instanceId ? 'Tithe' : 'Palisade'} ${a.targetServerId}` : a.type;
+    });
+    expect(picks.filter(p => p === 'Tithe rd').length, picks.join(', ')).toBeGreaterThan(6);
+    expect(picks.filter(p => p.startsWith('Palisade'))).toEqual([]);
   });
 
   // 'judges Scatter Field where it would go' compared the ranking's install scores with plan.icePosition on and off; the

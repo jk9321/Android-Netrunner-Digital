@@ -137,7 +137,8 @@ describe('R-204: Burner on the NRDB 1571 T1 board (4 clicks, HQ 3 cards, unprote
     const entry = CARDS[BURNER];
     const real = entry.run!;
     vi.spyOn(entry, 'run').mockImplementation(state => ({ ...real(state), successBonus: 0 }));
-    const without = burnerRow({ ...s, id: `${s.id}-nobonus` });
+    // The same id: the Runner's view deals the unseen cards by it, and the tag prices read them
+    const without = burnerRow(s);
     expect(priced - without).toBeCloseTo(3, 2);
   });
 });

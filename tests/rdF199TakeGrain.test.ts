@@ -159,12 +159,11 @@ describe('F199 option 3c: the Corp take walks the free cards at a coarser grain'
   };
 
   it("red team B2's board R1, free cards added: the Corp's rez of Ansel and the Runner's turn are beta's", () => {
-    // Under the shipped tables the Corp rezzes Ansel to protect the agenda, Ansel trashes Cleaver, the take grain fires,
-    // and nothing is stolen. The Runner draws, then plays Tread Lightly into the run (since R-333's HQ count, and still at
-    // the pool's odds, hiddenPool.ts zoneAgendaOdds; it clicked for a credit and ran before), so the rez costs 9: 10 -> 1
-    const r1 = turnR1(boardR1());
-    expect(r1.log).toEqual(['1/0']);
-    expect(r1.programs).toEqual([UNITY, GOURMAND, LEECH]);
+    // Under the shipped tables the Corp rezzes Ansel (10 -> 4) to protect the agenda, the take grain fires, and nothing is
+    // stolen. The run is made here: the Runner itself reads its chance past the facedown Ansel (unseenIce.ts) and stays home
+    const r1 = turnR1(executeAction(boardR1(), { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote-9' }));
+    expect(r1.log).toEqual(['4/0']);
+    expect(r1.programs).toEqual([UNITY, CLEAVER, GOURMAND, LEECH]);
     expect(r1.dropped).toBeGreaterThan(0);
   }, 60_000); // a whole Runner and Corp turn
 

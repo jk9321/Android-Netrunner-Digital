@@ -11,7 +11,8 @@ import { runRestWorth } from '../src/ai/runs';
 import { serverValue } from '../src/ai/breachWorth';
 import { breachAccesses, trapHit } from '../src/ai/accessPrices';
 import { isTrap } from '../src/ai/serverOdds';
-import { icePrice, unknownRoutePrice } from '../src/ai/iceCosts';
+import { icePrice } from '../src/ai/iceCosts';
+import { unknownRoutePrice } from '../src/ai/unseenIce';
 import { bestBreakPlan } from '../src/ai/breakPlans';
 import { BLOCK, subroutineCost, tagCost, tankDamage } from '../src/ai/subroutineCosts';
 import { runRank } from './helpers/pricing';
@@ -741,14 +742,14 @@ describe('an unrezzed ice priced as the ice still unseen (rules 6.9.2c, 9.8.7b, 
   it('is a damage risk the Runner holding 1 card prices, and less so on 5 cards', () => {
     const one = position(1, 10);
     const five = position(5, 10);
-    const r1 = asSide('runner', () => unknownRoutePrice(one.s, [one.ice]).value);
-    const r5 = asSide('runner', () => unknownRoutePrice(five.s, [five.ice]).value);
+    const r1 = asSide('runner', () => unknownRoutePrice(one.s, [one.ice], 5).value);
+    const r5 = asSide('runner', () => unknownRoutePrice(five.s, [five.ice], 5).value);
     expect(r1).toBeGreaterThan(0);
     expect(r5).toBeLessThan(r1);
   });
   it('is none when the Corp cannot pay to rez any of it', () => {
     const broke = position(1, 0);
-    expect(asSide('runner', () => unknownRoutePrice(broke.s, [broke.ice]).value)).toBe(0);
+    expect(asSide('runner', () => unknownRoutePrice(broke.s, [broke.ice], 5).value)).toBe(0);
   });
 });
 

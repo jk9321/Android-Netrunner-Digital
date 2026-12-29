@@ -5,6 +5,8 @@ import { deckGameSetup } from '../src/data/decks';
 import { createAgent, HeuristicRunnerAI, SimpleCorpAI } from '../src/ai';
 import { Agent } from '../src/ai/agent';
 import { GameRunner } from '../src/ai/playout';
+import { inDecision } from '../src/ai/handValues';
+import { runLine } from '../src/ai/runner/runLine';
 
 /**
  * R-C2 Part 0 pins (brief netrunner-ai/runner-rework/briefs/rc2-part0-counts.md step 2; plan r-c2/plan-draft.md section 5
@@ -174,9 +176,19 @@ describe('deal 1041 T10: the reply\'s Runner and the sequence of clicks (plan 4.
     expect(s.corp.servers['remote-2'].root.map(c => cardDef(c).title)).toEqual(['Offworld Office']);
   });
 
-  it('1041 T10: the deciding Normal Runner (planner on) wins this turn', { timeout: 300_000 }, () => {
-    const end = playTurn(board(), { runner: createAgent('runner', 'normal') as Observer, corp: createAgent('corp') });
-    expect(end.winner).toBe('runner');
+  // Facedown Karunā in front of the agenda. A run on the first click gets in against 6 of the 10 cards that ice may be
+  // (unseenIce.ts: two Brân 1.0 are broken with the three clicks left), a run after a draw against 5 (Karunā's 4 damage is
+  // survived then, Brân no longer broken). So the Runner goes at once. The real card is Karunā: no win this turn
+  it('1041 T10: the deciding Normal Runner (planner on) runs the agenda at once, at its best chance past the facedown ice', { timeout: 300_000 }, () => {
+    const s = board();
+    const chance = (at: GameState) => inDecision(at, 'runner', () => runLine(at, 'remote-2').parts!.chance);
+    const drawn = structuredClone(s);
+    drawn.id = `${s.id}-drawn`;
+    drawn.runner.grip.push(drawn.runner.stack.shift()!);
+    drawn.runner.clicks -= 1;
+    expect(chance(s)).toBeCloseTo(0.6, 9);
+    expect(chance(drawn)).toBeCloseTo(0.5, 9);
+    expect(createAgent('runner', 'normal').chooseAction(structuredClone(s))).toMatchObject({ type: 'INITIATE_RUN', targetServerId: 'remote-2' });
   });
 
   // Was known-failing: the planner-off Runner takes the ranking's first row at every step and runs before it draws. Passes

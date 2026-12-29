@@ -16,7 +16,8 @@ import { RATES, cardRate, corpDecksOut, runnerFlatlinesAtDiscard, stolenAgendaCo
 import { pace, rootSlot, runSuccess, turnStartPlacerWorth } from './effectValues';
 import { coreSlotWorth, flatlineOdds, lifeGrip, ownHandRead, tagsMoveClock } from './damageClock';
 import { breachAccessesTaken } from './accessPrices';
-import { corpRezzes, rezzableAside, unseenIcePool } from './iceCosts';
+import { corpRezzes, rezzableAside } from './iceCosts';
+import { unseenIcePool } from './unseenIce';
 import { remoteAgendaOdds } from './serverOdds';
 import { plannedSubroutines, trashedCardCost } from './subroutineCosts';
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';

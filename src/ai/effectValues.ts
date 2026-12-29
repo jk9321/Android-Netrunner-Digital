@@ -15,7 +15,8 @@ import { cardRate, creditsLessCost, logValue, memo, pointGain, sideCards, progre
 import { clickPrice } from './handValues';
 import { agendaWorth, breakerTypesNow, oneIceBreaker, tagsWorth } from './evaluate';
 import { BLOCK, asRezzed, payOrTank, spendCost } from './subroutineCosts';
-import { corpRezzes, iceCost, unknownRoutePrice } from './iceCosts';
+import { corpRezzes, iceCost } from './iceCosts';
+import { unknownRoutePrice } from './unseenIce';
 import { eachRdPlace, hqAgendaOdds, isTrap } from './serverOdds';
 import { runPrices } from './runs';
 import { serverDeny, unseenStealWorth } from './accessPrices';
@@ -241,8 +242,10 @@ export function priceIce(state: GameState, ice: CardInstance): number {
  * runRestWorth makes), the agenda read at the frame's agendaOdds points; else the server stops it at blockedPass. A tank damage more than the grip whatever is broken is no way past (10.4.4). Unrezzed ice
  * passes at the measured unknown-ice rates.
  * `view` (stealOdds): whether the Runner chooses to run is its own call on what it can see, so the gate reads the Runner's
- * view, the way through at the pass rate stays the truth: the ice as the Runner sees it (rezzed ice by runPrices, unrezzed
- * ice at its own unknown-ice icePrice) against the steal worth at its own chance the root holds an agenda (`worth`).
+ * view, the way through at the pass rate stays the truth: the ice as the Runner sees it (rezzed ice by runPrices, unseen
+ * ice by unseenIce.ts) against the steal worth at its own chance the root holds an agenda (`worth`), times its chance to
+ * get in. Two answers to two questions: ICE_PASS, how often runs there succeed over the coming turns (measured, the
+ * Runner's choice to go on in it); the loop's chance, whether this run can get in now.
  * Where its only stops are rezzed ice the rig has no way past, the Runner's answer coming weighs them (answerComing).
  */
 function passOdds(state: GameState, ices: CardInstance[], deny: number, income = 0, view?: { ice: CardInstance[]; worth: number }): number {
@@ -286,13 +289,12 @@ function passOdds(state: GameState, ices: CardInstance[], deny: number, income =
     answered *= rate;
   }
   if (stopped) return view && !broke && noWay.length ? answerComing(state, pass, answered, noWay) : pass;
-  const way = view ? seenWayIn(state, view.ice, state.runner.credits + income) : { spent, lost };
-  const worth = view ? view.worth : unseenStealWorth(state, deny, agendaOdds(state).points);
   // The spend is priced on the board holding the income it is paid from (as subroutineCosts.ts gainWorth), so the steal odds never
   // fall as the Runner's money rises
   const purse = income ? { ...state, runner: { ...state.runner, credits: state.runner.credits + income } } : state;
-  if (!way || ((way.spent > 0 || way.lost > 0) && spendCost(purse, way.spent) + way.lost >= worth)) pass *= P(K.blockedPass);
-  return pass;
+  const pays = (credits: number, value: number, worth: number) => !(credits > 0 || value > 0) || spendCost(purse, credits) + value < worth;
+  const goes = view ? seenWayIn(state, view.ice, state.runner.credits + income, view.worth, pays) : pays(spent, lost, unseenStealWorth(state, deny, agendaOdds(state).points));
+  return goes ? pass : pass * P(K.blockedPass);
 }
 
 /**
@@ -368,16 +370,16 @@ function listChance(state: GameState, open: Set<IceSubtype>): number {
 }
 
 /**
- * The way into a server as the Runner sees its ice (passOdds' run gate): the ice it knows (rezzed, or unrezzed and seen) by
- * runPrices (its own way past, the tanks together within the grip), the unknown unrezzed ice at the walk's outside price
- * (iceCosts.ts unknownRoutePrice: icePrice's credit guess each, and their damage risk together on the grip the tanks
- * leave); null where it sees no
- * way past or can neither pay nor tank the known part from `credits` (subroutineCosts.ts payOrTank).
+ * Whether the Runner sees a way into a server worth a steal of `worth` (passOdds' run gate, `pays`): the ice it knows
+ * (rezzed, or unrezzed and seen) by runPrices (its own way past, the tanks together within the grip), the unseen ice as
+ * every run price reads it (unseenIce.ts unknownRoutePrice, from the credits and the grip the known ice leaves), the
+ * steal times the chance of getting past it. No where it sees no way past, or can neither pay nor tank the known part from
+ * `credits` (subroutineCosts.ts payOrTank).
  */
-function seenWayIn(state: GameState, ice: CardInstance[], credits: number): { spent: number; lost: number } | null {
+function seenWayIn(state: GameState, ice: CardInstance[], credits: number, worth: number, pays: (credits: number, value: number, worth: number) => boolean): boolean {
   const seen = ice.map(i => (i.isRezzed || hiddenFromRunner(i) ? i : asRezzed(state, i)));
   const prices = runPrices(state, seen.filter(i => i.isRezzed));
-  if (!prices) return null;
+  if (!prices) return false;
   let spent = 0;
   let left = credits;
   let lost = 0;
@@ -386,17 +388,19 @@ function seenWayIn(state: GameState, ice: CardInstance[], credits: number): { sp
   for (const i of [...seen].reverse()) {
     if (!i.isRezzed) continue;
     const priced = prices.get(i.instanceId);
-    if (!priced || priced.credits >= BLOCK || priced.value >= BLOCK) return null;
+    if (!priced || priced.credits >= BLOCK || priced.value >= BLOCK) return false;
     const price = payOrTank(state, i, priced, left, damage);
-    if (!price) return null;
+    if (!price) return false;
     left -= price.credits;
     damage += (price.damage ?? 0) - (priced.damage ?? 0);
     spent += price.credits;
     lost += price.value;
   }
-  // The unknown ice at the walk's outside price, their damage risk on the grip the known ice's tanks leave
-  const unknown = unknownRoutePrice(state, seen.filter(i => !i.isRezzed), damage);
-  return { spent: spent + unknown.credits, lost: lost + unknown.value };
+  const hidden = seen.filter(i => !i.isRezzed);
+  // The unseen ice only adds to the cost: asked only where the known ice alone doesn't settle it
+  if (!hidden.length || !pays(spent, lost, worth)) return pays(spent, lost, worth);
+  const unseen = unknownRoutePrice(state, hidden, left, damage);
+  return unseen.chance > 0 && pays(spent + unseen.credits, lost + unseen.value, unseen.chance * worth);
 }
 
 /**

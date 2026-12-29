@@ -202,8 +202,13 @@ describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
     expect(a.line).toEqual(none.line);
   }, 300_000);
 
-  it('3. aln859-T13 (Bumi rezzed, Brân unrezzed): yes', () => {
-    expect(answer(load<Hunt>('aln859-T13-n'))).toBe('yes');
+  it('3. aln859-T13 (Bumi rezzed, Brân unrezzed): yes where the Runner knows Brân, no where it does not', () => {
+    // Unknown, the ice stops this rig with 5 of the 11 cards it may be (unseenIce.ts), and the breach no longer pays for its click
+    const f = load<Hunt>('aln859-T13-n');
+    expect(answer(f)).toBe('no');
+    const known = structuredClone(f);
+    known.state.corp.servers.hq.ice.forEach(i => (i.runnerKnows = true));
+    expect(answer(known)).toBe('yes');
   }, 300_000);
 
   // Red team R4: the reason, not the answer. Two rezzed bioroids and no breaker: after the break and the rerun's click no
