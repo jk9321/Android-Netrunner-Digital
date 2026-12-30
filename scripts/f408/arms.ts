@@ -68,9 +68,9 @@ function timed(on: boolean, f: () => GameAction | null, ms: number[]): GameActio
 function start(seed: number, corp: DeckList, runner: DeckList): GameState {
   return { ...createInitialGameState(deckGameSetup(seed, corp, runner)), stops: { corp: 'ai', runner: 'ai' } } as GameState;
 }
-function finish(g: GameRunner): { win: string | null; pts: number[]; t: number } {
+function finish(g: GameRunner): { win: string | null; why: string | null; pts: number[]; t: number } {
   for (let i = 0; i < 20000 && !g.state.winner; i++) if (!g.step()) break;
-  return { win: g.state.winner ?? null, pts: [g.state.corp.score, g.state.runner.score], t: g.state.turnNumber };
+  return { win: g.state.winner ?? null, why: g.state.winReason, pts: [g.state.corp.score, g.state.runner.score], t: g.state.turnNumber };
 }
 
 function pair(seed: number, corp: DeckList, runner: DeckList) {
