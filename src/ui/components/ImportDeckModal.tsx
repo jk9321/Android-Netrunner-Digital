@@ -110,7 +110,10 @@ export const ImportDeckModal: React.FC<ImportDeckModalProps> = ({ saved, onAdd, 
         aria-modal="true"
         aria-labelledby="import-deck-title"
         onClick={e => e.stopPropagation()}
-        className="relative w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-[#090d15] border border-indigo-500/80 rounded-[2px] p-4 sm:p-6 shadow-2xl font-mono text-slate-100"
+        className={`relative w-full max-w-2xl bg-[#090d15] border border-indigo-500/80 rounded-[2px] p-4 sm:p-6 shadow-2xl font-mono text-slate-100 ${
+          // The decks of the week scroll in their own list, so the tabs and filters stay in reach
+          tab === 'week' ? 'h-[90dvh] flex flex-col' : 'max-h-[90vh] overflow-y-auto'
+        }`}
       >
         <button
           type="button"
@@ -122,7 +125,7 @@ export const ImportDeckModal: React.FC<ImportDeckModalProps> = ({ saved, onAdd, 
           <X className="w-4 h-4" />
         </button>
         <h2 id="import-deck-title" className="font-cyber font-bold tracking-wider text-indigo-300 mb-1">IMPORT A DECK</h2>
-        <div role="tablist" aria-label="Import from" className="flex gap-1 mt-3 mb-4 border-b border-slate-800">
+        <div role="tablist" aria-label="Import from" className="shrink-0 flex gap-1 mt-3 mb-4 border-b border-slate-800">
           {tabButton('paste', 'Paste or load', <ClipboardPaste className="w-4 h-4 max-sm:hidden" aria-hidden="true" />)}
           {tabButton('week', 'Decks of the week', <CalendarDays className="w-4 h-4 max-sm:hidden" aria-hidden="true" />)}
         </div>

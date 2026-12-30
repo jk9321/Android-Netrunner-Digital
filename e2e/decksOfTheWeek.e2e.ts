@@ -3,11 +3,17 @@ import { expect, test } from '@playwright/test';
 const DECK = { id: 'd4481074-9feb-4d5e-999d-ea123adb4235', name: 'A Week Deck', author: 'tester', date: '2026-12-24', cards: { '30010': 1, '30030': 3 } };
 
 test('a deck of the week is added from the import window and chosen', async ({ page }) => {
-  await page.route('**/api/decks-of-the-week*', route => route.fulfill({ json: { decks: [DECK] } }));
+  await page.route('**/api/decks-of-the-week*', route => route.fulfill({ json: { decks: [DECK, ...Array.from({ length: 29 }, (_, i) => ({ ...DECK, id: DECK.id.replace(/^../, String(10 + i)), name: `Other ${i}`, cards: { '30010': 1, '30030': 1 + (i % 3) } }))] } }));
   await page.route('https://netrunnerdb.com/**', route => route.fulfill({ status: 403, body: '' }));
   await page.goto('/');
   await page.getByTestId('picker-import-deck').click();
   await page.getByTestId('import-tab-week').click();
+  // Only the list scrolls: the filters stay where they are
+  const filters = await page.getByTestId('week-side-all').boundingBox();
+  await page.getByTestId('week-list').hover();
+  await page.mouse.wheel(0, 600);
+  await expect.poll(() => page.getByTestId('week-list').evaluate(el => el.scrollTop)).toBeGreaterThan(0);
+  expect(await page.getByTestId('week-side-all').boundingBox()).toEqual(filters);
   await page.getByTestId(`week-deck-${DECK.id}`).getByRole('button', { name: /A Week Deck/ }).first().click();
   await expect(page.getByTestId(`week-cards-${DECK.id}`)).toContainText('3x');
   await page.getByTestId(`week-add-${DECK.id}`).click();

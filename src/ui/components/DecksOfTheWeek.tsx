@@ -101,8 +101,8 @@ export const DecksOfTheWeek: React.FC<DecksOfTheWeekProps> = ({ saved, onAdd, on
   );
 
   return (
-    <div data-testid="decks-of-the-week">
-      <p className="text-xs text-slate-400 mb-3">
+    <div className="flex-1 min-h-0 flex flex-col" data-testid="decks-of-the-week">
+      <p className="text-xs text-slate-400 mb-3 [@media(max-height:480px)]:hidden">
         Decks picked by{' '}
         <a href={DOTW_URL} target="_blank" rel="noreferrer" className="text-indigo-300 underline hover:text-indigo-200">
           NetrunnerDB
@@ -145,7 +145,7 @@ export const DecksOfTheWeek: React.FC<DecksOfTheWeekProps> = ({ saved, onAdd, on
             {loading && ' · looking for older ones…'}
           </p>
           {shown.length === 0 && <p className="py-4 text-sm text-slate-400">No decks match.</p>}
-          <ul className="border border-slate-800 rounded-[2px] divide-y divide-slate-800/80 bg-[#080b11]/85">
+          <ul data-testid="week-list" className="min-h-0 overflow-y-auto overscroll-contain border border-slate-800 rounded-[2px] divide-y divide-slate-800/80 bg-[#080b11]/85">
             {shown.map(d => {
               const { deck } = d;
               const isCorp = deck.side === 'corp';
