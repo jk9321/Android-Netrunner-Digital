@@ -5,18 +5,20 @@
  * Comprehensive Rules v26.03: 5.7 (the Runner's turn). The run of this turn still breaks for 0.
  */
 import { describe, expect, it } from 'vitest';
-import '../src/ai';
-import { GameState } from '../src/core';
+import { createAgent } from '../src/ai';
+import { GameState, activePrompt, executeAction, getLegalActions } from '../src/core';
 import { turnKey } from '../src/core/engine/helpers';
+import { createCardInstance } from '../src/core/engine/gameState';
 import { bestBreakPlan } from '../src/ai/breakPlans';
 import { breakerTypesNow, coverageWorth } from '../src/ai/evaluate';
 import { runSuccess, stealOdds } from '../src/ai/effectValues';
 import { inDecision } from '../src/ai/handValues';
 import { iceWorth, laterTurns } from '../src/ai/iceValues';
+import { GameRunner } from '../src/ai/playout';
 import { agentDecision, plan, pricing, withPricing } from '../src/ai/pricing';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, passTurn, startRunnerTurn } from './helpers';
 
-const EULER = '26087', PENROSE = '26089', LOBISOMEM = '34090';
+const EULER = '26087', PENROSE = '26089', LOBISOMEM = '34090', SIMULCHIP = '26085';
 const FLYSWATTER = '35079'; // code gate, strength 0, 1 subroutine
 const PALISADE = '30072'; // barrier
 const KESSLEROID = '35075'; // barrier, strength 1, 2 subroutines
@@ -122,6 +124,44 @@ describe('laterTurns: a program installed this turn is one installed earlier', (
     expect(breakerTypesNow(later, lob)).toEqual(['code gate']);
     expect(coverageWorth(later, later.runner.rig.programs)).toBe(coverageWorth(s, s.runner.rig.programs));
     expect(program().installedTurn).toBe(turnKey(s)); // the real board is left as it was
+  });
+
+  /** Euler down since an earlier turn, and Simulchip ("trash 1 installed program. [trash]: Install 1 program from your heap, paying 3 less"). */
+  function reload() {
+    const { s, ice } = board(EULER);
+    s.runner.rig.programs[0].installedTurn = EARLIER;
+    s.runner.rig.hardware = [{ ...createCardInstance(s, SIMULCHIP), installedTurn: EARLIER }];
+    return { s, ice };
+  }
+  const agents = () => ({ corp: createAgent('corp', 'normal'), runner: createAgent('runner', 'normal') });
+
+  it('Euler brought back by Simulchip before a run keeps the free break for this turn\'s runs, and not in the leaf', () => {
+    const { s, ice } = reload();
+    const old = agentDecision('runner', () => price(s, ice, 'runner'));
+    let x: GameState = s;
+    const use = getLegalActions(x, 'runner').find(a => a.type === 'USE_ABILITY')!;
+    x = executeAction(x, use);
+    while (activePrompt(x)) x = executeAction(x, getLegalActions(x, 'runner').find(a => a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'effect_cards' && a.choice.cardInstanceIds.length === 1)!);
+    expect(x.runner.rig.programs.map(c => [c.cardCode, c.installedTurn])).toEqual([[EULER, turnKey(x)]]);
+    expect(x.runner.rig.hardware).toEqual([]);
+    expect(bestBreakPlan(x, iceOf(x, ice), 1)?.credits).toBe(0);
+    const asked = (y: GameState) => agentDecision('runner', () => inDecision(y, 'runner', () => [iceWorth(y, iceOf(y, ice), 'runner'), withPricing({ leaves: [{ side: 'runner', plan: plan() }] }, () => iceWorth(y, iceOf(y, ice), 'runner'))]));
+    expect(asked(x)).toEqual([asked(x)[1] - 2, asked(aged(x))[1]]);
+    expect(asked(aged(x))[0]).toBe(asked(aged(x))[1]);
+    expect(old).toBeGreaterThan(asked(x)[0]);
+  });
+
+  it('during a run the Runner itself brings Euler back in front of ice it can\'t pay for, breaks for 0 and steals', () => {
+    const { s } = reload();
+    s.runner.credits = 0;
+    s.runner.clicks = 1;
+    s.stops = { corp: 'ai', runner: 'ai' };
+    const g = new GameRunner(executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote1' }), agents());
+    while (!g.state.winner && g.state.activeRun) if (!g.step()) break;
+    const log = g.state.log.map(l => l.message).join('\n');
+    expect(log).toMatch(/install Euler \(Simulchip\)/);
+    expect(log).toMatch(/paid 0 \[credit\] to break 1 subroutine\(s\) on Flyswatter with Euler/);
+    expect(g.state.runner.scoreArea?.length ?? g.state.runner.score).toBeGreaterThan(0);
   });
 
   it('a board with no fresh program on a later turn\'s footing is itself', () => {
