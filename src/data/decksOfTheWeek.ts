@@ -1,5 +1,6 @@
 import type { ImportResult } from './deckImport';
 import { nrdbCardLookup, parseNrdbDeck, resolveImport } from './deckImport';
+import type { DecksOfTheWeek, WeekDecklist } from './decksOfTheWeekProtocol';
 import { loadNrdbCards } from './nrdbCards';
 
 /**
@@ -8,30 +9,11 @@ import { loadNrdbCards } from './nrdbCards';
  * (worker/decksOfTheWeek.ts), which keeps a copy.
  */
 
-export interface WeekDecklist {
-  /** NetrunnerDB's decklist id, as in its links. */
-  id: string;
-  name: string;
-  author: string;
-  /** Published, YYYY-MM-DD. */
-  date: string;
-  /** NetrunnerDB card code -> copies. */
-  cards: Record<string, number>;
-}
-
-export interface DecksOfTheWeek {
-  decks: WeekDecklist[];
-}
-
 export interface WeekDeck extends WeekDecklist {
   url: string;
   deck: NonNullable<ImportResult['deck']>;
   result: ImportResult;
 }
-
-export const DOTW_URL = 'https://netrunnerdb.com/en/decklists/dotw';
-/** How far back the import window goes; a page is 30 decks, about seven months. */
-export const DOTW_PAGES = 10;
 
 /** The fully playable decks on one page of the list, newest first. Throws when the page can't be loaded. */
 export async function fetchWeekPage(page: number, fetchFn: typeof fetch = fetch): Promise<WeekDeck[]> {

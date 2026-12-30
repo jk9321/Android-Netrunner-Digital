@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DECKLIST_API, dotwKey, handleDecksOfTheWeek, nextTuesday, parseDotwPage } from '../worker/decksOfTheWeek';
 import type { ArtBucket } from '../worker/cardArt';
-import { DOTW_PAGES, DOTW_URL, fetchWeekPage } from '../src/data/decksOfTheWeek';
+import { fetchWeekPage } from '../src/data/decksOfTheWeek';
+import { DOTW_PAGES, DOTW_URL } from '../src/data/decksOfTheWeekProtocol';
 import { resetNrdbCards } from '../src/data/nrdbCards';
 
 const id = (n: number) => `${String(n).padStart(8, '0')}-9feb-4d5e-999d-ea123adb4235`;
