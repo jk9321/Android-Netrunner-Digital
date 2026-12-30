@@ -167,7 +167,7 @@ export const UPRISING: Record<string, CardAI> = {
     counters: { virus: () => 1 }, // An ice moved off a central
   },
   // Euler (icebreaker): 0 credits break 1 code gate subroutine the turn it is installed (the script's altBreak)
-  '26087': { synergy: { gives: { breakers: 1 } } },
+  '26087': { landingTurn: true, synergy: { gives: { breakers: 1 } } },
   // Mantle: 1 recurring stealth credit for hardware and programs
   '26088': {
     synergy: { gives: { econ: 1 } },

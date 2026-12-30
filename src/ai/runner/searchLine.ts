@@ -1,5 +1,6 @@
 import { activePrompt, isLegalAction, type GameAction, type GameState, type Prompt } from '../../core';
 import { evaluate } from '../evaluate';
+import { landingAnswers } from '../landingTurn';
 import { pricing, withPricing } from '../pricing';
 import { answerNames, simulate } from '../promptOutcome';
 import { answerPrompt, installPlays, promptAnswers } from '../prompts';
@@ -65,7 +66,9 @@ function picksOf(view: GameState, prompt: Sourced, memory: RunnerMemory | undefi
     brings ||= [...named].some(id => has.has(id) && !had.has(id));
     out.push({ first, next, board });
   };
+  const waits = landingAnswers(view, memory);
   for (const first of distinct(view, prompt)) {
+    if (waits && !waits(first)) continue;
     if (over()) return [];
     const after = simulate(view, first);
     if (!after) continue;

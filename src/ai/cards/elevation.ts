@@ -293,7 +293,7 @@ export const ELEVATION: Record<string, CardAI> = {
   // Dewi Subrotoputri
   '35023': { takesFromRd: true, mulliganKeep: true, synergy: { wants: { runs: 1.5, breakers: 0.5 }, when: ['successfulRun'] } },
   // Magdalene Keino-Chemutai
-  '35024': { synergy: { gives: { install: 1 }, wants: { discard: 2, draw: 1 } } },
+  '35024': { discardInstall: true, synergy: { gives: { install: 1 }, wants: { discard: 2, draw: 1 } } },
   // Illumination
   '35025': { takesFromRd: true, synergy: { gives: { runs: 1, rd: 1, install: 1 } } },
   // Ritual

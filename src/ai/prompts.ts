@@ -412,7 +412,8 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   if (kept) return scoredAnswer(state, side, prompt, memory, at, a => kept.has(JSON.stringify(a))) ?? promptAnswers(state, side)[0];
   const aimed = aimedAtSeen(state, side, prompt, memory);
   if (aimed) return scoredAnswer(state, side, prompt, memory, at, aimed) ?? promptAnswers(state, side)[0];
-  return scoredAnswer(state, side, prompt, memory, at) ?? promptAnswers(state, side)[0];
+  const waits = side === 'runner' ? runnerPorts.landingAnswers(state, memory) : undefined;
+  return scoredAnswer(state, side, prompt, memory, at, waits) ?? promptAnswers(state, side)[0];
 }
 
 /**

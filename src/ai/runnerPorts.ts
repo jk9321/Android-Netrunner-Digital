@@ -1,4 +1,4 @@
-import type { GameState } from '../core';
+import type { GameAction, GameState } from '../core';
 import type { RunOptions, RunnerMemory } from './runs';
 import type { BreachPurse } from './accessPrices';
 
@@ -13,6 +13,7 @@ import type { BreachPurse } from './accessPrices';
  *               on the walk
  *   accessPurse the live access board's purse, read by the access
  *               decision (prompts.ts -> breachWorth.ts accessAnswer; runner/walkWorth.ts accessPurse)
+ *   landingAnswers a search's answers that wait for no later turn (landingTurn.ts), read by the generic prompt answer
  */
 
 export interface RunnerPorts {
@@ -22,9 +23,11 @@ export interface RunnerPorts {
   runRest(state: GameState, memory: RunnerMemory | undefined, lost?: number): number;
   /** The purse a live access board holds (runner/walkWorth.ts accessPurse). */
   accessPurse(state: GameState): BreachPurse;
+  /** The answers to a search that fetch no program before a turn that uses it (landingTurn.ts), as a filter. */
+  landingAnswers(state: GameState, memory: RunnerMemory | undefined): ((a: GameAction) => boolean) | undefined;
 }
 const unset = (name: string) => (): never => {
   throw new Error(`runnerPorts.${name} is not registered: src/ai/runnerAI.ts (which fills it from runner/) has not loaded; import src/ai, not one module alone`);
 };
-export const runnerPorts: RunnerPorts = { runWorth: unset('runWorth'), bestServer: unset('bestServer'), runRest: unset('runRest'), accessPurse: unset('accessPurse') };
+export const runnerPorts: RunnerPorts = { runWorth: unset('runWorth'), bestServer: unset('bestServer'), runRest: unset('runRest'), accessPurse: unset('accessPurse'), landingAnswers: unset('landingAnswers') };
 export const registerRunnerPorts = (ports: RunnerPorts): void => void Object.assign(runnerPorts, ports);

@@ -170,7 +170,7 @@ export const DOWNFALL: Record<string, CardAI> = {
     runner: state => handSlotGain(state, 1) + perTurn(state, 0.1 * 2, 'runner'),
   },
   // Gauss (icebreaker): +3 strength the turn it is installed (the engine's turnStrengthKey)
-  '26024': { synergy: { gives: { breakers: 1 } } },
+  '26024': { landingTurn: true, synergy: { gives: { breakers: 1 } } },
   // Pelangi: 2 virus counters; once a turn a counter gives the encountered ice a subtype (not walked: the hand-off's
   // follow-up)
   '26025': {
