@@ -4,7 +4,7 @@ import { isTrap } from './serverOdds';
 import { iceCost, rezzableAside } from './iceCosts';
 import { openedIce } from './keptInstall';
 import { asRezzed, runnerTurnToBegin } from './subroutineCosts';
-import { findInstalledCorpCard, isAdvanceable } from '../core/engine/helpers';
+import { findInstalledCorpCard, isAdvanceable, turnKey } from '../core/engine/helpers';
 import { breakerScript } from '../core/engine/ice';
 import { CARDS, runnerTurnStartCountersOf } from './cards';
 import { RATES, StealPrice, freezeAsked, guardLoop, logValue, memo, stolenAgendaCost, turnsLeft } from './valueModel';
@@ -102,14 +102,20 @@ const stocked = (state: GameState): GameState => recounted(heldStocked(state), S
  * read one footing: corp/rez.ts stopGain, prompts.ts's Corp chain). The grip's discard to its hand size (rules 5.5.4,
  * 5.7.2a) is iceWorthOf's own, not repeated here. On the Corp's turn too: the ice is met on the Runner's next turn, so a
  * Corp-turn board becomes the Runner's turn (the Runner active with its clicks; a tag it takes there can be cleared and
- * damage drawn back, as on its own turn). One board per board (memo), so the prices asked on it share their caches; a
- * board already on this footing is itself.
+ * damage drawn back, as on its own turn). A program installed this turn is by then one installed on an earlier turn, so
+ * what its card gives only on that turn is off (Euler's 0-credit break, Penrose's barriers); it stays installed. One board
+ * per board (memo), so the prices asked on it share their caches; a board already on this footing is itself.
  */
 export function laterTurns(state: GameState): GameState {
   const r = state.runner;
   const clicks = allottedClicks(state, 'runner'); // a later turn's clicks, Basilar's included, no one-turn bonus
-  if (state.activePlayer === 'runner' && !state.runsThisTurn.length && !Object.keys(state.turnFlags).length && !state.activeRun && r.clicks === clicks) return state;
-  return memo(state, 'laterTurns', () => ({ ...state, activePlayer: 'runner', activeRun: null, runsThisTurn: [], turnFlags: {}, runner: { ...r, clicks } }));
+  const now = turnKey(state);
+  const fresh = r.rig.programs.some(c => c.installedTurn === now);
+  if (state.activePlayer === 'runner' && !state.runsThisTurn.length && !Object.keys(state.turnFlags).length && !state.activeRun && r.clicks === clicks && !fresh) return state;
+  return memo(state, 'laterTurns', () => {
+    const rig = fresh ? { ...r.rig, programs: r.rig.programs.map(c => (c.installedTurn === now ? { ...c, installedTurn: turnKey({ ...state, turnNumber: state.turnNumber - 1 }) } : c)) } : r.rig;
+    return { ...state, activePlayer: 'runner', activeRun: null, runsThisTurn: [], turnFlags: {}, runner: { ...r, clicks, rig } };
+  });
 }
 
 /**
