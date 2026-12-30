@@ -4,11 +4,11 @@ const CORE_SETS_CREDIT =
   'The System Gateway + Elevation decks were designed by Phi aka Girometics, Game Development and Startup Curation Teams member (Null Signal Games).';
 
 /**
- * Test decks (shown in the deck picker only in beta builds, see ALL_DECKS_BUILD in vite.config.ts): NSG's Getting Started sample
+ * NSG's Getting Started sample
  * decklists (https://nullsignal.games/players/getting-started-sample-decklists/). The seven
  * faction decks are the "System Gateway-only" lists by Grey "CritHitD20" Tongue; the `core-*`
  * decks are the "NSG Core Sets (System Gateway + Elevation)" lists by Phi aka Girometics.
- * Main ships only the official starters; beta and the AI batches/tests pull these in.
+ * On every build the import window offers them as Starter decks (src/data/sampleDecks.ts); the AI batches and tests play them too.
  */
 export const NSG_SAMPLE_DECKS: DeckList[] = [
   {

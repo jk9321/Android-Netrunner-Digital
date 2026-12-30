@@ -46,6 +46,18 @@ export interface ImportResult {
   playable: boolean;
 }
 
+/** One deck in a list the import window offers. */
+export interface OfferedDeck {
+  id: string;
+  deck: DeckList;
+  result: ImportResult;
+  /** Its NetrunnerDB page. */
+  url: string;
+  author: string;
+  /** Shown after the author: a date, or the sets it uses. */
+  note: string;
+}
+
 /** Title key that ignores case, accents, punctuation and curly quotes ("Brân 1.0" = "Bran 1.0"). */
 export function normalizeTitle(title: string): string {
   return title

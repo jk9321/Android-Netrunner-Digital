@@ -1,5 +1,6 @@
 import React, { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FileDown, Layers, Play, Volume2, VolumeX } from 'lucide-react';
+import type { ImportTab } from './ImportDeckModal';
 import { FormatId, SideCode } from '../../core';
 import { DECKS, DeckList, pickRandomDeck, randomDeckPool } from '../../data/decks';
 import { loadCustomDecks, newCustomDeckId, removeCustomDeck, storeCustomDecks, subscribeCustomDecks, withDecks } from '../../data/customDecks';
@@ -113,7 +114,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
   const [storageFailed, setStorageFailed] = useState(false);
   const [editing, setEditing] = useState<DeckList | null>(null);
   const [viewing, setViewing] = useState<DeckList | null>(null);
-  const [importing, setImporting] = useState(false);
+  const [importing, setImporting] = useState<ImportTab | null>(null);
   const [bulkImporting, setBulkImporting] = useState(false);
   const [audioMuted, setAudioMuted] = useState(() => !soundEnabled() && !musicEnabled());
   const [openingStep, setOpeningStep] = useState<'choose' | 'leaving' | 'left' | null>(opening ? 'choose' : null);
@@ -324,20 +325,21 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
           initial={editing}
           onSave={saveDeck}
           onCancel={() => setEditing(null)}
-          onImport={() => setImporting(true)}
+          onImport={() => setImporting('paste')}
           onSwitchSide={(nextSide, nextFormat) => setEditing({ ...emptyDeck(nextSide), format: nextFormat })}
         />
         {importing && (
           <ImportDeckModal
+            initialTab={importing}
             saved={customDecks}
             onAdd={addDeck}
-            onClose={() => setImporting(false)}
+            onClose={() => setImporting(null)}
             onSave={deck => {
-              setImporting(false);
+              setImporting(null);
               saveDeck(deck);
             }}
             onEdit={deck => {
-              setImporting(false);
+              setImporting(null);
               setEditing(deck);
             }}
           />
@@ -444,7 +446,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
           <BugReportButton screen="deck picker" className={headerButton} />
           <button
             type="button"
-            onClick={() => setImporting(true)}
+            onClick={() => setImporting('paste')}
             data-testid="picker-import-deck"
             title="Import a deck from a NetrunnerDB export, file or link"
             className={`${headerButton} inline-flex items-center gap-1.5`}
@@ -496,15 +498,16 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
       {importing && (
         <Suspense fallback={null}>
           <ImportDeckModal
+            initialTab={importing}
             saved={customDecks}
             onAdd={addDeck}
-            onClose={() => setImporting(false)}
+            onClose={() => setImporting(null)}
             onSave={deck => {
-              setImporting(false);
+              setImporting(null);
               saveDeck(deck);
             }}
             onEdit={deck => {
-              setImporting(false);
+              setImporting(null);
               setEditing(deck);
             }}
           />
@@ -653,7 +656,12 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
       )}
       {deckColumns.length > 0 && (
         <p className="mt-8 max-w-3xl text-center text-xs text-slate-400">
-          New to the game? Start with the Starter decks. Use <strong className="text-slate-200">New</strong> to build a deck, or <strong className="text-slate-200">More</strong> to copy one and tweak it.
+          New to the game? Start with The Syndicate and The Catalyst. Use <strong className="text-slate-200">New</strong> to build a deck, or <strong className="text-slate-200">More</strong> to copy one and tweak it.{' '}
+          Don&apos;t want to build a deck?{' '}
+          <button type="button" onClick={() => setImporting('starter')} data-testid="open-starter-decks" className="text-indigo-300 underline hover:text-indigo-200">
+            Pick a ready-made one
+          </button>
+          .
         </p>
       )}
       </div>
