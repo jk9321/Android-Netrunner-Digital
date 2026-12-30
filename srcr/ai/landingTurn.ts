@@ -11,12 +11,13 @@ import type { RunnerMemory } from './runs';
 /**
  * A program that is best on the turn it is installed (CardAI `landingTurn`: Gauss's +3 strength, Euler's 0-credit break) waits for
  * a turn that uses it. On the Runner's own turn, outside a run, an install of one is left out unless the best run of the
- * board it leaves meets ice the Runner has seen that the program breaks, and is worth more with the program than without it. Read by the ranking (runnerAI.ts rankMainActions: the
- * install by click) and by the generic prompt answer (prompts.ts: Muse's and Simulchip's searches).
+ * board it leaves meets ice the Runner has seen that the program breaks, and is worth more with the program than without it.
+ * Read by the ranking (runnerAI.ts rankMainActions: the install by click) and by the generic prompt answer (prompts.ts: Muse's and Simulchip's searches).
  *
  * Kept: an install during a run; the free install of a card the discard to hand size threw away (Magdalene, rules 5.7.2a);
  * a last-click install from a hand over its limit, which would lose a card (not with CardAI `discardInstall`, whose identity
- * installs a discarded card without a click). A held program lost to damage is not counted.
+ * installs a discarded card without a click); the set-up plays of a steal line, which are judged with that line's own run
+ * (runner/stealLine.ts: the answers it keeps are given as the line is played). A held program lost to damage is not counted.
  * The deciding Runner's only: the Runner a Corp decision imagines plays without it. Nothing is priced here.
  */
 
@@ -40,7 +41,7 @@ function usedByRun(board: GameState, card: CardInstance, memory: RunnerMemory | 
   return best.worth > runnerPorts.runWorth(without, best.server, { memory });
 }
 
-const applies = (state: GameState): boolean => pricing().rootSide === 'runner' && state.activePlayer === 'runner' && !state.activeRun;
+const applies = (state: GameState): boolean => pricing().rootSide === 'runner' && !pricing().stealSearch && state.activePlayer === 'runner' && !state.activeRun;
 
 /** Whether `action` installs a program that waits for a turn that uses it (the ranking leaves it out). */
 export function landsTooSoon(state: GameState, action: GameAction, memory: RunnerMemory | undefined): boolean {

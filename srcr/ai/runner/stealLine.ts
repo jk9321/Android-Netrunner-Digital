@@ -182,7 +182,7 @@ function search(state: GameState, skip: ReadonlySet<string>, known: RunnerMemory
   const spend = () => {
     if (work() >= STEAL.workCap) throw new OverWork();
   };
-  const as = <T>(j: number, fn: () => T): T => withPricing({ frozen: true, decisionSeed: mix(seed, 100 + j) }, fn);
+  const as = <T>(j: number, fn: () => T): T => withPricing({ frozen: true, stealSearch: true, decisionSeed: mix(seed, 100 + j) }, fn);
   const dealt = new Map<number, GameState>();
   const board = (j: number): GameState => {
     let b = dealt.get(j);

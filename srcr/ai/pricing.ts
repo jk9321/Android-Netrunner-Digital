@@ -106,6 +106,8 @@ export interface Pricing {
   readonly countingHold: boolean;
   /** A card's plan is being priced (cardPlans.ts handPlanWorth): no plan inside a plan. */
   readonly planning: boolean;
+  /** A steal line is being looked for (runner/stealLine.ts): each set-up play leads to that line's own run. Read by landingTurn.ts alone, no price. */
+  readonly stealSearch: boolean;
   /** The planner's per-decision seed for its playouts (turnPlanner.ts), or null. */
   readonly decisionSeed: number | null;
   /** A breaker is priced by the rig it joins (handValues.ts playedWorth): breakers inside take the rule-based worth. */
@@ -215,6 +217,7 @@ let current: Pricing = {
   pricingIce: false,
   countingHold: false,
   planning: false,
+  stealSearch: false,
   decisionSeed: null,
   pricingBreaker: false,
   oracleRunning: false,
@@ -430,7 +433,7 @@ export const runnerFrame = (): boolean => current.side === 'runner';
  *            never read
  *   context  the fields a value can read that `pricing` leaves out, for the value maps keyed by the position itself (F3:
  *            handValues.ts drawWorth and clickWorth): frozen, both sides' known hands, the anchor (its root by
- *            valueModel positionSerial, the anchor's serial), the decision seed
+ *            valueModel positionSerial, the anchor's serial), the decision seed, the steal search
  * tests/valueB1Keys.test.ts pins that a frame differing in any field has other keys, or the field is on its not-read list.
  */
 export interface FrameKeys {
@@ -470,6 +473,6 @@ function buildKeys(c: Pricing): FrameKeys {
   const a = c.anchor;
   if (a?.root && a.serial === undefined) throw new Error('an anchor with a root is made by handValues.ts anchorAt (its serial)');
   const root = a?.root ? `o${a.serial}` : '';
-  const context = `${c.frozen ? 'f' : ''}|${hand(c.known.corp)}|${hand(c.known.runner)}|${a ? `${a.id}:${a.credits}:${a.side ?? ''}:${root}` : ''}|${c.decisionSeed ?? ''}`;
+  const context = `${c.frozen ? 'f' : ''}|${hand(c.known.corp)}|${hand(c.known.runner)}|${a ? `${a.id}:${a.credits}:${a.side ?? ''}:${root}` : ''}|${c.decisionSeed ?? ''}${c.stealSearch ? 's' : ''}`;
   return { pricing: pricingKey, deck: `${head}:`, context };
 }
