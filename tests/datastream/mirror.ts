@@ -206,7 +206,7 @@ export class Mirror {
         encounter: {
           ice: this.oid(met.instanceId),
           strength: iceStrength(state, met),
-          subs: iceSubroutines(state, met).map((_, i) => ({ broken_by: run.encounter!.broken[i] ? ((run.encounter!.brokenBy?.[i] && this.oid(run.encounter!.brokenBy[i])) ?? 'card') : null, fired: !run.encounter!.broken[i] && i < (run.encounter!.resolvingIndex ?? 0) - 1 })),
+          subs: iceSubroutines(state, met).map((_, i) => ({ broken_by: run.encounter!.broken[i] ? ((run.encounter!.brokenBy?.[i] && this.oid(run.encounter!.brokenBy[i])) ?? 'card') : null, fired: !run.encounter!.broken[i] && i < (run.encounter!.resolvingIndex ?? 0) })),
         },
       }),
       ...(accessed && { accessing: { oid: this.oid(accessed.instanceId) ?? `access.${this.log.length}`, faceup: true, card_id: slug(accessed.cardCode), title: cardDef(accessed).title } }),

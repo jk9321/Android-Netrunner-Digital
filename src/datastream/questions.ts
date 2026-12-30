@@ -52,11 +52,17 @@ export function withQuestion(board: Board, shadow: GameState | null, page: DsPag
       .flatMap(a => askedOf(executeAction(s, a), side))
       .flatMap(next => further(next, depth - 1));
   };
-  const own = shadow ? askedOf(shadow, side).flatMap(s => further(s)).sort((a, b) => spent(a) - spent(b)).map(s => put(board.state, s, prompt, board.ids)) : [];
+  // Two subroutines of one piece of ice may offer the same answers: the page's question is the last one's that fired
+  const firing = asker !== undefined && asker === encounteredIce(board.state)?.cardCode && !reacts ? lastFired(page) : -1;
+  const ofThatSubroutine = (s: GameState) => {
+    const resolving = s.activeRun?.encounter?.resolvingIndex ?? null;
+    return firing < 0 || resolving === null || resolving === firing + 1;
+  };
+  const own = shadow ? askedOf(shadow, side).flatMap(s => further(s)).filter(ofThatSubroutine).sort((a, b) => spent(a) - spent(b)).map(s => put(board.state, s, prompt, board.ids)) : [];
   const followed = own.find(fits);
   if (followed) return followed;
   const shown = withNamedOnTop(board.state, prompt, page.log.filter(l => l.seq > since), side);
-  const raise = (from: GameState) => raisedBy(from, side, page, board.ids).flatMap(s => further(s.asked).map(asked => put(s.board, asked, prompt, board.ids))).filter(fits);
+  const raise = (from: GameState) => raisedBy(from, side, page, board.ids).flatMap(s => further(s.asked).filter(ofThatSubroutine).map(asked => put(s.board, asked, prompt, board.ids))).filter(fits);
   let raised = raise(shown);
   // The page's window also lists cards with nothing to use them on: our engine says so when a player's stops are on FULL
   if (!raised.length && reacts) raised = raise({ ...shown, stops: { ...shown.stops, [side]: 'full' } });
@@ -72,6 +78,9 @@ export function withQuestion(board: Board, shadow: GameState | null, page: DsPag
   if (reacts && !own.length) throw new CannotTranslate(`nothing to use here by our rules: ${prompt.options.filter(o => !declines(o)).map(o => o.label.split(': ')[0]).join(', ')}`);
   throw new CannotTranslate(own.length ? `our engine asks something else here (${sourceOf(own[0].pendingPrompts[0])})` : 'a question our engine does not ask here');
 }
+
+/** The last subroutine of the current encounter that resolved or is resolving, or -1. */
+const lastFired = (page: DsPage): number => page.view.run?.encounter?.subs?.map(s => !!s.fired).lastIndexOf(true) ?? -1;
 
 const sourceOf = (p: Prompt): string => (p.kind === 'effect_choice' || p.kind === 'effect_cards' ? `${p.source.cardCode} ${p.source.step}` : p.kind);
 
@@ -177,7 +186,6 @@ function put(state: GameState, from: GameState, prompt: DsPrompt, ids: Record<st
  */
 function raisedBy(state: GameState, side: SideCode, page: DsPage, ids: Record<string, string>): { board: GameState; asked: GameState }[] {
   const accessing = ids[page.view.run?.accessing?.oid ?? ''];
-  const fired = page.view.run?.encounter?.subs?.map(s => !!s.fired || !!s.broken_by) ?? [];
   const out: { board: GameState; asked: GameState }[] = [];
   const attempt = (happens: (s: GameState) => void) => {
     const copy = structuredClone({ ...state, priority: null });
@@ -217,9 +225,10 @@ function raisedBy(state: GameState, side: SideCode, page: DsPage, ids: Record<st
     if (met) {
       attempt(s => iceScript(met)?.onEncounter?.({ state: s, card: encounteredIce(s)!, side: 'corp' }));
       // Subroutines resolve in order (rules 6.5.9): the one that asks is the last that fired or the next that will
-      const next = fired.indexOf(false);
+      const last = lastFired(page);
+      const next = page.view.run?.encounter?.subs?.findIndex((s, i) => i > last && !s.broken_by) ?? -1;
       iceSubroutines(state, met).forEach((sub, i) => {
-        if (next >= 0 && i !== next && i !== fired.lastIndexOf(true, next)) return;
+        if (i !== last && i !== next) return;
         attempt(s => {
           s.activeRun!.encounter!.resolvingIndex = i + 1;
           sub.resolve({ state: s, card: encounteredIce(s)!, side: 'corp' });

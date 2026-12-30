@@ -3,7 +3,7 @@
  * How often the AI makes the same move on both boards over whole games: scripts/datastream/match.ts.
  */
 import { describe, expect, it } from 'vitest';
-import { activePrompt, actingSide, createInitialGameState, executeAction, getLegalActions, type GameAction, type GameState, type SideCode } from '../src/core';
+import { activePrompt, actingSide, cardDef, createInitialGameState, executeAction, getLegalActions, type CardInstance, type GameAction, type GameState, type SideCode } from '../src/core';
 import { TurnFlag } from '../src/core/engine/cardEffects';
 import { computerStops } from '../src/ai/playout';
 import { deckGameSetup } from '../src/data/decks';
@@ -160,6 +160,63 @@ it('makes room, when it has to and the AI has no answer, with the cheapest card'
 });
 
 /** The moves a page's option stands for are legal in the game behind it, so a bot's answer is never refused. */
+describe("two subroutines that offer the same answers (Event Horizon; in order, rules 6.5.9)", () => {
+  const NO_DOCS = deck('std-no-docs-allowed');
+  const known = { own: dsDeck(decks.runner), opponent: dsDeck(NO_DOCS) };
+  const start = computerStops(createInitialGameState(deckGameSetup(3, NO_DOCS, decks.runner)));
+  /** The Runner's pages as Event Horizon's subroutines ask, with or without a program to trash. */
+  const asked = (program: boolean): DsPage[] => {
+    const s = structuredClone(start);
+    s.pendingPrompts = [];
+    s.priority = null;
+    s.activePlayer = 'runner';
+    s.phase = 'runner_turn';
+    s.runner.clicks = 4;
+    s.runner.credits = 10;
+    const take = (zones: CardInstance[][], fits: (c: CardInstance) => boolean) => {
+      const zone = zones.find(z => z.some(fits))!;
+      return zone.splice(zone.findIndex(fits), 1)[0];
+    };
+    s.corp.servers.hq.ice = [{ ...take([s.corp.hq, s.corp.rd], c => cardDef(c).title === 'Event Horizon'), isRezzed: true }];
+    if (program) s.runner.rig.programs = [take([s.runner.grip, s.runner.stack], c => cardDef(c).type_code === 'program')];
+    const mirror = new Mirror('runner');
+    const out: DsPage[] = [];
+    let state = executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' });
+    for (let i = 0; i < 20 && state.activeRun && out.length < 2; i++) {
+      mirror.see(state);
+      const p = activePrompt(state);
+      if (p?.kind === 'effect_choice' && 'source' in p && p.message.startsWith('Event Horizon')) out.push(structuredClone(mirror.page()!));
+      const acting = actingSide(state)!;
+      const legal = getLegalActions(state, acting);
+      state = executeAction(state, p ? legal[0] : (legal.find(a => a.type === 'CONTINUE_RUN' || a.type === 'PASS') ?? legal[0]));
+    }
+    return out;
+  };
+  const question = (page: DsPage) => {
+    const bridge = new Bridge('runner', known);
+    const answer = bridge.answer(page)!;
+    return answer.fallback ? answer : activePrompt(bridge.lastBoard!)?.message;
+  };
+
+  it('asks the AI about the one that is resolving', () => {
+    const [first, second] = asked(true);
+    expect(question(first)).toContain('trashes 1 program');
+    expect(question(second)).toContain('end the run');
+  });
+
+  it('pays nothing for one that would do nothing, and does not ask the AI about the other', () => {
+    // The site asks about the trash also without a program to trash
+    const [only] = asked(false);
+    expect(question(only)).toContain('end the run');
+    only.view.run!.encounter!.subs![1].fired = false;
+    const prompt = only.view.prompt!;
+    prompt.default = prompt.options.find(o => !o.label.startsWith('Pay'))!.id;
+    const answer = question(only);
+    expect(answer).toMatchObject({ fallback: expect.any(String) });
+    expect((answer as { option: DsOption }).option.label).not.toMatch(/^Pay/);
+  });
+});
+
 it('the mirror offers only moves our game takes', () => {
   for (const { state, page, mirror } of pages('runner', 31, 120)) {
     const legal = getLegalActions(state, 'runner').map(a => JSON.stringify(a));
