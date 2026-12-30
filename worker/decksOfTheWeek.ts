@@ -13,7 +13,7 @@
  * at once. If a check fails, the saved page stays and the next try waits RETRY_MS.
  */
 import { ArtBucket, CardArtEnv } from './cardArt';
-import { DOTW_PAGES, DOTW_URL, type DecksOfTheWeek, type WeekDecklist } from '../src/data/decksOfTheWeek';
+import { DOTW_PAGES, DOTW_URL, type DecksOfTheWeek, type WeekDecklist } from '../src/data/decksOfTheWeekProtocol';
 
 export const DECKLIST_API = 'https://netrunnerdb.com/api/2.0/public/decklist';
 export const dotwKey = (page: number) => `decks-of-the-week/page-${page}.json`;
