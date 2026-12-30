@@ -1,0 +1,25 @@
+import { expect, test } from '@playwright/test';
+
+const DECK = { id: 'd4481074-9feb-4d5e-999d-ea123adb4235', name: 'A Week Deck', author: 'tester', date: '2026-12-24', cards: { '30010': 1, '30030': 3 } };
+
+test('a deck of the week is added from the import window and chosen', async ({ page }) => {
+  await page.route('**/api/decks-of-the-week', route => route.fulfill({ json: { decks: [DECK] } }));
+  await page.goto('/');
+  await page.getByTestId('picker-import-deck').click();
+  await page.getByTestId('import-tab-week').click();
+  await page.getByTestId(`week-deck-${DECK.id}`).getByRole('button', { name: /A Week Deck/ }).first().click();
+  await expect(page.getByTestId(`week-cards-${DECK.id}`)).toContainText('3x');
+  await page.getByTestId(`week-add-${DECK.id}`).click();
+  // The window stays open, and the row says the deck is in
+  await expect(page.getByTestId(`week-added-${DECK.id}`)).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('deck-list-runner').getByRole('button', { name: /A Week Deck/, pressed: true })).toBeVisible();
+});
+
+test('the import window says so when the decks of the week cannot be loaded', async ({ page }) => {
+  await page.route('**/api/decks-of-the-week', route => route.fulfill({ status: 503, body: '' }));
+  await page.goto('/');
+  await page.getByTestId('picker-import-deck').click();
+  await page.getByTestId('import-tab-week').click();
+  await expect(page.getByTestId('week-failed')).toBeVisible();
+});

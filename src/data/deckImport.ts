@@ -224,25 +224,69 @@ interface NrdbDeck {
   cards: Record<string, number>;
 }
 
+async function nrdbGet(path: string, fetchFn: typeof fetch): Promise<unknown[]> {
+  const res = await fetchFn(`${NRDB_API}/${path}`);
+  if (!res.ok) throw new Error(`NetrunnerDB answered ${res.status}`);
+  const body = (await res.json()) as { data?: unknown[] };
+  if (!body.data?.length) throw new Error('NetrunnerDB has no such deck.');
+  return body.data;
+}
+
+/** A NetrunnerDB card code's title, and its set when the card isn't in our pool. */
+export type CardLookup = (code: string) => Promise<{ title: string; isIdentity: boolean; set?: string }>;
+
 /**
- * Fetches a deck from NetrunnerDB's public API (it allows cross-origin
- * requests). The API lists card codes; codes outside our pool (reprints in
- * later sets, or other cards) are looked up by title so a reprinted Gateway
- * card still matches, and anything else is reported as missing.
+ * Looks card codes up in our pool first, then on NetrunnerDB (each code asked
+ * once per lookup): a code we don't have can be a reprint of a card we do.
  */
+export function nrdbCardLookup(fetchFn: typeof fetch = fetch): CardLookup {
+  let packNames: Promise<Map<string, string>> | undefined;
+  const packName = async (code: string) => {
+    packNames ??= nrdbGet('packs', fetchFn).then(
+      packs => new Map((packs as { code: string; name: string }[]).map(p => [p.code, p.name])),
+      () => new Map(),
+    );
+    return (await packNames).get(code);
+  };
+  const ask = async (code: string) => {
+    try {
+      const card = (await nrdbGet(`card/${code}`, fetchFn))[0] as { title: string; type_code?: string; pack_code?: string };
+      const set = card.pack_code && !findCardByTitle(card.title) ? await packName(card.pack_code) : undefined;
+      return { title: card.title, isIdentity: card.type_code === 'identity', set };
+    } catch {
+      return { title: `Card ${code}`, isIdentity: false };
+    }
+  };
+  const asked = new Map<string, ReturnType<CardLookup>>();
+  return async code => {
+    const ours = BY_CODE.get(code);
+    if (ours) return { title: ours.title, isIdentity: ours.type_code === 'identity' };
+    if (!asked.has(code)) asked.set(code, ask(code));
+    return asked.get(code)!;
+  };
+}
+
+/** Turns NetrunnerDB's card codes into titles; cards we lack keep the set they come from. */
+export async function parseNrdbDeck(deck: NrdbDeck, lookup: CardLookup): Promise<ParsedDeck> {
+  const parsed: ParsedDeck = { name: deck.name, entries: [] };
+  const cards = await Promise.all(Object.entries(deck.cards ?? {}).map(async ([code, count]) => ({ count, ...(await lookup(code)) })));
+  for (const { title, isIdentity, set, count } of cards) {
+    if (isIdentity) {
+      parsed.identity = title;
+      parsed.identitySet = set;
+    }
+    else parsed.entries.push({ title, count, ...(set && { set }) });
+  }
+  return parsed;
+}
+
+/** Fetches a deck from NetrunnerDB's public API (it allows cross-origin requests). */
 export async function fetchNetrunnerDbDeck(url: string, fetchFn: typeof fetch = fetch): Promise<ParsedDeck> {
   const ref = parseNetrunnerDbUrl(url);
   if (!ref) throw new Error('That is not a NetrunnerDB deck link.');
-  const getJson = async (path: string) => {
-    const res = await fetchFn(`${NRDB_API}/${path}`);
-    if (!res.ok) throw new Error(`NetrunnerDB answered ${res.status}`);
-    const body = (await res.json()) as { data?: unknown[] };
-    if (!body.data?.length) throw new Error('NetrunnerDB has no such deck.');
-    return body.data;
-  };
   let deck: NrdbDeck;
   try {
-    deck = (await getJson(`${ref.kind}/${ref.id}`))[0] as NrdbDeck;
+    deck = (await nrdbGet(`${ref.kind}/${ref.id}`, fetchFn))[0] as NrdbDeck;
   } catch (e) {
     if (ref.kind === 'deck') {
       throw new Error(
@@ -252,32 +296,18 @@ export async function fetchNetrunnerDbDeck(url: string, fetchFn: typeof fetch = 
     }
     throw e;
   }
-  const parsed: ParsedDeck = { name: deck.name, entries: [] };
-  let packNames: Map<string, string> | undefined;
-  const packName = async (code: string) => {
-    if (!packNames) {
-      try {
-        packNames = new Map(((await getJson('packs')) as { code: string; name: string }[]).map(p => [p.code, p.name]));
-      } catch {
-        packNames = new Map();
-      }
-    }
-    return packNames.get(code);
-  };
-  for (const [code, count] of Object.entries(deck.cards ?? {})) {
-    let title = BY_CODE.get(code)?.title;
-    let set: string | undefined;
-    if (!title) {
-      try {
-        const card = (await getJson(`card/${code}`))[0] as { title: string; pack_code?: string };
-        title = card.title;
-        if (card.pack_code && !findCardByTitle(title)) set = await packName(card.pack_code);
-      } catch {
-        title = `Card ${code}`;
-      }
-    }
-    if (findCardByTitle(title)?.type_code === 'identity') parsed.identity = title;
-    else parsed.entries.push({ title, count, ...(set && { set }) });
-  }
-  return parsed;
+  return parseNrdbDeck(deck, nrdbCardLookup(fetchFn));
+}
+
+/** Identity plus every card and count (cards we lack included), ignoring name and order. */
+export function deckContentsKey(d: Pick<DeckList, 'identity' | 'cards' | 'missing'>): string {
+  const counts = (m: Record<string, number>) =>
+    Object.entries(m)
+      .filter(([, n]) => n > 0)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([t, n]) => `${n}x${t}`)
+      .join('|');
+  const missing: Record<string, number> = {};
+  for (const m of d.missing ?? []) missing[m.title] = (missing[m.title] ?? 0) + m.count;
+  return `${d.identity}#${counts(d.cards)}#${counts(missing)}`;
 }
