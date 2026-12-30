@@ -4,14 +4,15 @@ import { pricing, withPricing } from '../pricing';
 import { answerNames, simulate } from '../promptOutcome';
 import { answerPrompt, installPlays, promptAnswers } from '../prompts';
 import type { RunnerMemory } from '../runs';
+import { runnerPorts } from '../runnerPorts';
 import { decisionSeedFor, decisionWork, overWorkCap, PLANNER, playout, positionKey, type PlanMemory, type PlannerAI } from '../turnPlanner';
 
 /**
  * A search answered on the Runner's own turn, outside a run (Muse, Self-modifying Code, Simulchip), for the run it opens.
  * The prompt's own answer (prompts.ts) is scored on the board it leaves, which holds nothing for a run this turn. So the
  * rest of the turn is played out from it (turnPlanner.ts playout, which prices the end of the turn and the run on the
- * way); where that line makes no run, the answers that leave the best boards are played out as well, and the best end is
- * taken if its line makes a run. Nothing is priced here, and nothing is added to a board.
+ * way); where that line makes no run, the answers that leave the best boards with the best run on them this turn
+ * (shortlistWorth) are played out as well, and the best end is taken if its line makes a run. Nothing is priced here.
  *
  * An own line that runs keeps its answer, also where another answer's line would win the game at once: on 2,681 prompts
  * of played games no such line was found.
@@ -79,6 +80,16 @@ function picksOf(view: GameState, prompt: Sourced, memory: RunnerMemory | undefi
 }
 
 /**
+ * What the answers to play out are chosen by: the board an answer leaves plus the best run on it now (reader 1, runnerPorts),
+ * 0 with none. The board alone holds nothing for this turn, so a breaker that works best as it lands (Euler) would be left
+ * out of the few played. Only an order: the answer is taken by its line's end.
+ */
+function shortlistWorth(board: GameState, memory: RunnerMemory | undefined): number {
+  const canRun = !board.winner && !board.activeRun && !activePrompt(board) && board.runner.clicks > 0;
+  return evaluate(board, 'runner') + (canRun ? Math.max(0, runnerPorts.bestServer(board, Object.keys(board.corp.servers), () => ({ memory })).worth) : 0);
+}
+
+/**
  * The Runner's answer to its search at `state`: `own` (the prompt's own), or another that opens a run the own answer's
  * line doesn't make this turn. `view`: the honest view of the prompt.
  */
@@ -115,7 +126,7 @@ export function searchAnswer(state: GameState, view: GameState, own: GameAction,
     };
     const today = play(own);
     if (today.ran || today.end === -Infinity) return own;
-    const ranked = picks.map(pick => ({ pick, worth: over() ? -Infinity : evaluate(pick.board, 'runner') })).sort((a, b) => b.worth - a.worth);
+    const ranked = picks.map(pick => ({ pick, worth: over() ? -Infinity : shortlistWorth(pick.board, ai.known) })).sort((a, b) => b.worth - a.worth);
     const isOwn = ({ first, next }: Pick) => JSON.stringify(first) === JSON.stringify(own) && (!next || JSON.stringify(next.answer) === JSON.stringify(today.then));
     let best: { pick: Pick | null; end: number; ran: boolean } = { pick: null, ...today };
     for (const { pick } of ranked.slice(0, PLANNER.candidates)) {
