@@ -132,7 +132,6 @@ const MobileRigTile: React.FC<{
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 rounded-[inherit] overflow-hidden"
         >
-          <span className="absolute inset-0 fx-cond-wash-runner" />
           <span className="absolute bottom-0 left-[6%] right-[6%] h-[2.5px] rounded-full fx-cond-rim-runner" />
         </span>
       )}

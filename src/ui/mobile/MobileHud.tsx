@@ -287,7 +287,6 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 rounded-[2px] overflow-hidden"
           >
-            <span className={`absolute inset-0 ${isCorp ? 'fx-cond-wash-corp' : 'fx-cond-wash-runner'}`} />
             <span
               className={`absolute bottom-0 left-[12%] right-[12%] h-[1.5px] rounded-full ${
                 isCorp ? 'fx-cond-rim-corp' : 'fx-cond-rim-runner'
