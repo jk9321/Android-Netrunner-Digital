@@ -15,7 +15,10 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
     ['now', 'Sell Out: 2 cards with the play (#24)'],
     ['now', 'principiaFuel: Knickknack fuel (#23)'],
   ],
-  'cardProfiles.ts': [['later', 'unrezzedWorth: a Corp payout card still to rez, its draws (#33)']],
+  'cardProfiles.ts': [
+    ['later', "runnerPayouts: a profiled Runner card's payout draws, installed or in the grip (#15, #16)"],
+    ['later', 'unrezzedWorth: a Corp payout card still to rez, its draws (#33)'],
+  ],
   'cards/elevation.ts': [
     ['later', 'Side Hustle credit counter: the card at 6 (#5)'],
     ['later', 'AU Co. power counters (#34)'],
@@ -100,7 +103,6 @@ const RULED: Record<string, [when: 'now' | 'later', reader: string][]> = {
     ['now', "corpEffect's ctx.card (#31; R-14p splits it)"],
   ],
   // L-02 item 35: #15 (addRigCard) and #16 (playedWorth's rig payout) are one call in the owner, still 'later'
-  'cardValues.ts': [['later', "runnerCardValue: a profiled Runner card's payout draws, installed or in the grip (#15, #16)"]],
   'evaluate.ts': [
     ['later', "corpCardWorth: a rezzed Corp payout card's draws (#32)"],
   ],

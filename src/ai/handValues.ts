@@ -1,7 +1,7 @@
 import { CardInstance, GameState, SideCode, advancementRequirement, cardDef } from '../core';
 import { isIcebreaker } from '../core/engine/ice';
 import { sameNameUniques } from '../core/engine/cardEffects';
-import { CARD_PROFILES } from './cardProfiles';
+import { CARD_PROFILES, payoutWait, runnerPayouts } from './cardProfiles';
 import { CARDS } from './cards';
 import { printedGain } from './printedGains';
 import { corpKeepValue, runnerCardValue } from './cardValues';
@@ -9,7 +9,7 @@ import { iceWorth, placedIceWorth } from './iceValues';
 import { agendaWorth, coverageWorth, rootAssetKeep, runnerRigValue, threatSteps } from './evaluate';
 import { counterWorth } from './counterValues';
 import { handPlanWorth } from './cardPlans';
-import { DrawWhen, RATES, cardRate, handFilter, logValue, pricingApart, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial, freezeAsked } from './valueModel';
+import { DrawWhen, RATES, cardRate, creditsLessCost, handFilter, logValue, pricingApart, reachCard, setDeckCard, stateEntries, clearStateEntries, memo, positionSerial, freezeAsked, turnsLeft } from './valueModel';
 import { Anchor, actingSide, frameKeys, leafHandByCard, pricing, runnerFrame, valueSet, withPricing } from './pricing';
 import { corpDrawPool, corpKnowsRd } from './oracle';
 import { nextTurn, runnerEarnings } from './nextTurnMoney';
@@ -164,13 +164,27 @@ export function deadCopy(state: GameState, card: CardInstance): boolean {
 }
 
 /**
+ * A Runner card that pays by the turn (its profile: Daily Casts, Open Market), payable now, as the same card installed next
+ * turn: its payouts from one turn later, less its cost on the Runner's money slide (what installing it now costs too) and
+ * its click. Waiting costs it the payout it puts off, not a share of its worth. Undefined for any other card, on either side.
+ */
+function playedNextTurn(state: GameState, card: CardInstance): number | undefined {
+  const def = cardDef(card);
+  const profile = def.side_code === 'runner' ? CARD_PROFILES[card.cardCode] : undefined;
+  if (profile?.every !== 'turn' || (def.cost ?? 0) > state.runner.credits) return undefined;
+  return payoutWait(state, profile, 'runner') * runnerPayouts(state, profile, profile.load, turnsLeft(state) - 1) - creditsLessCost(state, 'runner', 'runner', def.cost ?? 0) - P(K.click);
+}
+
+/**
  * Worth of one card waiting in hand: the card-level input of a hand's owner, ownHandValue (registry, valuation table).
  * A dead copy (deadCopy) is held at 0, below the floor, so a removal choice gives it up before a live card the floor
  * also holds; the hand's count part (ownHandValue's first cards, a damage buffer) still counts it. Its worth as a
- * spare, if the installed copy is trashed, is left unpriced.
+ * spare, if the installed copy is trashed, is left unpriced. A card that pays by the turn: playedNextTurn, never under the floor.
  */
 export function heldWorth(state: GameState, card: CardInstance, side: SideCode, freeInstall = false): number {
   if (side === 'runner' && deadCopy(state, card)) return 0;
+  const later = playedNextTurn(state, card);
+  if (later !== undefined) return Math.max(P(K.handFloor), later + (freeInstall ? P(K.click) : 0));
   // Installed later without spending a click (a program hosted on Madani): the click playedWorth charges is saved
   return heldFromPlayed(card, playedWorth(state, card) + (freeInstall ? P(K.click) : 0), side === 'corp' ? state.corp.credits : state.runner.credits);
 }
@@ -493,12 +507,23 @@ export function ownHandValue(state: GameState, side: SideCode): number {
 export const handByCard = (side: SideCode): boolean => leafHandByCard(side);
 
 /**
+ * What a click spent playing `card` adds: its worth played (playedWorth charges the click: added back) over what it already
+ * holds in hand, P(K.soonNow) of it; for a card that pays by the turn, over heldWorth, both with its cost on the money slide.
+ */
+function playGain(state: GameState, card: CardInstance, side: SideCode): number {
+  const played = playedWorth(state, card) + P(K.click);
+  if (playedNextTurn(state, card) === undefined) return (1 - P(K.soonNow)) * played;
+  const cost = cardDef(card).cost ?? 0;
+  return Math.max(0, played + cost - creditsLessCost(state, 'runner', 'runner', cost) - heldWorth(state, card, side));
+}
+
+/**
  * A click priced by the best plays in hand (Jeff's rule):
  * at least a credit (1 on the credit slide, Jeff's floor), usually more.
  * Each card in hand can be played once, so with k clicks left a click is
  * worth the average of the k best uses: playing the best cards, drawing
  * (the deck average) or taking a credit, which can be repeated. A card in
- * hand already holds most of its worth (P(K.soonNow)), so playing it now is
+ * hand already holds part of its worth (playGain), so playing it now is
  * worth only the rest: what a click left unspent loses.
  */
 export function clickWorth(state: GameState, side: SideCode): number {
@@ -516,9 +541,7 @@ export function clickWorth(state: GameState, side: SideCode): number {
   const credits = player.credits;
   const plays = hand
     .filter(c => (cardDef(c).cost ?? 0) <= credits && cardDef(c).type_code !== 'agenda')
-    // What playing it now adds: the card already holds P(K.soonNow) of its worth in hand, so the click buys the
-    // rest (playedWorth charges the click: add it back to get what the click buys)
-    .map(c => (1 - P(K.soonNow)) * (playedWorth(state, c) + P(K.click)))
+    .map(c => playGain(state, c, side))
     .sort((a, b) => b - a);
   const repeatable = Math.max(1, logValue('cardDrawn', 'clickWorth drawWorth', state, side === actingSide() ? cardRate(state, side, 'now') : drawWorth(state, side, 'now'), side)); // the decider's own deck through cardRate
   let total = 0;

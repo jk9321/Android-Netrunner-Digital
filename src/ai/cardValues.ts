@@ -1,7 +1,7 @@
 import { CardInstance, GameState } from '../core';
-import { payoutWait, payoutWorth, profileOf, unrezzedWorth } from './cardProfiles';
+import { profileOf, runnerPayouts, unrezzedWorth } from './cardProfiles';
 import { corpEffect, effectAt, effectsOn, runnerEffect } from './effectValues';
-import { RATES, cardRate, guardLoop, logValue, payoutSlide, turnsLeft } from './valueModel';
+import { RATES, guardLoop, logValue } from './valueModel';
 import { CARD_VALUES, type RootSlot } from './cards';
 import { P } from './pricing';
 import { K } from './params';
@@ -78,7 +78,7 @@ export const runnerCardValue = (code: string, state?: GameState, card?: CardInst
   const profile = state ? profileOf(code) : undefined;
   if (state && profile) {
     if (hosted === undefined) throw new Error(`runnerCardValue: profiled card ${code} priced without its hosted credits`);
-    const pays = payoutWorth(profile, turnsLeft(state), hosted, payoutWait(state, profile, 'runner'), cardRate(state, 'runner', 'later')) * payoutSlide(state, 'runner', hosted);
+    const pays = runnerPayouts(state, profile, hosted);
     return logValue('rigCard', 'runnerCardValue', state, pays / RATES.rigCardScale, code, card, hosted);
   }
   const flat = () => logValue('rigCard', 'runnerCardValue flat', state, (CARD_VALUES[code]?.rig ?? P(K.defaultRig)) + drawBonus(code), code, card);

@@ -1,5 +1,5 @@
 import { CardInstance, GameState, getCardDefinition } from '../core';
-import { cardRate, logValue, payoutClick, turnsLeft } from './valueModel';
+import { cardRate, logValue, payoutClick, payoutSlide, turnsLeft } from './valueModel';
 import { CARD_PROFILES } from './cards';
 import { PAYOUT_RISK } from './payoutRisk';
 import { P, runnerFrame } from './pricing';
@@ -96,6 +96,10 @@ export function payoutWorth(profile: CardProfile, turns: number, hosted = profil
   if (turn + 1 <= turns) value += wait ** (turn + 1) * ((profile.drawAtEnd ?? 0) * card + (profile.clicksAtEnd ?? 0) * payoutClick());
   return logValue('effectOverTurns', 'payoutWorth', undefined, value, profile, turns, hosted, wait, card);
 }
+
+/** A Runner card's payouts still to come from `hosted` credits over `turns` turns, on the Runner's money slide: installed (cardValues.ts runnerCardValue) or held a turn (handValues.ts playedNextTurn). */
+export const runnerPayouts = (state: GameState, profile: CardProfile, hosted: number, turns = turnsLeft(state)): number =>
+  payoutWorth(profile, turns, hosted, payoutWait(state, profile, 'runner'), cardRate(state, 'runner', 'later')) * payoutSlide(state, 'runner', hosted);
 
 /** The card's profile. */
 export const profileOf = (code: string): CardProfile | undefined => CARD_PROFILES[code];
