@@ -103,14 +103,14 @@ const stocked = (state: GameState): GameState => recounted(heldStocked(state), S
  * 5.7.2a) is iceWorthOf's own, not repeated here. On the Corp's turn too: the ice is met on the Runner's next turn, so a Corp-turn
  * board becomes the Runner's turn (the Runner active with its clicks; a tag can be cleared and damage drawn back, as on its own turn).
  * A program installed this turn is by then one installed on an earlier turn, so what its card gives only on that turn is off (Euler's
- * 0-credit break, Penrose's barriers); it stays installed, except on a board this turn's runs are still ahead of (runStillAhead). One
+ * 0-credit break, Penrose's barriers); it stays installed, except in a choice this turn's runs are still ahead of (runStillAhead). One
  * board per board (memo), so the prices asked on it share their caches; a board already on this footing is itself.
  */
 export function laterTurns(state: GameState): GameState {
   const r = state.runner;
   const clicks = allottedClicks(state, 'runner'); // a later turn's clicks, Basilar's included, no one-turn bonus
   const now = turnKey(state);
-  const fresh = !runStillAhead(state) && r.rig.programs.some(c => c.installedTurn === now);
+  const fresh = !runStillAhead() && r.rig.programs.some(c => c.installedTurn === now);
   if (state.activePlayer === 'runner' && !state.runsThisTurn.length && !Object.keys(state.turnFlags).length && !state.activeRun && r.clicks === clicks && !fresh) return state;
   return memo(state, 'laterTurns', () => {
     const rig = fresh ? { ...r.rig, programs: r.rig.programs.map(c => (c.installedTurn === now ? { ...c, installedTurn: turnKey({ ...state, turnNumber: state.turnNumber - 1 }) } : c)) } : r.rig;
@@ -119,12 +119,12 @@ export function laterTurns(state: GameState): GameState {
 }
 
 /**
- * Whether the Runner compares boards this turn's runs are still to be made on (its ranking, a prompt's answers, a search's
- * shortlist): there a program installed this turn does what it does only now. Not on its leaf, the board handed on
- * (pricing.ts leafHandByCard), nor with no click left and no run under way, nor in the Corp's prices.
+ * Whether the Runner compares boards in a choice that has runs of this turn still to come (its ranking, a prompt's answers, a
+ * search's shortlist; pricing.ts runsAhead): there a program installed this turn does what it does only now. Asked of the
+ * choice, not of each board: the board after the last click is compared with the one before it. Not on the Runner's leaf,
+ * the board handed on (leafHandByCard), nor in the Corp's prices.
  */
-const runStillAhead = (state: GameState): boolean =>
-  state.activePlayer === 'runner' && actingSide() === 'runner' && !leafHandByCard('runner') && (state.runner.clicks > 0 || !!state.activeRun);
+const runStillAhead = (): boolean => pricing().runsAhead && actingSide() === 'runner' && !leafHandByCard('runner');
 
 /**
  * The board an ice's standing price reads (iceWorthOf: the ice is met on every later run): the rig without the cards that

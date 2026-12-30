@@ -211,10 +211,11 @@ function heldFromPlayed(card: CardInstance, played: number, credits: number, ins
  * knows as it starts, in a new pricing frame: which cards are in `side`'s hand now (anything that arrives later in a
  * look-ahead is unknown) and the decision's anchor (its board, side and the Runner's credits: iceValues.ts stopCredits).
  * The other side's slot is the enclosing frame's (empty at the top level). Not while a planner plays a turn out
- * (frozen): the hands stay as the decision saw them.
+ * (frozen): the hands stay as the decision saw them, and only whether a run can still come this turn is the choice's own.
  */
 export function inDecision<T>(state: GameState, side: SideCode, fn: () => T): T {
-  if (pricing().frozen) return fn();
+  const runsAhead = side === 'runner' && state.activePlayer === 'runner' && (state.runner.clicks > 0 || !!state.activeRun);
+  if (pricing().frozen) return withPricing({ runsAhead }, fn);
   // Already this decision's frame (the Runner's ranking inside runnerDecide): no
   // second frame. Outside one (a caller that asks the ranking on its own: tests, scripts), the ranking is the entry
   const at = pricing().anchor;
@@ -225,7 +226,7 @@ export function inDecision<T>(state: GameState, side: SideCode, fn: () => T): T 
   // The deck's card prices at this decision's root (rootDeckAverage), kept while a decision inside notes the same board again
   const was = pricing().anchor;
   const deckValues = was?.root === state && was.side === side ? was.deckValues : undefined;
-  return withPricing({ known: { ...pricing().known, [side]: valueSet(hand.map(c => c.instanceId)) }, anchor: anchorAt(state, side, deckValues) }, fn);
+  return withPricing({ known: { ...pricing().known, [side]: valueSet(hand.map(c => c.instanceId)) }, runsAhead, anchor: anchorAt(state, side, deckValues) }, fn);
 }
 
 /**
