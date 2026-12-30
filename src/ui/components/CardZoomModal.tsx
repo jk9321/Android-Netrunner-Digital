@@ -20,7 +20,7 @@ import {
   VirusIcon,
   renderSymbols,
 } from './CreditIcon';
-import { isInstalledCorpCard, liveCardModifiers, liveScriptValue, useLiveGameState } from '../liveValues';
+import { cardConditionNote, isInstalledCorpCard, liveCardModifiers, liveScriptValue, useLiveGameState } from '../liveValues';
 import { useFocusTrap } from '../useFocusTrap';
 
 interface CardZoomModalProps {
@@ -61,7 +61,7 @@ export const CardZoomModal: React.FC<CardZoomModalProps> = ({
   const isCorp = def.side_code === 'corp';
   const showUnrezzed = !!gameState && isInstalledCorpCard(gameState, liveCard) && !liveCard.isRezzed && !liveCard.faceUp;
   const mods = gameState ? liveCardModifiers(gameState, liveCard) : undefined;
-  const liveNote = gameState ? liveScriptValue(gameState, liveCard) : null;
+  const liveNote = gameState ? (liveScriptValue(gameState, liveCard) ?? (!showUnrezzed ? cardConditionNote(gameState, liveCard) : null)) : null;
   const keywords = def.text ? cardKeywords(def.text) : [];
   const creditTokens = liveCard.tokens?.credit ?? 0;
   const virusTokens = liveCard.tokens?.virus ?? 0;

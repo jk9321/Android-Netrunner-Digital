@@ -17,7 +17,7 @@ import { IceTypeIcons, breakerTypes } from './IceTypeIcons';
 import { iceSubtypes } from '../../core/engine/ice';
 import type { IceSubtype } from '../../core/scripts/types';
 import { shouldReduceMotion } from '../animations';
-import { cardTurnLimitStatus, liveCardModifiers, TurnLimitStatus, useLiveGameState } from '../liveValues';
+import { cardConditionNote, cardTurnLimitStatus, liveCardModifiers, TurnLimitStatus, useLiveGameState } from '../liveValues';
 import { CardSplitRimTrace } from './SectorRimTrace';
 import {
   useBreakerBoosted,
@@ -319,6 +319,8 @@ const CardOverlays: React.FC<{
   const def = !hidden ? cardDef(card) : null;
   const turnLimit =
     gameState && !hidden && !notInstalled && status !== 'seen' ? cardTurnLimitStatus(gameState, card) : null;
+  const conditionNote =
+    gameState && !hidden && !notInstalled && status !== 'seen' ? cardConditionNote(gameState, card) : null;
   const prevTurnLimitRef = useRef<TurnLimitStatus | null>(turnLimit);
   const [rearmSeq, setRearmSeq] = useState(0);
   useEffect(() => {
@@ -353,6 +355,25 @@ const CardOverlays: React.FC<{
         ...(coveredBottom > 0 ? { paddingBottom: `calc(${coveredBottom * 100}cqw + 0.2em)` } : {}),
       }}
     >
+      {conditionNote && def && (
+        <div
+          data-testid={`condition-glow-${card.instanceId}`}
+          data-condition-live="true"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-[3px] overflow-hidden"
+        >
+          <div
+            className={`absolute inset-0 ${
+              def.side_code === 'corp' ? 'fx-cond-wash-corp' : 'fx-cond-wash-runner'
+            }`}
+          />
+          <div
+            className={`absolute bottom-0 left-[12%] right-[12%] h-[2px] rounded-full ${
+              def.side_code === 'corp' ? 'fx-cond-rim-corp' : 'fx-cond-rim-runner'
+            }`}
+          />
+        </div>
+      )}
       {turnLimit && def && (
         <div
           data-testid={`turn-rail-${card.instanceId}`}

@@ -17,6 +17,7 @@ import { MobileSideStatus } from './MobileHud';
 import { MobileTileFx } from './MobileFxLayer';
 import { ScrollEdgeContainer } from '../components/ScrollEdgeCue';
 import { shouldReduceMotion } from '../animations';
+import { cardConditionNote } from '../liveValues';
 import { useBreakerBoosted, useLastActed, useVirusPurge } from '../tableFx';
 
 interface MobileRunnerBoardProps {
@@ -103,12 +104,15 @@ const MobileRigTile: React.FC<{
         : 'fx-last-acted-runner'
       : '';
 
+  const conditionLive = Boolean(cardConditionNote(state, card));
+
   return (
     <button
       type="button"
       data-testid={`mobile-rig-${card.instanceId}`}
       data-card-id={card.instanceId}
       data-scroll-item-id={card.instanceId}
+      data-condition-live={conditionLive ? 'true' : undefined}
       onClick={e => {
         e.stopPropagation();
         if (boardTarget) {
@@ -121,6 +125,15 @@ const MobileRigTile: React.FC<{
         boostSeq > 0 && !reduced ? 'fx-boost-pulse' : ''
       }`}
     >
+      {conditionLive && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-[inherit] overflow-hidden"
+        >
+          <span className="absolute inset-0 fx-cond-wash-runner" />
+          <span className="absolute bottom-0 left-[12%] right-[12%] h-[2px] rounded-full fx-cond-rim-runner" />
+        </span>
+      )}
       <MobileTileFx cardId={card.instanceId} />
       <div className="flex items-start justify-between gap-1">
         <span className="font-bold text-slate-100 line-clamp-2">{def.title}</span>

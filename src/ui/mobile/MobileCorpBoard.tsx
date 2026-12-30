@@ -23,7 +23,7 @@ import {
 import type { ZoneId } from '../components/ZoneViewer';
 import { MobileSideStatus } from './MobileHud';
 import { MobileTileFx } from './MobileFxLayer';
-import { useLiveGameState } from '../liveValues';
+import { cardConditionNote, serverRunStatus, useLiveGameState } from '../liveValues';
 import { advancementRequirement } from '../../core';
 import { ScrollEdgeContainer } from '../components/ScrollEdgeCue';
 import { shouldReduceMotion } from '../animations';
@@ -152,12 +152,15 @@ const MobileIceStrip: React.FC<{
         : 'fx-last-acted-runner'
       : '';
 
+  const conditionLive = (ice.isRezzed || Boolean(ice.faceUp) || corpVisible) && Boolean(cardConditionNote(state, ice));
+
   return (
     <button
       type="button"
       data-testid={`mobile-ice-${ice.instanceId}`}
       data-card-id={ice.instanceId}
       data-scroll-item-id={ice.instanceId}
+      data-condition-live={conditionLive ? 'true' : undefined}
       onClick={e => {
         e.stopPropagation();
         if (boardTarget) {
@@ -170,6 +173,15 @@ const MobileIceStrip: React.FC<{
         rezFlashSeq > 0 && !reduced ? 'fx-mobile-tile-snap' : ''
       }`}
     >
+      {conditionLive && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-[inherit] overflow-hidden"
+        >
+          <span className="absolute inset-0 fx-cond-wash-corp" />
+          <span className="absolute bottom-0 left-[12%] right-[12%] h-[2px] rounded-full fx-cond-rim-corp" />
+        </span>
+      )}
       <MobileTileFx cardId={ice.instanceId} rezFlashSeq={rezFlashSeq} />
       <div className="min-w-0 flex items-center gap-1 flex-1">
         {isActiveEncounter && <span className="text-pink-400 font-bold shrink-0">▶</span>}
@@ -285,12 +297,16 @@ const MobileRootTile: React.FC<{
         : 'fx-last-acted-runner'
       : '';
 
+  const gameState = useLiveGameState();
+  const conditionLive = Boolean(gameState && (card.isRezzed || Boolean(card.faceUp) || corpVisible) && cardConditionNote(gameState, card));
+
   return (
     <button
       type="button"
       data-testid={`mobile-root-${card.instanceId}`}
       data-card-id={card.instanceId}
       data-scroll-item-id={card.instanceId}
+      data-condition-live={conditionLive ? 'true' : undefined}
       onClick={e => {
         e.stopPropagation();
         if (boardTarget) {
@@ -303,6 +319,15 @@ const MobileRootTile: React.FC<{
         rezFlashSeq > 0 && !reduced ? 'fx-mobile-tile-snap' : ''
       }`}
     >
+      {conditionLive && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-[inherit] overflow-hidden"
+        >
+          <span className="absolute inset-0 fx-cond-wash-corp" />
+          <span className="absolute bottom-0 left-[12%] right-[12%] h-[2px] rounded-full fx-cond-rim-corp" />
+        </span>
+      )}
       <MobileTileFx cardId={card.instanceId} rezFlashSeq={rezFlashSeq} />
       <div className="flex items-start justify-between gap-1">
         <span
@@ -473,6 +498,8 @@ const MobileServerColumn: React.FC<{
     return Math.round((depth / (totalIce + 1)) * 100);
   })();
 
+  const runStatus = serverRunStatus(state, server.id);
+
   return (
     <div
       data-testid={`server-${server.id}`}
@@ -491,6 +518,32 @@ const MobileServerColumn: React.FC<{
               : 'border-cyan-950/90'
       }`}
     >
+      {runStatus && (
+        <div
+          data-testid={`mobile-server-run-tick-${server.id}`}
+          data-server-run-status={runStatus}
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 right-0 w-[12px] h-[12px] overflow-hidden z-20"
+        >
+          <svg viewBox="0 0 12 12" className="w-full h-full block">
+            {runStatus === 'success' ? (
+              <polygon
+                points="0,0 12,0 12,12"
+                fill={viewer === 'corp' ? '#fb7185' : '#f472b6'}
+                fillOpacity="0.92"
+              />
+            ) : (
+              <polygon
+                points="1.4,0.8 11.2,0.8 11.2,10.6"
+                fill="rgba(148,163,184,0.12)"
+                stroke="#94a3b8"
+                strokeWidth="1.1"
+                strokeLinejoin="miter"
+              />
+            )}
+          </svg>
+        </div>
+      )}
       {isRunTarget && (
         <div
           data-testid="mobile-run-progress-rail"

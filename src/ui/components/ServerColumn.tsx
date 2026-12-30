@@ -10,7 +10,7 @@ import { clearHostLink, lightHostLink, useHostLinkLit } from '../hostLinks';
 import { hoverPromptServer, useBoardServerTarget, usePromptServerHighlight } from '../promptHighlight';
 import type { IceSubtype } from '../../core/scripts/types';
 import { advancementRequirement, rezCostOf } from '../../core';
-import { useLiveGameState } from '../liveValues';
+import { serverRunStatus, useLiveGameState } from '../liveValues';
 import { AgendaDiamondIcon, Credits } from './CreditIcon';
 import { serverRunPreview } from '../encounterPlan';
 import { useAnimationsEnabled } from '../animations';
@@ -233,11 +233,26 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
       ? serverRunPreview(gameState, server, canCorpPeek)
       : undefined;
 
+  const runStatus = gameState ? serverRunStatus(gameState, server.id) : null;
+  const runStatusNote =
+    runStatus === 'success'
+      ? 'Successful run this turn'
+      : runStatus === 'attempted'
+        ? 'Run attempted this turn'
+        : null;
+  const headerTitle = [
+    server.name,
+    isMarked ? "Runner's mark this turn" : null,
+    runStatusNote,
+  ]
+    .filter(Boolean)
+    .join(' — ');
+
   const headerEl = (
     <div className="flex items-center justify-between gap-1 w-full min-w-0 text-[12px] font-corp">
       <span
         className="font-semibold text-slate-200 flex items-center gap-1 min-w-0"
-        title={isMarked ? `${server.name} — Runner's mark this turn` : server.name}
+        title={headerTitle}
       >
         <Database className="w-3 h-3 text-sky-400/90 shrink-0" />
         <span className="truncate">{displayName}</span>
@@ -466,6 +481,33 @@ export const ServerColumn: React.FC<ServerColumnProps> = ({
                 : 'corp-server-card'
       } ${isMarkScanning ? 'fx-mark-roulette' : ''} ${isOpeningRemote ? 'fx-remote-open' : ''}`}
     >
+      {/* Flush SVG corner tick (1C) for runs against this server this turn */}
+      {runStatus && (
+        <div
+          data-testid={`server-run-tick-${server.id}`}
+          data-server-run-status={runStatus}
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 right-0 w-[14px] h-[14px] rounded-tr-[8px] overflow-hidden z-20"
+        >
+          <svg viewBox="0 0 14 14" className="w-full h-full block">
+            {runStatus === 'success' ? (
+              <polygon
+                points="0,0 14,0 14,14"
+                fill={perspective === 'corp' ? '#fb7185' : '#f472b6'}
+                fillOpacity="0.92"
+              />
+            ) : (
+              <polygon
+                points="1.5,0.8 13.2,0.8 13.2,12.5"
+                fill="rgba(148,163,184,0.12)"
+                stroke="#94a3b8"
+                strokeWidth="1.2"
+                strokeLinejoin="miter"
+              />
+            )}
+          </svg>
+        </div>
+      )}
       {/* Mirror Unfold shell for newly created remote servers — direct inverse of fx-remote-collapse-slot */}
       {isOpeningRemote && (
         <div

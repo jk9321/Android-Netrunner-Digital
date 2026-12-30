@@ -2811,6 +2811,26 @@
   animation: fx-rail-rearm 340ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
+/* On-card ambient corner wash + bottom hairline (2F) when a card's turn condition is live */
+.fx-cond-wash-corp {
+  background: radial-gradient(circle at 100% 100%, rgba(56, 189, 248, 0.28) 0%, rgba(56, 189, 248, 0.08) 38%, transparent 66%);
+  transition: opacity 220ms ease;
+}
+.fx-cond-wash-runner {
+  background: radial-gradient(circle at 100% 100%, rgba(251, 113, 133, 0.28) 0%, rgba(251, 113, 133, 0.08) 38%, transparent 66%);
+  transition: opacity 220ms ease;
+}
+.fx-cond-rim-corp {
+  background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.92), transparent);
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
+  transition: opacity 220ms ease;
+}
+.fx-cond-rim-runner {
+  background: linear-gradient(90deg, transparent, rgba(251, 113, 133, 0.92), transparent);
+  box-shadow: 0 0 8px rgba(244, 63, 94, 0.65);
+  transition: opacity 220ms ease;
+}
+
 :root[data-animations='off'] .fx-trigger-kick,
 :root[data-animations='off'] .fx-trigger-wash-corp,
 :root[data-animations='off'] .fx-trigger-wash-runner,
@@ -2819,7 +2839,11 @@
 :root[data-animations='off'] .fx-rail-rearm {
   animation: none !important;
 }
-:root[data-animations='off'] .fx-turn-rail-fill {
+:root[data-animations='off'] .fx-turn-rail-fill,
+:root[data-animations='off'] .fx-cond-wash-corp,
+:root[data-animations='off'] .fx-cond-wash-runner,
+:root[data-animations='off'] .fx-cond-rim-corp,
+:root[data-animations='off'] .fx-cond-rim-runner {
   transition: none !important;
 }
 
@@ -2839,6 +2863,10 @@
   .fx-entrance-curtain,
   .fx-entrance-fly-card,
   .fx-turn-rail-fill,
+  .fx-cond-wash-corp,
+  .fx-cond-wash-runner,
+  .fx-cond-rim-corp,
+  .fx-cond-rim-runner,
   [data-board-boot] * {
     transition: none !important;
   }
