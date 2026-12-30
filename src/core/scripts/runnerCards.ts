@@ -45,6 +45,7 @@ function virusGrowth(after?: (ctx: EffectContext) => void): CardScript['triggers
 // René "Loup" Arcemont: The first time each turn you trash a card you are
 // accessing, gain 1 credit and draw 1 card.
 const rene: CardScript = {
+  turnLimitSpent: (state) => turnFlag(state, TurnFlag.accessTrashes) > 0,
   triggers: {
     trashed_on_access: ({ state }) => {
       if (turnFlag(state, TurnFlag.accessTrashes) !== 1) return;
