@@ -12,6 +12,7 @@ const azQualifies = (card: CardInstance) => type(card) === 'hardware' || (type(c
 
 const azMcCaffreyMechanicalProdigy: CardScript = {
   liveValue: state => (turnFlag(state, AZ_INSTALLED) ? 'Discount used this turn' : 'Next job, connection or hardware costs 1 [credit] less'),
+  turnLimitSpent: state => turnFlag(state, AZ_INSTALLED) > 0,
   modifiers: {
     runnerInstallCost: (state: GameState, _self, installing) => (azQualifies(installing) && !turnFlag(state, AZ_INSTALLED) ? -1 : 0),
   },

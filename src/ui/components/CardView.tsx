@@ -317,10 +317,11 @@ const CardOverlays: React.FC<{
   const gameState = useLiveGameState();
   const mods = gameState && !hidden && status !== 'seen' ? liveCardModifiers(gameState, card) : undefined;
   const def = !hidden ? cardDef(card) : null;
-  const turnLimit =
-    gameState && !hidden && !notInstalled && status !== 'seen' ? cardTurnLimitStatus(gameState, card) : null;
-  const conditionNote =
-    gameState && !hidden && !notInstalled && status !== 'seen' ? cardConditionNote(gameState, card) : null;
+  const showBoardCues = Boolean(
+    gameState && !hidden && status !== 'seen' && (!notInstalled || def?.type_code === 'identity'),
+  );
+  const turnLimit = showBoardCues ? cardTurnLimitStatus(gameState!, card) : null;
+  const conditionNote = showBoardCues ? cardConditionNote(gameState!, card) : null;
   const prevTurnLimitRef = useRef<TurnLimitStatus | null>(turnLimit);
   const [rearmSeq, setRearmSeq] = useState(0);
   useEffect(() => {

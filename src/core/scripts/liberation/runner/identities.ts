@@ -17,6 +17,7 @@ const mercuryFlow = prompts({
 });
 
 export const mercury: CardScript = {
+  oncePerTurnSlots: 1,
   triggers: {
     breach_server: (ctx, e) => {
       const { state } = ctx;

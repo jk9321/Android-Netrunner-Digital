@@ -373,10 +373,10 @@ export function liveScriptValue(state: GameState, card: CardInstance): string | 
 
 export type TurnLimitStatus = 'armed' | 'spent';
 
-const TURN_LIMIT_CARD_TYPES = new Set(['asset', 'upgrade', 'agenda', 'hardware', 'resource', 'program', 'ice']);
+const TURN_LIMIT_CARD_TYPES = new Set(['identity', 'asset', 'upgrade', 'agenda', 'hardware', 'resource', 'program', 'ice']);
 
 /**
- * Returns `'armed'` or `'spent'` for an active faceup board permanent that has a once-per-turn
+ * Returns `'armed'` or `'spent'` for an active faceup board permanent or identity that has a once-per-turn
  * or "first time each turn" ability (`firstEachTurn`, `oncePerTurnSlots`, `turnLimitSpent` or `oncePerTurn`), or `null` otherwise.
  * Matches Netrunner's per-turn reset rules (`state.turnFlags` clears on every turn transition).
  */
@@ -389,7 +389,10 @@ export function cardTurnLimitStatus(state: GameState, card: CardInstance): TurnL
   let corpServerId: string | null = null;
   let active = false;
   if (def.side_code === 'corp') {
-    if (state.corp.scoreArea.some(c => c.instanceId === card.instanceId)) {
+    if (
+      state.corp.identity.instanceId === card.instanceId ||
+      state.corp.scoreArea.some(c => c.instanceId === card.instanceId)
+    ) {
       active = true;
     } else {
       for (const [serverId, server] of Object.entries(state.corp.servers)) {
@@ -408,6 +411,7 @@ export function cardTurnLimitStatus(state: GameState, card: CardInstance): TurnL
   } else {
     const { programs, hardware, resources } = state.runner.rig;
     active =
+      state.runner.identity.instanceId === card.instanceId ||
       programs.some(c => c.instanceId === card.instanceId) ||
       hardware.some(c => c.instanceId === card.instanceId) ||
       resources.some(c => c.instanceId === card.instanceId) ||
@@ -433,8 +437,11 @@ export function cardTurnLimitStatus(state: GameState, card: CardInstance): TurnL
   }
 
   if (script.turnLimitSpent) {
-    totalCaps += 1;
-    if (!script.turnLimitSpent(state, card)) armedCaps += 1;
+    const spent = script.turnLimitSpent(state, card);
+    if (spent !== null) {
+      totalCaps += 1;
+      if (!spent) armedCaps += 1;
+    }
   }
 
   if (script.abilities) {
