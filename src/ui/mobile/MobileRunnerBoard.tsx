@@ -122,6 +122,8 @@ const MobileRigTile: React.FC<{
         onTap();
       }}
       className={`relative min-w-[84px] max-w-[126px] flex-1 basis-[86px] min-h-[42px] px-1.5 py-1 rounded-[3px] border text-left flex flex-col justify-between gap-0.5 text-[10px] leading-tight transition-colors ${ringClass} ${actedClass} ${
+        conditionLive && !boardTarget && !highlight.hovered && !highlight.selected ? 'fx-cond-frame-runner' : ''
+      } ${
         boostSeq > 0 && !reduced ? 'fx-boost-pulse' : ''
       }`}
     >
@@ -131,7 +133,7 @@ const MobileRigTile: React.FC<{
           className="pointer-events-none absolute inset-0 rounded-[inherit] overflow-hidden"
         >
           <span className="absolute inset-0 fx-cond-wash-runner" />
-          <span className="absolute bottom-0 left-[12%] right-[12%] h-[2px] rounded-full fx-cond-rim-runner" />
+          <span className="absolute bottom-0 left-[6%] right-[6%] h-[2.5px] rounded-full fx-cond-rim-runner" />
         </span>
       )}
       <MobileTileFx cardId={card.instanceId} />

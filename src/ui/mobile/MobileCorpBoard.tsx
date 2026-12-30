@@ -170,6 +170,8 @@ const MobileIceStrip: React.FC<{
         onTap();
       }}
       className={`relative w-full shrink-0 min-h-[26px] px-1 py-0.5 rounded-[2px] border text-left flex items-center justify-between gap-0.5 text-[9.5px] leading-tight transition-colors ${ringClass} ${actedClass} ${
+        conditionLive && !boardTarget && !highlight.hovered && !highlight.selected ? 'fx-cond-frame-corp' : ''
+      } ${
         rezFlashSeq > 0 && !reduced ? 'fx-mobile-tile-snap' : ''
       }`}
     >
@@ -179,7 +181,7 @@ const MobileIceStrip: React.FC<{
           className="pointer-events-none absolute inset-0 rounded-[inherit] overflow-hidden"
         >
           <span className="absolute inset-0 fx-cond-wash-corp" />
-          <span className="absolute bottom-0 left-[12%] right-[12%] h-[2px] rounded-full fx-cond-rim-corp" />
+          <span className="absolute bottom-0 left-[6%] right-[6%] h-[2.5px] rounded-full fx-cond-rim-corp" />
         </span>
       )}
       <MobileTileFx cardId={ice.instanceId} rezFlashSeq={rezFlashSeq} />
@@ -316,6 +318,8 @@ const MobileRootTile: React.FC<{
         onTap();
       }}
       className={`relative w-full shrink-0 min-h-[36px] px-1.5 py-1 rounded-[3px] border text-left flex flex-col justify-between gap-0.5 text-[10px] leading-tight transition-colors ${ringClass} ${actedClass} ${
+        conditionLive && !boardTarget && !highlight.hovered && !highlight.selected ? 'fx-cond-frame-corp' : ''
+      } ${
         rezFlashSeq > 0 && !reduced ? 'fx-mobile-tile-snap' : ''
       }`}
     >
@@ -325,7 +329,7 @@ const MobileRootTile: React.FC<{
           className="pointer-events-none absolute inset-0 rounded-[inherit] overflow-hidden"
         >
           <span className="absolute inset-0 fx-cond-wash-corp" />
-          <span className="absolute bottom-0 left-[12%] right-[12%] h-[2px] rounded-full fx-cond-rim-corp" />
+          <span className="absolute bottom-0 left-[6%] right-[6%] h-[2.5px] rounded-full fx-cond-rim-corp" />
         </span>
       )}
       <MobileTileFx cardId={card.instanceId} rezFlashSeq={rezFlashSeq} />

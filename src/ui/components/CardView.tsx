@@ -210,6 +210,9 @@ const CardFace: React.FC<
   const isCorp = def.side_code === 'corp';
   const isUnrezzed = !notInstalled && (isFaceDown || !card.isRezzed);
   const imageUrl = getCardFaceImageUrl(card, liveState);
+  const hasLiveCondition = Boolean(
+    liveState && !seen && (!notInstalled || def.type_code === 'identity') && cardConditionNote(liveState, card),
+  );
 
   return (
     <div
@@ -242,6 +245,10 @@ const CardFace: React.FC<
       className={`relative ${sizeClasses} [container-type:inline-size] rounded-[3px] border-2 transition-all duration-200 select-none overflow-hidden group shadow-md ${
         isSelected
           ? 'border-cyber-neonCyan ring-4 ring-cyber-neonCyan/50 scale-105 z-20 shadow-cyan-500/30'
+          : hasLiveCondition
+          ? isCorp
+            ? 'fx-cond-frame-corp bg-slate-950'
+            : 'fx-cond-frame-runner bg-slate-950'
           : isUnrezzed
           ? 'border-cyan-700/80 bg-slate-950 hover:border-cyan-400 hover:shadow-cyan-500/20'
           : isCorp
@@ -369,7 +376,7 @@ const CardOverlays: React.FC<{
             }`}
           />
           <div
-            className={`absolute bottom-0 left-[12%] right-[12%] h-[2px] rounded-full ${
+            className={`absolute bottom-0 left-[6%] right-[6%] h-[3px] rounded-full ${
               def.side_code === 'corp' ? 'fx-cond-rim-corp' : 'fx-cond-rim-runner'
             }`}
           />
