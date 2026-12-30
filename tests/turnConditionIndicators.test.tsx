@@ -143,7 +143,9 @@ describe('Turn-condition indicators (Layers 1C, 2F, 3B)', () => {
 
       const corpHtml = renderHype(true, true, false);
       expect(corpHtml).toContain(`data-testid="condition-glow-${hype.instanceId}"`);
-      expect(corpHtml).toContain('fx-cond-wash-corp');
+      expect(corpHtml).toContain('fx-cond-frame-corp');
+      expect(corpHtml).toContain('fx-cond-rim-corp');
+      expect(corpHtml).not.toContain('fx-cond-wash-corp');
 
       expect(renderHype(true, false, false)).not.toContain('condition-glow-');
       expect(renderHype(true, true, true)).not.toContain('condition-glow-');

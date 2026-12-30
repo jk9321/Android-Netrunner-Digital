@@ -180,7 +180,6 @@ const MobileIceStrip: React.FC<{
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 rounded-[inherit] overflow-hidden"
         >
-          <span className="absolute inset-0 fx-cond-wash-corp" />
           <span className="absolute bottom-0 left-[6%] right-[6%] h-[2.5px] rounded-full fx-cond-rim-corp" />
         </span>
       )}
@@ -328,7 +327,6 @@ const MobileRootTile: React.FC<{
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 rounded-[inherit] overflow-hidden"
         >
-          <span className="absolute inset-0 fx-cond-wash-corp" />
           <span className="absolute bottom-0 left-[6%] right-[6%] h-[2.5px] rounded-full fx-cond-rim-corp" />
         </span>
       )}

@@ -371,11 +371,6 @@ const CardOverlays: React.FC<{
           className="pointer-events-none absolute inset-0 rounded-[3px] overflow-hidden"
         >
           <div
-            className={`absolute inset-0 ${
-              def.side_code === 'corp' ? 'fx-cond-wash-corp' : 'fx-cond-wash-runner'
-            }`}
-          />
-          <div
             className={`absolute bottom-0 left-[6%] right-[6%] h-[3px] rounded-full ${
               def.side_code === 'corp' ? 'fx-cond-rim-corp' : 'fx-cond-rim-runner'
             }`}
