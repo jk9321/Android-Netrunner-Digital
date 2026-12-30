@@ -213,9 +213,9 @@ describe('passive card firing signals & Top Rail turn-limit status', () => {
     ]);
   });
 
-  it('covers every once-per-turn / first-each-turn scripted permanent across all card sets', () => {
+  it('covers every once-per-turn / first-each-turn scripted permanent and identity across all card sets', () => {
     const files = fs.readdirSync('src/data').filter(f => f.endsWith('-cards.json'));
-    const permTypes = new Set(['asset', 'upgrade', 'agenda', 'hardware', 'resource', 'program', 'ice']);
+    const permTypes = new Set(['identity', 'asset', 'upgrade', 'agenda', 'hardware', 'resource', 'program', 'ice']);
     const missing: string[] = [];
 
     for (const file of files) {
@@ -224,13 +224,16 @@ describe('passive card firing signals & Top Rail turn-limit status', () => {
       for (const c of cards) {
         if (!permTypes.has(c.type_code) || !getCardScript(c.code)) continue;
         const text = String(c.text ?? '').toLowerCase();
-        if (!/once per turn|first\s+[\w\s]{1,50}(?:each turn|during each of (?:their|your) turns)/.test(text)) continue;
+        if (!/once per turn|first\s+[^.]{1,90}(?:each turn|during each of (?:their|your) turns)/.test(text)) continue;
 
         const s = newGame();
         const inst = createCardInstance(s, c.code);
         inst.isRezzed = true;
         inst.faceUp = true;
-        if (c.side_code === 'corp') {
+        if (c.type_code === 'identity') {
+          if (c.side_code === 'corp') s.corp.identity = inst;
+          else s.runner.identity = inst;
+        } else if (c.side_code === 'corp') {
           if (c.type_code === 'agenda') s.corp.scoreArea.push(inst);
           else if (c.type_code === 'ice') s.corp.servers.hq.ice.push(inst);
           else s.corp.servers.hq.root.push(inst);
@@ -239,12 +242,44 @@ describe('passive card firing signals & Top Rail turn-limit status', () => {
           else if (c.type_code === 'hardware') s.runner.rig.hardware.push(inst);
           else s.runner.rig.resources.push(inst);
         }
-        if (cardTurnLimitStatus(s, inst) !== 'armed') {
+        let status = cardTurnLimitStatus(s, inst);
+        // Double-sided identities (e.g. Nebula) may only carry the once-per-turn cap on their flipped face
+        if (status === null && c.type_code === 'identity') {
+          inst.flipped = true;
+          status = cardTurnLimitStatus(s, inst);
+        }
+        if (status !== 'armed') {
           missing.push(`${c.code} [${c.side_code}/${c.type_code}] ${c.title}`);
         }
       }
     }
     expect(missing).toEqual([]);
+  });
+
+  it('renders Mercury identity once-per-turn Top Rail in CardView even when rendered with notInstalled', () => {
+    const s = newGame();
+    startRunnerTurn(s);
+    const mercury = createCardInstance(s, '34010');
+    s.runner.identity = mercury;
+
+    const renderId = () =>
+      renderToStaticMarkup(
+        <GameStateContext.Provider value={s}>
+          <TabletopHoverContext.Provider value={true}>
+            <CardView card={mercury} size="fit" notInstalled />
+          </TabletopHoverContext.Provider>
+        </GameStateContext.Provider>,
+      );
+
+    expect(cardTurnLimitStatus(s, mercury)).toBe('armed');
+    const armedHtml = renderId();
+    expect(armedHtml).toContain(`data-testid="turn-rail-${mercury.instanceId}"`);
+    expect(armedHtml).toContain('data-turn-rail="armed"');
+
+    // Once used, Top Rail dims to spent
+    s.turnFlags[`once:${mercury.instanceId}:0`] = 1;
+    expect(cardTurnLimitStatus(s, mercury)).toBe('spent');
+    expect(renderId()).toContain('data-turn-rail="spent"');
   });
 
   it('redacts card_fired in multiplayer views: keeps id/code when faceup, strips both when hidden', () => {

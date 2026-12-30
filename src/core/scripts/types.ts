@@ -76,10 +76,11 @@ export interface CardScript {
   /** How many "once per turn" abilities this permanent marks used under onceKey(card, 0..n-1) (cardEffects.ts useOncePerTurn). */
   oncePerTurnSlots?: number;
   /**
-   * For first-each-turn permanents that read a count of their own, outside `firstEachTurn`, `oncePerTurnSlots` and
-   * `abilities[].oncePerTurn` (DZMZ Optimizer, Docklands Pass, Synchrocyclotron, Tsakhia): true once spent this turn.
+   * For first-each-turn permanents or identities that read a count of their own, outside `firstEachTurn`,
+   * `oncePerTurnSlots` and `abilities[].oncePerTurn` (DZMZ Optimizer, Docklands Pass, Synchrocyclotron, Tsakhia,
+   * Az McCaffrey, flipped Nebula): true once spent this turn, false while armed, or null if not capped on this face.
    */
-  turnLimitSpent?(state: GameState, card: Card): boolean;
+  turnLimitSpent?(state: GameState, card: Card): boolean | null;
   /** Abilities the controller can trigger on this active card (USE_ABILITY). */
   abilities?: CardAbility[];
   /** Constant effects while this card is active. */
