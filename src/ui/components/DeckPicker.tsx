@@ -288,16 +288,20 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
     if (next) selectFor(deck.side)(next.deck.id);
   };
 
+  /** Saves a deck and chooses it for its side, leaving whatever is open as it is. */
+  const addDeck = (deck: DeckList) => {
+    storeDecks([deck]);
+    selectFor(deck.side)(deck.id);
+    // A deck built or imported from the opening screen: on to the decks, with it chosen
+    if (showOpening) setOpeningStep(null);
+  };
   const saveDeck = (edited: DeckList) => {
     // Another tab or device changed this deck while it was open in the deckbuilder: keep both
     const now = customDecks.find(d => d.id === edited.id);
     const changed = now && editing?.id === edited.id && deckHash(now) !== deckHash(editing) && deckHash(now) !== deckHash(edited);
     const deck = changed ? { ...edited, id: newCustomDeckId(), name: copyName(edited.name) } : edited;
-    storeDecks([deck]);
-    selectFor(deck.side)(deck.id);
+    addDeck(deck);
     setEditing(null);
-    // A deck built or imported from the opening screen: on to the decks, with it chosen
-    if (showOpening) setOpeningStep(null);
   };
   const deleteDeck = async (deck: DeckList) => {
     if (!(await showConfirm(`Delete "${deck.name}"? This cannot be undone.`, { title: 'Delete deck', confirmLabel: 'Delete', danger: true }))) return;
@@ -325,6 +329,8 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
         />
         {importing && (
           <ImportDeckModal
+            saved={customDecks}
+            onAdd={addDeck}
             onClose={() => setImporting(false)}
             onSave={deck => {
               setImporting(false);
@@ -490,6 +496,8 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
       {importing && (
         <Suspense fallback={null}>
           <ImportDeckModal
+            saved={customDecks}
+            onAdd={addDeck}
             onClose={() => setImporting(false)}
             onSave={deck => {
               setImporting(false);
