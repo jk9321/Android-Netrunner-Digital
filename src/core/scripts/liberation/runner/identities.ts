@@ -1,10 +1,10 @@
 import { GameState } from '../../../types/state';
 import { addLog } from '../../../engine/log';
-import { runFlag, RunFlag, turnFlag, useOncePerTurn } from '../../../engine/cardEffects';
+import { onceKey, runFlag, RunFlag, turnFlag, useOncePerTurn } from '../../../engine/cardEffects';
 import { CardScript } from '../../types';
 import { installableRunnerCards, installRunnerHostChoice } from '../../effects';
 import { cards, choice, choiceQuestion, prompts, RunnerHostData } from '../../steps';
-import { hasKeyword, ids, onceKey, type, yesNo } from './helpers';
+import { hasKeyword, ids, type, yesNo } from './helpers';
 
 // Mercury: Chrome Libertador: Once per turn -> When you breach HQ or R&D during a run, if you did
 // not break any subroutines during that run, you may access 1 additional card.
@@ -17,6 +17,7 @@ const mercuryFlow = prompts({
 });
 
 export const mercury: CardScript = {
+  oncePerTurnSlots: 1,
   triggers: {
     breach_server: (ctx, e) => {
       const { state } = ctx;

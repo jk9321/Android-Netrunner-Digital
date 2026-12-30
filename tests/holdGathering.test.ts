@@ -13,6 +13,7 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { GameState, activePrompt, createCardInstance, executeAction, getLegalActions } from '../src/core';
+import { onceKey } from '../src/core/engine/cardEffects';
 import { RunQuestion, runStands, serverHold } from '../src/ai/corp/hold';
 import { rezMoney } from '../src/ai/corp/rezMoney';
 import { iceCost } from '../src/ai/iceCosts';
@@ -102,7 +103,7 @@ describe('fix 5b: next turn reads the Runner cards\' once-per-turn uses as unuse
       else s = executeAction(s, getLegalActions(s, 'runner').find(a => a.type === 'CONTINUE_RUN')!);
     }
     const id = s.runner.rig.programs[0].instanceId;
-    expect([s.activePlayer, s.turnFlags[`once:${id}:0`], s.runner.rig.programs[0].tokens.power]).toEqual(['runner', 1, 1]);
+    expect([s.activePlayer, s.turnFlags[onceKey({ instanceId: id })], s.runner.rig.programs[0].tokens.power]).toEqual(['runner', 1, 1]);
     return s;
   };
   it('Malandragem used this turn, 1 counter left: HQ does not hold next turn (the engine gets in)', { timeout: T }, () => {

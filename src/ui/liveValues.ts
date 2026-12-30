@@ -4,11 +4,13 @@ import { GameState } from '../core/types/state';
 import { cardDef, getCardDefinition } from '../core/cards';
 import { getCardScript } from '../core/scripts';
 import { breakerStrength, iceStrength } from '../core/engine/ice';
-import { availableCredits, counters, creditSources, installedIce, rezCost } from '../core/engine/cardEffects';
+import { availableCredits, counters, creditSources, installedIce, onceKey, rezCost, TurnFlag } from '../core/engine/cardEffects';
 import { playableHostZones, runnerInstallCost } from '../core/engine/actions/install';
 import { playCost } from '../core/engine/actions/play';
-import { findCardAnywhere } from '../core/engine/helpers';
-import { RunFlag, runFlagOf } from '../core/engine/flags';
+import { findCardAnywhere, turnKey } from '../core/engine/helpers';
+import { BIOROID_PAID_LOCKED, RunFlag, runFlagOf } from '../core/engine/flags';
+import { abilityUsedKey } from '../core/engine/actions/ability';
+import { abilitiesLost } from '../core/engine/lostAbilities';
 
 /** Provides the live GameState to CardView, CardPopout, and ServerColumn without prop-drilling. */
 export const GameStateContext = createContext<GameState | null>(null);
@@ -368,4 +370,320 @@ export function liveScriptValue(state: GameState, card: CardInstance): string | 
   }
   return script.liveValue(state, liveCard) ?? null;
 }
+
+export type TurnLimitStatus = 'armed' | 'spent';
+
+const TURN_LIMIT_CARD_TYPES = new Set(['identity', 'asset', 'upgrade', 'agenda', 'hardware', 'resource', 'program', 'ice']);
+
+/**
+ * Returns `'armed'` or `'spent'` for an active faceup board permanent or identity that has a once-per-turn
+ * or "first time each turn" ability (`firstEachTurn`, `oncePerTurnSlots`, `turnLimitSpent` or `oncePerTurn`), or `null` otherwise.
+ * Matches Netrunner's per-turn reset rules (`state.turnFlags` clears on every turn transition).
+ */
+export function cardTurnLimitStatus(state: GameState, card: CardInstance): TurnLimitStatus | null {
+  const def = cardDef(card);
+  if (!TURN_LIMIT_CARD_TYPES.has(def.type_code)) return null;
+  const script = getCardScript(card.cardCode);
+  if (!script) return null;
+
+  let corpServerId: string | null = null;
+  let active = false;
+  if (def.side_code === 'corp') {
+    if (
+      state.corp.identity.instanceId === card.instanceId ||
+      state.corp.scoreArea.some(c => c.instanceId === card.instanceId)
+    ) {
+      active = true;
+    } else {
+      for (const [serverId, server] of Object.entries(state.corp.servers)) {
+        if (server.root.some(c => c.instanceId === card.instanceId)) {
+          corpServerId = serverId;
+          active = card.isRezzed || Boolean(card.faceUp && script.installFaceUpOnly);
+          break;
+        }
+        if (server.ice.some(c => c.instanceId === card.instanceId)) {
+          corpServerId = serverId;
+          active = card.isRezzed || Boolean(card.faceUp && script.installFaceUpOnly);
+          break;
+        }
+      }
+    }
+  } else {
+    const { programs, hardware, resources } = state.runner.rig;
+    active =
+      state.runner.identity.instanceId === card.instanceId ||
+      programs.some(c => c.instanceId === card.instanceId) ||
+      hardware.some(c => c.instanceId === card.instanceId) ||
+      resources.some(c => c.instanceId === card.instanceId) ||
+      (state.runner.scoreArea.some(c => c.instanceId === card.instanceId) &&
+        Boolean(script.activeInRunnerScoreArea?.(state, card)));
+  }
+
+  if (!active || abilitiesLost(state, card)) return null;
+
+  let totalCaps = 0;
+  let armedCaps = 0;
+
+  if (script.firstEachTurn) {
+    totalCaps += 1;
+    const globalCount = state.turnFlags[`first:${card.cardCode}`] ?? 0;
+    const bucketCount = corpServerId ? (state.turnFlags[`first:${card.cardCode}@${corpServerId}`] ?? 0) : 0;
+    if (globalCount === 0 && bucketCount === 0) armedCaps += 1;
+  }
+
+  for (let slot = 0; slot < (script.oncePerTurnSlots ?? 0); slot++) {
+    totalCaps += 1;
+    if (!state.turnFlags[onceKey(card, slot)]) armedCaps += 1;
+  }
+
+  if (script.turnLimitSpent) {
+    const spent = script.turnLimitSpent(state, card);
+    if (spent !== null) {
+      totalCaps += 1;
+      if (!spent) armedCaps += 1;
+    }
+  }
+
+  if (script.abilities) {
+    for (let i = 0; i < script.abilities.length; i++) {
+      const ability = script.abilities[i];
+      if (!ability.oncePerTurn) continue;
+      if (ability.fromArchives || ability.fromHQ || ability.fromRun || ability.runnerScoreAreaOnly) continue;
+      totalCaps += 1;
+      if ((state.turnFlags[abilityUsedKey(card.instanceId, i)] ?? 0) === 0) armedCaps += 1;
+    }
+  }
+
+  if (totalCaps === 0) return null;
+  return armedCaps > 0 ? 'armed' : 'spent';
+}
+
+export type ServerRunStatus = 'success' | 'attempted';
+
+/** Whether the Runner made a successful or attempted run on `serverId` this turn, or null if unrun. */
+export function serverRunStatus(state: GameState, serverId: string): ServerRunStatus | null {
+  let attempted = false;
+  for (const r of state.runsThisTurn) {
+    if (r.server !== serverId) continue;
+    if (r.successful) return 'success';
+    attempted = true;
+  }
+  return attempted ? 'attempted' : null;
+}
+
+const CENTRALS = ['hq', 'rd', 'archives'] as const;
+
+function ranAllCentralsSuccessfully(state: GameState): boolean {
+  return CENTRALS.every(id => state.runsThisTurn.some(r => r.server === id && r.successful));
+}
+
+function isInstalledOnBoard(
+  state: GameState,
+  card: CardInstance,
+): { side: 'corp' | 'runner'; zone: 'identity' | 'rig' | 'server' | 'corpScore' } | null {
+  if (state.runner.identity.instanceId === card.instanceId) return { side: 'runner', zone: 'identity' };
+  const { programs, hardware, resources } = state.runner.rig;
+  if (
+    programs.some(c => c.instanceId === card.instanceId) ||
+    hardware.some(c => c.instanceId === card.instanceId) ||
+    resources.some(c => c.instanceId === card.instanceId)
+  ) {
+    return { side: 'runner', zone: 'rig' };
+  }
+  if (state.corp.identity.instanceId === card.instanceId) return { side: 'corp', zone: 'identity' };
+  if (state.corp.scoreArea.some(c => c.instanceId === card.instanceId)) return { side: 'corp', zone: 'corpScore' };
+  for (const server of Object.values(state.corp.servers)) {
+    if (server.root.some(c => c.instanceId === card.instanceId) || server.ice.some(c => c.instanceId === card.instanceId)) {
+      return { side: 'corp', zone: 'server' };
+    }
+  }
+  return null;
+}
+
+/**
+ * Returns a concise human-readable note when a visible board card's turn-scoped condition is
+ * currently satisfied (driving the subtle 2F ambient corner glow), or `null` otherwise.
+ * Callers must gate out hidden / opponent-seen facedown cards so private Corp cards never leak.
+ */
+export function cardConditionNote(state: GameState, card: CardInstance): string | null {
+  if (state.winner) return null;
+  const where = isInstalledOnBoard(state, card);
+  if (!where) return null;
+
+  // Unrezzed Corp cards only participate for Corp-private pre-rez / pre-score triggers below.
+  const isUnrezzedCorpServerCard = where.side === 'corp' && where.zone === 'server' && !card.isRezzed;
+  if (!isUnrezzedCorpServerCard && abilitiesLost(state, card)) return null;
+
+  const flags = state.turnFlags;
+  const curTurn = turnKey(state);
+
+  switch (card.cardCode) {
+    // --- Runner board cards ---
+    case '26066': // Hoshiko Shiro: Untold Protagonist
+      return where.zone === 'identity' && !card.flipped && state.activePlayer === 'runner' && (flags[TurnFlag.cardsAccessed] ?? 0) > 0
+        ? 'Accessed a card this turn — flips and gains 2[credit] at turn end'
+        : null;
+    case '26085': // Simulchip
+      return where.zone === 'rig' && (flags[TurnFlag.programsTrashed] ?? 0) > 0
+        ? 'Program trashed this turn — additional trash cost waived'
+        : null;
+    case '34071': // Boi-tatá
+      return where.zone === 'rig' && (flags[TurnFlag.runnerTrashedOwnInstalled] ?? 0) > 0
+        ? 'Trashed your installed card this turn — abilities cost 1[credit] less'
+        : null;
+    case '36016': // Underdome Irregulars
+      return where.zone === 'rig' && state.activePlayer === 'runner' && (flags[TurnFlag.iceRezzed] ?? 0) > 0
+        ? 'Ice rezzed this turn — draw 2 or remove 1 tag at end of action phase'
+        : null;
+    case '30016': // Marjanah
+      return where.zone === 'rig' && state.runsThisTurn.some(r => r.successful)
+        ? 'Successful run this turn — break costs 1[credit] less'
+        : null;
+    case '26014': // Lucky Charm
+      return where.zone === 'rig' && state.runsThisTurn.some(r => r.server === 'hq' && r.successful)
+        ? 'Successful HQ run this turn — can prevent end-the-run'
+        : null;
+    case '34088': // Cataloguer
+      return where.zone === 'rig' && state.runsThisTurn.some(r => r.server === 'rd' && r.successful) && counters(card, 'power') > 0
+        ? 'Successful R&D run this turn — Breach R&D ability ready'
+        : null;
+    case '34079': // Jeitinho
+      return where.zone === 'rig' && state.activePlayer === 'runner' && ranAllCentralsSuccessfully(state)
+        ? 'Ran HQ, R&D & Archives successfully — scores at turn end'
+        : null;
+    case '34070': // The Wizard's Chest
+      return where.zone === 'rig' && ranAllCentralsSuccessfully(state)
+        ? 'Ran HQ, R&D & Archives successfully — ability ready'
+        : null;
+    case '26087': // Euler
+      return where.zone === 'rig' && card.installedTurn === curTurn
+        ? 'Installed this turn — 0[credit] code gate break active'
+        : null;
+    case '26089': // Penrose
+      return where.zone === 'rig' && card.installedTurn === curTurn
+        ? 'Installed this turn — 1[credit] barrier break active'
+        : null;
+    case '26018': // The Class Act
+      return where.zone === 'rig' && card.installedTurn === curTurn
+        ? 'Installed this turn — draw 4 cards when discard phase ends'
+        : null;
+
+    // --- Corp board cards ---
+    case '35057': // Nebula Talent Management
+      return where.zone === 'identity' && !card.flipped && state.activePlayer === 'corp' && (flags[TurnFlag.operationsPlayed] ?? 0) > 0
+        ? 'Operation played this turn — gains 1[credit] and flips at end of action phase'
+        : null;
+    case '34120': // The Holo Man
+      return where.zone === 'server' &&
+        card.isRezzed &&
+        state.activePlayer === 'corp' &&
+        (flags[TurnFlag.installedFromHQ] ?? 0) === 0 &&
+        (flags[abilityUsedKey(card.instanceId, 0)] ?? 0) === 0
+        ? 'No cards installed from HQ this turn — places 3 advancement counters'
+        : null;
+    case '36047': // Witch Hunt
+      return where.zone === 'corpScore' && card.scoredTurn === curTurn
+        ? 'Scored this turn — gives Runner 3 tags at end of action phase'
+        : null;
+    case '34110': // Cloud Eater
+      return where.zone === 'server' && card.isRezzed && (flags[`rezzed:${card.instanceId}`] ?? 0) > 0
+        ? 'Rezzed this turn — encounter-end penalty active'
+        : null;
+    case '33040': // Regenesis (Corp-private while installed facedown)
+      return isUnrezzedCorpServerCard &&
+        state.activePlayer === 'corp' &&
+        (flags[TurnFlag.corpCardsArchived] ?? 0) === 0 &&
+        state.corp.archives.faceDown.length > 0
+        ? 'No Corp cards added to Archives this turn — score bonus ready'
+        : null;
+    case '36055': // Hype Machine (Corp-private while installed unrezzed)
+      return isUnrezzedCorpServerCard && (flags[TurnFlag.agendasScoredOrStolen] ?? 0) > 0
+        ? 'Agenda scored or stolen this turn — rez cost lowered by 6[credit]'
+        : null;
+    default:
+      return null;
+  }
+}
+
+export interface DividerTurnItem {
+  id: string;
+  label: string;
+  title: string;
+  tone: 'warn' | 'stole' | 'private' | 'lock';
+}
+
+const DRM_CODE = '26117';
+
+/**
+ * Computes the minimal ghosted-wire items for the tabletop divider:
+ * - On the Corp's turn: Runner's last-turn punishment windows (`Ran`, `Trashed` / `Stole`, plus
+ *   private `No HQ Run` when Corp holds Digital Rights Management in HQ).
+ * - On any turn: rare global turn locks (`No Score`, `Bioroids Locked`).
+ */
+export function dividerTurnItems(
+  state: GameState,
+  canSeeCorpHand: boolean,
+): { lastTurn: DividerTurnItem[]; locks: DividerTurnItem[] } {
+  const lastTurn: DividerTurnItem[] = [];
+  const locks: DividerTurnItem[] = [];
+  if (state.winner) return { lastTurn, locks };
+
+  if (state.activePlayer === 'corp') {
+    if (state.runnerLastTurnRuns.some(r => r.successful)) {
+      lastTurn.push({
+        id: 'ran',
+        label: 'Ran',
+        title: 'Runner made a successful run during their last turn',
+        tone: 'warn',
+      });
+    }
+    if (state.runnerLastTurnStole) {
+      lastTurn.push({
+        id: 'stole',
+        label: 'Stole',
+        title: 'Runner stole an agenda during their last turn (also counts as stole/trashed)',
+        tone: 'stole',
+      });
+    } else if (state.runnerLastTurnStoleOrTrashed) {
+      lastTurn.push({
+        id: 'trashed',
+        label: 'Trashed',
+        title: 'Runner trashed a Corp card during their last turn',
+        tone: 'warn',
+      });
+    }
+    if (
+      canSeeCorpHand &&
+      state.corp.hq.some(c => c.cardCode === DRM_CODE) &&
+      !state.runnerLastTurnRuns.some(r => r.server === 'hq' && r.successful)
+    ) {
+      lastTurn.push({
+        id: 'no-hq-run',
+        label: 'No HQ Run',
+        title: 'Private (Digital Rights Management in HQ): Runner did not make a successful run on HQ last turn',
+        tone: 'private',
+      });
+    }
+  }
+
+  if ((state.turnFlags[TurnFlag.cannotScore] ?? 0) > 0) {
+    locks.push({
+      id: 'no-score',
+      label: 'No Score',
+      title: 'Corp cannot score agendas for the remainder of this turn',
+      tone: 'lock',
+    });
+  }
+  if ((state.turnFlags[BIOROID_PAID_LOCKED] ?? 0) > 0) {
+    locks.push({
+      id: 'bioroids-locked',
+      label: 'Bioroids Locked',
+      title: 'Runner cannot use paid abilities printed on bioroid ice this turn (Hákarl 1.0)',
+      tone: 'lock',
+    });
+  }
+
+  return { lastTurn, locks };
+}
+
 

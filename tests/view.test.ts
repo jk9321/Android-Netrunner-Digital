@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { GameState, GameView, SideCode, StopLevel, ViewIds, actingSide, addLog, createCardInstance, createInitialGameState, executeAction, getLegalActions, newViewIds, toEngineAction, fromEngineAction, viewFor, IllegalActionError } from '../src/core';
 import { GAME_STATE_FIELDS } from '../src/core/view';
+import { onceKey } from '../src/core/engine/cardEffects';
 import { deckGameSetup } from '../src/data/decks';
 import { answer, cont, installCorpForTest, keepGoing, newGame, newGameAtSetup, run, setIdentity, startRunnerTurn, step } from './helpers';
 import { LeakChecker } from '../scripts/leak-check';
@@ -277,14 +278,14 @@ describe('Per-player views', () => {
     const s = newGame();
     const facedown = installCorpForTest(s, NICO, 'remote-1');
     const rezzed = installCorpForTest(s, NICO, 'remote-2', true);
-    s.turnFlags[`once:${facedown}`] = 1;
-    s.turnFlags[`once:${rezzed}`] = 1;
-    s.turnFlags[`once:${s.corp.rd[0].instanceId}`] = 1;
+    s.turnFlags[onceKey({ instanceId: facedown })] = 1;
+    s.turnFlags[onceKey({ instanceId: rezzed })] = 1;
+    s.turnFlags[onceKey({ instanceId: s.corp.rd[0].instanceId })] = 1;
     const { corp, runner, ids } = views(s);
-    expect(Object.keys(corp.turnFlags).sort()).toEqual([`once:${ids.corp.view[facedown]}`, `once:${ids.corp.view[rezzed]}`].sort());
+    expect(Object.keys(corp.turnFlags).sort()).toEqual([onceKey({ instanceId: ids.corp.view[facedown] }), onceKey({ instanceId: ids.corp.view[rezzed] })].sort());
     // The Runner sees where the facedown card is (it has an id) but not what it is: no flag for it
     expect(ids.runner.view[facedown]).toBeDefined();
-    expect(Object.keys(runner.turnFlags)).toEqual([`once:${ids.runner.view[rezzed]}`]);
+    expect(Object.keys(runner.turnFlags)).toEqual([onceKey({ instanceId: ids.runner.view[rezzed] })]);
   });
 
   it('the opponent never sees a declared intent (5.6.2a-b)', () => {

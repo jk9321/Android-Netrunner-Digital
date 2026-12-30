@@ -6,10 +6,10 @@ import { addLog } from '../../../engine/log';
 import { findInstalledCorpCard, fromSetAside, revealInHand, setAside, turnKey } from '../../../engine/helpers';
 import { runnerSeesRd } from '../../../engine/rdKnowledge';
 import { dealMeatDamage, giveTags } from '../../../engine/damage';
-import { addCounters, gainFromCard, moveUpgrade, noteRevealed, removeTags, takeBadPublicity, turnFlag, upgradeAllowedIn, useOncePerTurn } from '../../../engine/cardEffects';
+import { onceKey, addCounters, gainFromCard, moveUpgrade, noteRevealed, removeTags, takeBadPublicity, turnFlag, upgradeAllowedIn, useOncePerTurn } from '../../../engine/cardEffects';
 import { CardScript, EffectContext } from '../../types';
 import { cards, cardsQuestion, choice, choiceQuestion, prompts } from '../../steps';
-import { archivesCards, ids, isSelf, onceKey, serverOf, takeFromCorpZone, title, type } from './helpers';
+import { archivesCards, ids, isSelf, serverOf, takeFromCorpZone, title, type } from './helpers';
 import { installedCorpCards } from '../../cardHelpers';
 
 /** "When you score this agenda": the handler runs only for this agenda. */
@@ -97,6 +97,7 @@ const sacrificeFlow = prompts({
 
 const sacrificeZone: CardScript = {
   installFaceUpOnly: true,
+  oncePerTurnSlots: 2,
   triggers: {
     advanced: (ctx, e) => {
       if (!isSelf(ctx, e.card) || !useOncePerTurn(ctx.state, onceKey(ctx.card, 0))) return;

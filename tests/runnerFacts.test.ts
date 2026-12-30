@@ -20,8 +20,8 @@ import { counterWorthOf } from "../src/ai/effectValues";
 import { runBypasses } from "../src/ai/iceCosts";
 import { createCardInstance } from "../src/core/engine/gameState";
 import { getCardScript } from "../src/core";
+import { onceKey } from "../src/core/engine/cardEffects";
 import {
-  onceKey,
   spikeKey,
 } from "../src/core/scripts/liberation/runner/helpers";
 import { newGame, startRunnerTurn } from "./helpers";

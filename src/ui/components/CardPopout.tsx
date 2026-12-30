@@ -8,7 +8,7 @@ import { GLOSSARY, cardKeywords } from '../glossary';
 import { cardTextHtml, flavorTextHtml } from '../cardText';
 import { AdvancementIcon, AgendaDiamondIcon, CreditIcon, Credits, MuIcon, renderSymbols } from './CreditIcon';
 import { CardArtImage } from './CardArtImage';
-import { liveCardModifiers, liveScriptValue, useLiveGameState } from '../liveValues';
+import { cardConditionNote, liveCardModifiers, liveScriptValue, useLiveGameState } from '../liveValues';
 
 interface CardPopoutProps {
   card: CardInstance;
@@ -35,7 +35,10 @@ export const CardPopout: React.FC<CardPopoutProps> = ({
 
   const isHiddenSecured = isFaceDown && !canPeek;
   const mods = gameState && !isHiddenSecured && !seen ? liveCardModifiers(gameState, card) : undefined;
-  const liveNote = gameState && !isHiddenSecured && !seen ? liveScriptValue(gameState, card) : null;
+  const liveNote =
+    gameState && !isHiddenSecured && !seen
+      ? (liveScriptValue(gameState, card) ?? cardConditionNote(gameState, card))
+      : null;
   const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
   const isCompactViewport = vw < 640;

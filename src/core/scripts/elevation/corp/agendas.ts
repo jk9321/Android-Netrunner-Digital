@@ -13,12 +13,12 @@ import {
   gainFromCard,
   placeDividends,
   removeCounters,
-  useOncePerTurn,
 } from '../../../engine/cardEffects';
+import { firstThisTurn } from '../../../engine/triggers';
 import { CardScript, EffectContext } from '../../types';
 import { corpInstallOptions, installCorpChoice, takeFromRD } from '../../effects';
 import { cards, cardsQuestion, choice, ChoiceStep, choiceQuestion, Flow, InstallData, NoData, prompts } from '../../steps';
-import { archivesCards, ids, installable, isSelf, onceKey, type } from './helpers';
+import { archivesCards, ids, installable, isSelf, type } from './helpers';
 import { installedCorpCards } from '../../cardHelpers';
 
 /** "When you score this agenda": the handler runs only for this agenda. */
@@ -79,11 +79,14 @@ const trendsettingFlow = prompts({
   }),
 });
 
+const trashedInstalledOnOwnTurn = (state: GameState, e: { wasInstalled: boolean }) => e.wasInstalled && state.activePlayer === 'runner';
+
 const aggressiveTrendsetting: CardScript = {
+  firstEachTurn: { runner_trashed_corp_card: trashedInstalledOnOwnTurn },
   triggers: {
     runner_trashed_corp_card: (ctx, e) => {
       const { state } = ctx;
-      if (!e.wasInstalled || state.activePlayer !== 'runner' || !useOncePerTurn(state, onceKey(ctx.card))) return;
+      if (!trashedInstalledOnOwnTurn(state, e) || !firstThisTurn(state, ctx.card)) return;
       if (state.runner.clicks === 0) {
         state.corp.bonusClicksNextTurn = (state.corp.bonusClicksNextTurn ?? 0) + 1;
         addLog(state, 'corp', 'Corp gets +1 [click] next turn (Aggressive Trendsetting).');

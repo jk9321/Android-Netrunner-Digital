@@ -21,7 +21,7 @@ import {
 } from '../tableFx';
 import type { OnlineInfo } from '../useOnlineController';
 import { canSeeCorpSecrets, canSeeRunnerSecrets, Viewer } from '../viewer';
-import { runCreditPools } from '../liveValues';
+import { cardConditionNote, cardTurnLimitStatus, runCreditPools } from '../liveValues';
 import { removedCardsForSide, type ZoneId } from '../components/ZoneViewer';
 
 interface MobileTopBarProps {
@@ -263,6 +263,9 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
     : 'bg-pink-950/80 border-pink-800/80 text-pink-200';
   const showTagsPill = !isCorp && (runner.tags > 0 || tagFx?.kind === 'clear');
 
+  const idTurnLimit = cardTurnLimitStatus(state, player.identity);
+  const idConditionLive = Boolean(cardConditionNote(state, player.identity));
+
   return (
     <div
       data-testid={`mobile-status-${side}`}
@@ -271,12 +274,43 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
       <button
         type="button"
         data-testid={`${side}-identity`}
+        data-turn-rail={idTurnLimit ?? undefined}
+        data-condition-live={idConditionLive ? 'true' : undefined}
         onClick={() => onInspect(player.identity)}
         className={`relative flex items-center gap-1 min-w-0 text-left rounded-[2px] px-1 -mx-1 ${
           idActionable ? 'ring-1 ring-amber-400/90 bg-amber-950/40' : ''
         }`}
         title={`Inspect ${idTitle}`}
       >
+        {idConditionLive && (
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-[2px] overflow-hidden"
+          >
+            <span
+              className={`absolute bottom-0 left-[12%] right-[12%] h-[1.5px] rounded-full ${
+                isCorp ? 'fx-cond-rim-corp' : 'fx-cond-rim-runner'
+              }`}
+            />
+          </span>
+        )}
+        {idTurnLimit && (
+          <span
+            data-testid={`mobile-turn-rail-${player.identity.instanceId}`}
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-[1px] left-1/2 -translate-x-1/2 w-[26px] h-[3px] bg-[#050910]/90 border border-slate-400/30 p-[0.5px] overflow-hidden rounded-[1px] z-10"
+          >
+            <span
+              className={`block w-full h-full rounded-[inherit] fx-turn-rail-fill ${
+                idTurnLimit === 'spent'
+                  ? 'fx-turn-rail-spent'
+                  : isCorp
+                    ? 'fx-turn-rail-armed-corp'
+                    : 'fx-turn-rail-armed-runner'
+              }`}
+            />
+          </span>
+        )}
         {flip && !reduced && (
           <span
             key={`mobile-id-flip-${side}-${flip.id}`}

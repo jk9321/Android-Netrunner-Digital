@@ -2,13 +2,13 @@ import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
 import { firstThisTurn } from '../../../engine/triggers';
-import { useOncePerTurn } from '../../../engine/cardEffects';
+import { onceKey, useOncePerTurn } from '../../../engine/cardEffects';
 import { shuffleRD } from '../../../engine/rdKnowledge';
 import { setAside, fromSetAside } from '../../../engine/helpers';
 import { CardScript } from '../../types';
 import { takeFromRD } from '../../effects';
 import { cards, cardsQuestion, choice, InstallData, prompts } from '../../steps';
-import { ids, installAmongQuestion, installAndRez, installAndRezOptions, onceKey, placeAdvancement, placeAdvancementQuestion, type } from '../../liberation/corp/helpers';
+import { ids, installAmongQuestion, installAndRez, installAndRezOptions, placeAdvancement, placeAdvancementQuestion, type } from '../../liberation/corp/helpers';
 
 // Pravdivost Consulting: Political Solutions (Division): The first time each turn the Runner makes
 // a successful run, you may place 1 advancement counter on an installed card you can advance.
@@ -63,6 +63,7 @@ function obReturn(state: GameState, id: string): void {
 }
 
 const obSuperheavyLogisticsExtractExportExcel: CardScript = {
+  oncePerTurnSlots: 1,
   triggers: {
     corp_card_trashed: (ctx, e) => {
       if (e.byRunner || !e.wasRezzed) return;

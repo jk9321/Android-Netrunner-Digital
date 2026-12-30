@@ -2739,18 +2739,138 @@
 [data-board-boot='online'] .hand-dock [data-hand-card]:nth-child(n+5),
 [data-board-boot='dock'] .hand-dock [data-hand-card]:nth-child(n+5) { transition-delay: 400ms; }
 
+/* Passive Card Firing FX (Split Rim Trace companions) & Once-Per-Turn Top Rail (GPU transform + opacity only) */
+@keyframes fx-trigger-kick {
+  0% { transform: scale(1); }
+  24% { transform: scale(1.035); }
+  100% { transform: scale(1); }
+}
+@keyframes fx-trigger-wash {
+  0% { opacity: 0; }
+  18% { opacity: 0.34; }
+  100% { opacity: 0; }
+}
+@keyframes fx-trigger-spark {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(0.4); }
+  40% { opacity: 1; transform: translate(-50%, 0) scale(1.15); }
+  100% { opacity: 0; transform: translate(-50%, 0) scale(1.7); }
+}
+@keyframes fx-rail-rearm {
+  0% { opacity: 0.25; transform: scaleX(0.22); }
+  60% { opacity: 1; transform: scaleX(1.08); }
+  100% { opacity: 1; transform: scaleX(1); }
+}
+
+.fx-trigger-kick {
+  animation: fx-trigger-kick 400ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.fx-trigger-wash-corp {
+  background: radial-gradient(circle at 50% 24%, rgba(125, 211, 252, 0.8), rgba(56, 189, 248, 0.14) 68%, transparent);
+  animation: fx-trigger-wash 540ms ease-out forwards;
+}
+.fx-trigger-wash-runner {
+  background: radial-gradient(circle at 50% 24%, rgba(253, 164, 175, 0.8), rgba(255, 0, 85, 0.16) 68%, transparent);
+  animation: fx-trigger-wash 540ms ease-out forwards;
+}
+.fx-trigger-spark-corp {
+  background: #e0f2fe;
+  box-shadow: 0 0 10px #38bdf8, 0 0 18px #38bdf8;
+  animation: fx-trigger-spark 340ms cubic-bezier(0.16, 1, 0.3, 1) 250ms both;
+}
+.fx-trigger-spark-runner {
+  background: #ffe4e6;
+  box-shadow: 0 0 10px #ff0055, 0 0 18px #ff0055;
+  animation: fx-trigger-spark 340ms cubic-bezier(0.16, 1, 0.3, 1) 240ms both;
+}
+.fx-turn-rail-fill {
+  transform-origin: center;
+  transition:
+    transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 260ms ease,
+    background-color 260ms ease;
+}
+.fx-turn-rail-armed-corp {
+  background: #38bdf8;
+  box-shadow: 0 0 8px rgba(56, 189, 248, 0.95);
+  transform: scaleX(1);
+  opacity: 1;
+}
+.fx-turn-rail-armed-runner {
+  background: #fb7185;
+  box-shadow: 0 0 8px rgba(244, 63, 94, 0.95);
+  transform: scaleX(1);
+  opacity: 1;
+}
+.fx-turn-rail-spent {
+  background: rgba(148, 163, 184, 0.5);
+  box-shadow: none;
+  transform: scaleX(0.26);
+  opacity: 0.44;
+}
+.fx-rail-rearm {
+  animation: fx-rail-rearm 340ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* On-card rim glow + bottom light bar (2F) when a card's turn condition is live */
+.fx-cond-frame-corp {
+  border-color: rgba(56, 189, 248, 0.75) !important;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.55),
+    0 0 11px rgba(56, 189, 248, 0.36);
+}
+.fx-cond-frame-runner {
+  border-color: rgba(251, 113, 133, 0.75) !important;
+  box-shadow:
+    0 4px 12px rgba(0, 0, 0, 0.55),
+    0 0 11px rgba(244, 63, 94, 0.36);
+}
+.fx-cond-rim-corp {
+  background: linear-gradient(90deg, transparent, #38bdf8 22%, #bae6fd 50%, #38bdf8 78%, transparent);
+  box-shadow: 0 -1px 10px rgba(56, 189, 248, 0.8), 0 0 5px rgba(125, 211, 252, 0.85);
+  transition: opacity 220ms ease;
+}
+.fx-cond-rim-runner {
+  background: linear-gradient(90deg, transparent, #fb7185 22%, #fecdd3 50%, #fb7185 78%, transparent);
+  box-shadow: 0 -1px 10px rgba(244, 63, 94, 0.8), 0 0 5px rgba(253, 164, 175, 0.85);
+  transition: opacity 220ms ease;
+}
+
+:root[data-animations='off'] .fx-trigger-kick,
+:root[data-animations='off'] .fx-trigger-wash-corp,
+:root[data-animations='off'] .fx-trigger-wash-runner,
+:root[data-animations='off'] .fx-trigger-spark-corp,
+:root[data-animations='off'] .fx-trigger-spark-runner,
+:root[data-animations='off'] .fx-rail-rearm {
+  animation: none !important;
+}
+:root[data-animations='off'] .fx-turn-rail-fill,
+:root[data-animations='off'] .fx-cond-rim-corp,
+:root[data-animations='off'] .fx-cond-rim-runner {
+  transition: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-mode-slide,
   .animate-opening-leave,
   .animate-picker-enter,
-  .fx-entrance-dock-pulse {
+  .fx-entrance-dock-pulse,
+  .fx-trigger-kick,
+  .fx-trigger-wash-corp,
+  .fx-trigger-wash-runner,
+  .fx-trigger-spark-corp,
+  .fx-trigger-spark-runner,
+  .fx-rail-rearm {
     animation: none;
   }
   .fx-entrance-curtain,
   .fx-entrance-fly-card,
+  .fx-turn-rail-fill,
+  .fx-cond-rim-corp,
+  .fx-cond-rim-runner,
   [data-board-boot] * {
     transition: none !important;
   }
 }
+
 
 

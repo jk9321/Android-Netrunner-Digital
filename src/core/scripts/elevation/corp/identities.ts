@@ -1,15 +1,17 @@
 import { signalReveal } from '../../../engine/signals';
+import { CardInstance } from '../../../types/card';
 import { GameState } from '../../../types/state';
 import { cardDef } from '../../../cards';
 import { addLog } from '../../../engine/log';
 import { corpSeesRd, noteRdPrivate } from '../../../engine/rdKnowledge';
 import { dealMeatDamage, giveTags } from '../../../engine/damage';
 import { endTheRun } from '../../../engine/runEnd';
-import { addCounters, corpTrashFromRD, counters, drawForEffect, flipIdentity, noteRevealed, removeCounters, removeTags, trashInstalledCard, turnFlag, TurnFlag, useOncePerTurn } from '../../../engine/cardEffects';
+import { addCounters, corpTrashFromRD, counters, drawForEffect, flipIdentity, noteRevealed, removeCounters, removeTags, trashInstalledCard, turnFlag, TurnFlag } from '../../../engine/cardEffects';
+import { firstThisTurn } from '../../../engine/triggers';
 import { CardScript, EffectContext } from '../../types';
 import { advanceableInstalled, gainCredits, installCorpChoice } from '../../effects';
 import { cards, cardsQuestion, choice, choiceQuestion, InstallData, prompts } from '../../steps';
-import { ids, installable, hasKeyword, onceKey, type } from './helpers';
+import { ids, installable, hasKeyword, type } from './helpers';
 
 // LEO Construction: Once per turn -> Trash 1 rezzed bioroid card in the root of or
 // protecting the attacked server: End the run.
@@ -168,6 +170,7 @@ export const ptUntaian: CardScript = {
 // turn, gain 1 credit and flip this identity. Flip side: The first time each turn you
 // play an operation, gain click. When the Runner makes a successful run on HQ or R&D, flip.
 export const nebula: CardScript = {
+  turnLimitSpent: (state, card) => (card.flipped ? turnFlag(state, TurnFlag.operationsPlayed) > 0 : null),
   triggers: {
     action_phase_ends: ({ state, card }, e) => {
       if (e.side !== 'corp' || card.flipped || turnFlag(state, TurnFlag.operationsPlayed) === 0) return;
@@ -203,9 +206,10 @@ const synapseFlow = prompts({
 });
 
 export const synapse: CardScript = {
+  firstEachTurn: { tags_removed: () => true },
   triggers: {
     tags_removed: ctx => {
-      if (!useOncePerTurn(ctx.state, onceKey(ctx.card))) return;
+      if (!firstThisTurn(ctx.state, ctx.card)) return;
       const cards = installable(ctx.state, ctx.state.corp.hq, { ignoreCosts: true });
       if (cards.length === 0) return;
       synapseFlow.ask(ctx, 'pick', cardsQuestion('corp', 'Synapse Global: you may reveal and install 1 card from HQ, ignoring all costs.', ids(cards), 0, 1));
@@ -247,11 +251,13 @@ const zwickyFlow = prompts({
   }),
 });
 
+const agendaOrOperationCredits = (e: { side: string; source: CardInstance }) => e.side === 'corp' && ['agenda', 'operation'].includes(type(e.source));
+
 export const zwicky: CardScript = {
+  firstEachTurn: { credits_gained: (_state, e) => agendaOrOperationCredits(e) },
   triggers: {
     credits_gained: (ctx, e) => {
-      if (e.side !== 'corp' || !['agenda', 'operation'].includes(type(e.source))) return;
-      if (!useOncePerTurn(ctx.state, onceKey(ctx.card))) return;
+      if (!agendaOrOperationCredits(e) || !firstThisTurn(ctx.state, ctx.card)) return;
       zwickyFlow.ask(
         ctx,
         'draw',

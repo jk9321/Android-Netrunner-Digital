@@ -17,6 +17,7 @@ import { MobileSideStatus } from './MobileHud';
 import { MobileTileFx } from './MobileFxLayer';
 import { ScrollEdgeContainer } from '../components/ScrollEdgeCue';
 import { shouldReduceMotion } from '../animations';
+import { cardConditionNote } from '../liveValues';
 import { useBreakerBoosted, useLastActed, useVirusPurge } from '../tableFx';
 
 interface MobileRunnerBoardProps {
@@ -103,12 +104,15 @@ const MobileRigTile: React.FC<{
         : 'fx-last-acted-runner'
       : '';
 
+  const conditionLive = Boolean(cardConditionNote(state, card));
+
   return (
     <button
       type="button"
       data-testid={`mobile-rig-${card.instanceId}`}
       data-card-id={card.instanceId}
       data-scroll-item-id={card.instanceId}
+      data-condition-live={conditionLive ? 'true' : undefined}
       onClick={e => {
         e.stopPropagation();
         if (boardTarget) {
@@ -118,9 +122,19 @@ const MobileRigTile: React.FC<{
         onTap();
       }}
       className={`relative min-w-[84px] max-w-[126px] flex-1 basis-[86px] min-h-[42px] px-1.5 py-1 rounded-[3px] border text-left flex flex-col justify-between gap-0.5 text-[10px] leading-tight transition-colors ${ringClass} ${actedClass} ${
+        conditionLive && !boardTarget && !highlight.hovered && !highlight.selected ? 'fx-cond-frame-runner' : ''
+      } ${
         boostSeq > 0 && !reduced ? 'fx-boost-pulse' : ''
       }`}
     >
+      {conditionLive && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-[inherit] overflow-hidden"
+        >
+          <span className="absolute bottom-0 left-[6%] right-[6%] h-[2.5px] rounded-full fx-cond-rim-runner" />
+        </span>
+      )}
       <MobileTileFx cardId={card.instanceId} />
       <div className="flex items-start justify-between gap-1">
         <span className="font-bold text-slate-100 line-clamp-2">{def.title}</span>
