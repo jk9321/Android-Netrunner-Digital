@@ -58,12 +58,12 @@ describe('UI boundary: only the table runs the engine', () => {
     // Everything here runs on the viewer's reconstruction (src/core/view/reconstruct.ts), never on the real state.
     // Adding a name: check it reads only what the view carries, then list it.
     const ALLOWED_CORE = [
-      'DEFAULT_FORMAT', 'FORMATS', 'HIDDEN_CORP', 'TRACE_FLIP_STEP',
-      'abilityPurpose', 'actingSide', 'activeIceScript', 'activePrompt', 'advancementRequirement', 'availableCredits', 'boostCostOf', 'breakUseCost', 'breakableTogether', 'breakerScript', 'breakerStrength', 'cardDef', 'counters',
+      'BIOROID_PAID_LOCKED', 'DEFAULT_FORMAT', 'FORMATS', 'HIDDEN_CORP', 'TRACE_FLIP_STEP',
+      'abilitiesLost', 'abilityPurpose', 'abilityUsedKey', 'actingSide', 'activeIceScript', 'activePrompt', 'advancementRequirement', 'availableCredits', 'boostCostOf', 'breakUseCost', 'breakableTogether', 'breakerScript', 'breakerStrength', 'cardDef', 'counters',
       'creditSources', 'defSubtypes', 'describeFormatStatuses', 'effectTrashableFirst', 'encounteredIce', 'findCardAnywhere', 'formatStatuses',
       'getCardDefinition', 'getCardScript', 'getFormat', 'grantedBefore', 'iceScript', 'iceStrength', 'iceSubroutines', 'iceSubtypes', 'influenceCost',
       'installedIce', 'installedIcebreakers', 'isBanned', 'isHidden', 'isPsiStep', 'isTraceStep', 'isInCardPool', 'isRestricted', 'knownInHandMarked', 'knownInRd', 'linkValue', 'locateCorpCard', 'namesRepeat', 'newSignals', 'onceKey', 'openInstalled',
-      'playCost', 'playableHostZones', 'requiredAgendaPoints', 'rezCost', 'rezCostOf', 'runDestination', 'runFlagOf', 'runnerInstallCost', 'stateFromView', 'stealthCredits', 'subtypes', 'trashableFirst',
+      'playCost', 'playableHostZones', 'requiredAgendaPoints', 'rezCost', 'rezCostOf', 'runDestination', 'runFlagOf', 'runnerInstallCost', 'stateFromView', 'stealthCredits', 'subtypes', 'trashableFirst', 'turnKey',
       'validateDeck', 'virusCountersInPlay',
     ];
     const imported = new Map<string, string>();

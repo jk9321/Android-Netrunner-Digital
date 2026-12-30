@@ -14,6 +14,7 @@ import { CorpActions, RunnerActions, useRunnerInstallFlow } from '../components/
 import { GameMenuDrawer } from '../components/GameMenuDrawer';
 import { GameOverlays, canAnswerActivePrompt } from '../components/GameOverlays';
 import { LogFeed } from '../components/LogFeed';
+import { TurnStatusWire } from '../components/TurnStatusWire';
 import { ZoneId, zoneContents } from '../components/ZoneViewer';
 import { showConfirm } from '../components/Dialog';
 import { legalFor } from '../seat';
@@ -414,7 +415,18 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
           {corpOnBottom && !landscape ? (
             <>
               {runnerBoardEl}
+              <div className="shrink-0 empty:hidden px-1 flex items-center justify-center">
+                <TurnStatusWire state={gameState} viewer={viewer} themeSide={mobileThemeSide} compact />
+              </div>
               {corpBoardEl}
+            </>
+          ) : !landscape ? (
+            <>
+              {corpBoardEl}
+              <div className="shrink-0 empty:hidden px-1 flex items-center justify-center">
+                <TurnStatusWire state={gameState} viewer={viewer} themeSide={mobileThemeSide} compact />
+              </div>
+              {runnerBoardEl}
             </>
           ) : (
             <>

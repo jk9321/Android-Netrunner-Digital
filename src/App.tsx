@@ -29,6 +29,7 @@ import { getCardBackUrl, getCardFaceImageUrl } from './data/cards';
 import { GameHeader } from './ui/components/GameHeader';
 import { PhaseTracker } from './ui/components/PhaseTracker';
 import { ScoreBoard } from './ui/components/ScoreBoard';
+import { TurnStatusWire } from './ui/components/TurnStatusWire';
 import { CorpActions, RunnerActions, useRunnerInstallFlow } from './ui/components/ActionBars';
 import { CorpBoard } from './ui/components/CorpBoard';
 import { RunnerBoard } from './ui/components/RunnerBoard';
@@ -625,7 +626,7 @@ function GameScreen({
 
   const centerHud = (
     <>
-      <div className="flex-1 flex justify-center min-w-0">
+      <div className="flex-1 flex items-center justify-center gap-3 min-w-0">
         <ScoreBoard
           corpScore={corp.score}
           runnerScore={runner.score}
@@ -633,6 +634,7 @@ function GameScreen({
           themeSide={chromeSide}
           centerline
         />
+        <TurnStatusWire state={gameState} viewer={viewer} themeSide={chromeSide} />
       </div>
       <div className="shrink-0 min-w-0 overflow-hidden">
         <PhaseTracker state={gameState} themeSide={chromeSide} expanded />
