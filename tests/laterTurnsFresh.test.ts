@@ -13,6 +13,7 @@ import { breakerTypesNow, coverageWorth } from '../src/ai/evaluate';
 import { runSuccess, stealOdds } from '../src/ai/effectValues';
 import { inDecision } from '../src/ai/handValues';
 import { iceWorth, laterTurns } from '../src/ai/iceValues';
+import { agentDecision, plan, pricing, withPricing } from '../src/ai/pricing';
 import { installCorpForTest, installIceForTest, installProgramForTest, newGame, passTurn, startRunnerTurn } from './helpers';
 
 const EULER = '26087', PENROSE = '26089', LOBISOMEM = '34090';
@@ -66,6 +67,27 @@ describe('laterTurns: a program installed this turn is one installed earlier', (
     const { s, ice } = board(EULER);
     expect(bestBreakPlan(s, iceOf(s, ice), 1)?.credits).toBe(0);
     expect(bestBreakPlan(laterTurns(s), iceOf(s, ice), 1)?.credits).toBe(2);
+  });
+
+  it('the Runner\'s boards with a run still ahead this turn keep the free break, its leaf does not; no price is served across them', () => {
+    const { s, ice } = board(EULER);
+    const now = () => iceWorth(s, iceOf(s, ice), 'runner');
+    const leaf = () => withPricing({ leaves: [...pricing().leaves, { side: 'runner', plan: plan() }] }, now);
+    agentDecision('runner', () =>
+      inDecision(s, 'runner', () => {
+        const later = leaf();
+        expect([now(), leaf(), now(), leaf()]).toEqual([later - 2, later, later - 2, later]);
+        expect(later).toBe(price(aged(s), ice, 'runner'));
+      }));
+  });
+
+  it('with no click left and no run under way, the Runner\'s boards read the later turn too; so do the Corp\'s', () => {
+    for (const [side, clicks] of [['corp', 4], ['runner', 0]] as const) {
+      const { s, ice } = board(EULER);
+      s.runner.clicks = clicks;
+      const ask = (x: GameState) => agentDecision(side, () => price(x, ice, side));
+      expect(ask(s), side).toBe(ask(aged(s)));
+    }
   });
 
   it('the price is the same before and after the turn is handed over', () => {
