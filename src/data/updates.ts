@@ -21,6 +21,19 @@ interface UpdateEntry {
  */
 export const UPDATES: UpdateEntry[] = [
   {
+    id: '2026-12-30-ready-made-decks',
+    date: 'December 30, 2026',
+    title: 'Ready-made decks to add in one click, and clearer cards on the board',
+    items: [
+      { text: 'Decks: The import window has a new Starter decks tab with Null Signal Games\' 28 sample decks. If you\'re new or don\'t like deckbuilding, pick one and press Add' },
+      { text: 'Decks: A new Decks of the week tab lists NetrunnerDB\'s featured decks that use only cards in this game. Filter by side or search by name, then add one with a click' },
+      { text: 'UI/UX: A light along the top of a card shows whether its once-per-turn ability is still available this turn, and a card\'s frame lights up when its ability triggers' },
+      { text: 'UI/UX: Cards like Marjanah and Simulchip glow while something that happened this turn makes them cheaper or better' },
+      { text: 'UI/UX: A small corner mark on each server shows if the Runner has run it this turn. On the Corp\'s turn, the middle of the board says if the Runner ran, stole or trashed last turn' },
+      { text: 'Bug fixes: "The first time each turn" identities now count something that happened while their abilities were turned off, and A Teia also works on the Runner\'s turn' },
+    ],
+  },
+  {
     id: '2026-12-27-sign-in',
     date: 'December 27, 2026',
     title: 'Sign in to keep your decks, and new board animations',
