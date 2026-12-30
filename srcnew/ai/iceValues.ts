@@ -12,7 +12,7 @@ import { advanceTempo, archivedAgendaLoss, corpCardValue, rezzedCover } from './
 import { corpKeepValue, runnerCardValue } from './cardValues';
 import { centralAccess, encounterShare, runRate } from './accessRisk';
 import { freeRezTargets } from './freeRez';
-import { actingSide, P, plan, pricing, runnerFrame } from './pricing';
+import { actingSide, leafHandByCard, P, plan, pricing, runnerFrame } from './pricing';
 import { K } from './params';
 import { nextAgendaRemote } from './board';
 import { unseenKey } from './handValues';
@@ -100,23 +100,31 @@ const stocked = (state: GameState): GameState => recounted(heldStocked(state), S
  * are this turn's, which the walk and the planner price; a bioroid's click-break, damage's draw-back and the tag clock read
  * them inside iceCost), no run under way (an encounter's boosts are this run's; an in-run board and the board after the run
  * read one footing: corp/rez.ts stopGain, prompts.ts's Corp chain). The grip's discard to its hand size (rules 5.5.4,
- * 5.7.2a) is iceWorthOf's own, not repeated here. On the Corp's turn too: the ice is met on the Runner's next turn, so a
- * Corp-turn board becomes the Runner's turn (the Runner active with its clicks; a tag it takes there can be cleared and
- * damage drawn back, as on its own turn). A program installed this turn is by then one installed on an earlier turn, so
- * what its card gives only on that turn is off (Euler's 0-credit break, Penrose's barriers); it stays installed. One board
- * per board (memo), so the prices asked on it share their caches; a board already on this footing is itself.
+ * 5.7.2a) is iceWorthOf's own, not repeated here. On the Corp's turn too: the ice is met on the Runner's next turn, so a Corp-turn
+ * board becomes the Runner's turn (the Runner active with its clicks; a tag can be cleared and damage drawn back, as on its own turn).
+ * A program installed this turn is by then one installed on an earlier turn, so what its card gives only on that turn is off (Euler's
+ * 0-credit break, Penrose's barriers); it stays installed, except on a board this turn's runs are still ahead of (runStillAhead). One
+ * board per board (memo), so the prices asked on it share their caches; a board already on this footing is itself.
  */
 export function laterTurns(state: GameState): GameState {
   const r = state.runner;
   const clicks = allottedClicks(state, 'runner'); // a later turn's clicks, Basilar's included, no one-turn bonus
   const now = turnKey(state);
-  const fresh = r.rig.programs.some(c => c.installedTurn === now);
+  const fresh = !runStillAhead(state) && r.rig.programs.some(c => c.installedTurn === now);
   if (state.activePlayer === 'runner' && !state.runsThisTurn.length && !Object.keys(state.turnFlags).length && !state.activeRun && r.clicks === clicks && !fresh) return state;
   return memo(state, 'laterTurns', () => {
     const rig = fresh ? { ...r.rig, programs: r.rig.programs.map(c => (c.installedTurn === now ? { ...c, installedTurn: turnKey({ ...state, turnNumber: state.turnNumber - 1 }) } : c)) } : r.rig;
     return { ...state, activePlayer: 'runner', activeRun: null, runsThisTurn: [], turnFlags: {}, runner: { ...r, clicks, rig } };
   });
 }
+
+/**
+ * Whether the Runner compares boards this turn's runs are still to be made on (its ranking, a prompt's answers, a search's
+ * shortlist): there a program installed this turn does what it does only now. Not on its leaf, the board handed on
+ * (pricing.ts leafHandByCard), nor with no click left and no run under way, nor in the Corp's prices.
+ */
+const runStillAhead = (state: GameState): boolean =>
+  state.activePlayer === 'runner' && actingSide() === 'runner' && !leafHandByCard('runner') && (state.runner.clicks > 0 || !!state.activeRun);
 
 /**
  * The board an ice's standing price reads (iceWorthOf: the ice is met on every later run): the rig without the cards that

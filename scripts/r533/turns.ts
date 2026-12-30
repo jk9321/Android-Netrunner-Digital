@@ -91,7 +91,7 @@ for (const { runner, corp, seed, fx } of jobs) {
     if (!own || done[side] === before.turnNumber) continue;
     done[side] = before.turnNumber; row.changedTurns[side]++;
     // A coin on the deal and turn, so the turns played on are not only the early ones
-    if (row.played[side] >= cap || (seed * 7 + before.turnNumber * 13) % 5 > 2) continue;
+    if (row.played[side] >= cap || (cap < 50 && (seed * 7 + before.turnNumber * 13) % 5 > 2)) continue;
     row.played[side]++;
     for (let v = 0; v < seeds; v++) console.log(j({ turn: 1, ...note, v, a: play(before, side, 'now', agents.base, v), b: play(before, side, 'fix', agents.base, v) }));
   }
