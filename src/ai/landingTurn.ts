@@ -33,10 +33,11 @@ function landed(before: GameState, after: GameState): CardInstance[] {
 function usedByRun(board: GameState, card: CardInstance, memory: RunnerMemory | undefined): boolean {
   if (board.runner.clicks <= 0) return false;
   const servers = getLegalActions(board, 'runner').flatMap(a => (a.type === 'INITIATE_RUN' ? [a.targetServerId] : []));
+  const breaks = (server: string) => board.corp.servers[server].ice.some(i => (!hiddenFromRunner(i) || !!memory?.has(i.instanceId)) && changesIce(board, i, card));
+  // The runs are the dear question: asked only where some server has ice for it
+  if (!servers.some(breaks)) return false;
   const best = runnerPorts.bestServer(board, servers, () => ({ memory }));
-  if (!best.server || best.worth <= 0) return false;
-  const breaks = board.corp.servers[best.server].ice.some(i => (!hiddenFromRunner(i) || !!memory?.has(i.instanceId)) && changesIce(board, i, card));
-  if (!breaks) return false;
+  if (!best.server || best.worth <= 0 || !breaks(best.server)) return false;
   const without: GameState = { ...board, runner: { ...board.runner, rig: { ...board.runner.rig, programs: board.runner.rig.programs.filter(c => c.instanceId !== card.instanceId) } } };
   return best.worth > runnerPorts.runWorth(without, best.server, { memory });
 }
