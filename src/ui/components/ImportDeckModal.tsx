@@ -6,21 +6,26 @@ import { CARD_SETS } from '../../data/cards';
 import { useFocusTrap } from '../useFocusTrap';
 import { DecksOfTheWeek } from './DecksOfTheWeek';
 import { ImportCheck } from './ImportCheck';
-import { CalendarDays, ClipboardPaste, Download, FileUp, Pencil, Save, X } from 'lucide-react';
+import { StarterDecks } from './StarterDecks';
+import { CalendarDays, ClipboardPaste, Download, FileUp, GraduationCap, Pencil, Save, X } from 'lucide-react';
+
+export type ImportTab = 'paste' | 'week' | 'starter';
 
 interface ImportDeckModalProps {
-  /** The player's saved decks, to mark decks of the week they already have. */
+  /** The tab it opens on. */
+  initialTab: ImportTab;
+  /** The player's saved decks, to mark offered decks they already have. */
   saved: DeckList[];
-  /** Saves a deck of the week and keeps the window open. */
+  /** Saves an offered deck and keeps the window open. */
   onAdd: (deck: DeckList) => void;
   onSave: (deck: DeckList) => void;
   onEdit: (deck: DeckList) => void;
   onClose: () => void;
 }
 
-/** Paste a NetrunnerDB export or link, load a .txt/.o8d file, or pick one of NetrunnerDB's decks of the week, and save it as a custom deck. */
-export const ImportDeckModal: React.FC<ImportDeckModalProps> = ({ saved, onAdd, onSave, onEdit, onClose }) => {
-  const [tab, setTab] = useState<'paste' | 'week'>('paste');
+/** Paste a NetrunnerDB export or link, load a .txt/.o8d file, or pick a deck of the week or a starter deck, and save it as a custom deck. */
+export const ImportDeckModal: React.FC<ImportDeckModalProps> = ({ initialTab, saved, onAdd, onSave, onEdit, onClose }) => {
+  const [tab, setTab] = useState<ImportTab>(initialTab);
   const [text, setText] = useState('');
   const [fetched, setFetched] = useState<{ url: string; result: ImportResult } | null>(null);
   const [fetching, setFetching] = useState(false);
@@ -83,18 +88,18 @@ export const ImportDeckModal: React.FC<ImportDeckModalProps> = ({ saved, onAdd, 
   const deck = result?.deck ? { ...result.deck, name: (name ?? result.deck.name).trim() || result.deck.name } : null;
   const cardCount = deck ? Object.values(deck.cards).reduce((a, b) => a + b, 0) : 0;
 
-  const tabButton = (id: typeof tab, label: string, icon: React.ReactNode) => (
+  const tabButton = (id: ImportTab, label: React.ReactNode, icon: React.ReactNode) => (
     <button
       type="button"
       role="tab"
       aria-selected={tab === id}
       onClick={() => setTab(id)}
       data-testid={`import-tab-${id}`}
-      className={`-mb-px min-h-[40px] px-2 sm:px-3 inline-flex items-center gap-1.5 border-b-2 text-[13px] sm:text-sm whitespace-nowrap transition-colors ${
+      className={`-mb-px min-h-[40px] px-1 max-sm:first:pl-0 sm:px-3 inline-flex items-center gap-1.5 border-b-2 text-xs sm:text-sm whitespace-nowrap transition-colors ${
         tab === id ? 'border-indigo-400 text-indigo-200 font-bold' : 'border-transparent text-slate-400 hover:text-slate-100'
       }`}
     >
-      {icon} {label}
+      {icon} <span>{label}</span>
     </button>
   );
 
@@ -111,8 +116,8 @@ export const ImportDeckModal: React.FC<ImportDeckModalProps> = ({ saved, onAdd, 
         aria-labelledby="import-deck-title"
         onClick={e => e.stopPropagation()}
         className={`relative w-full max-w-2xl bg-[#090d15] border border-indigo-500/80 rounded-[2px] p-4 sm:p-6 shadow-2xl font-mono text-slate-100 ${
-          // The decks of the week scroll in their own list, so the tabs and filters stay in reach
-          tab === 'week' ? 'h-[90dvh] flex flex-col' : 'max-h-[90vh] overflow-y-auto'
+          // The offered decks scroll in their own list, so the tabs and filters stay in reach
+          tab !== 'paste' ? 'h-[90dvh] flex flex-col' : 'max-h-[90vh] overflow-y-auto'
         }`}
       >
         <button
@@ -125,12 +130,15 @@ export const ImportDeckModal: React.FC<ImportDeckModalProps> = ({ saved, onAdd, 
           <X className="w-4 h-4" />
         </button>
         <h2 id="import-deck-title" className="font-cyber font-bold tracking-wider text-indigo-300 mb-1">IMPORT A DECK</h2>
-        <div role="tablist" aria-label="Import from" className="shrink-0 flex gap-1 mt-3 mb-4 border-b border-slate-800">
-          {tabButton('paste', 'Paste or load', <ClipboardPaste className="w-4 h-4 max-sm:hidden" aria-hidden="true" />)}
+        <div role="tablist" aria-label="Import from" className="shrink-0 flex sm:gap-1 mt-3 mb-4 border-b border-slate-800">
+          {tabButton('paste', <>Paste<span className="max-sm:hidden"> or load</span></>, <ClipboardPaste className="w-4 h-4 max-sm:hidden" aria-hidden="true" />)}
           {tabButton('week', 'Decks of the week', <CalendarDays className="w-4 h-4 max-sm:hidden" aria-hidden="true" />)}
+          {tabButton('starter', 'Starter decks', <GraduationCap className="w-4 h-4 max-sm:hidden" aria-hidden="true" />)}
         </div>
         {tab === 'week' ? (
           <DecksOfTheWeek saved={saved} onAdd={onAdd} onEdit={onEdit} />
+        ) : tab === 'starter' ? (
+          <StarterDecks saved={saved} onAdd={onAdd} onEdit={onEdit} />
         ) : (
           <>
             <p className="text-xs text-slate-400 mb-3 pr-10">

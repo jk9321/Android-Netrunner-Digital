@@ -30,3 +30,14 @@ test('the import window says so when the decks of the week cannot be loaded', as
   await page.getByTestId('import-tab-week').click();
   await expect(page.getByTestId('week-failed')).toBeVisible();
 });
+
+test('the new-player text opens the starter decks, and one is added', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('mode-computer').first().click();
+  await page.getByTestId('open-starter-decks').click();
+  await expect(page.getByTestId('starter-count')).toHaveText('28 decks');
+  await page.getByTestId('starter-add-rene-arcemont').click();
+  await expect(page.getByTestId('starter-added-rene-arcemont')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('deck-list-runner').getByRole('button', { name: /Party Hard/, pressed: true })).toBeVisible();
+});
