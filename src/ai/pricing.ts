@@ -84,6 +84,11 @@ export interface Pricing {
    * planner (the Corp's leaf prices the Runner reply), and an outer leaf still holds inside it.
    */
   readonly leaves: readonly { side: SideCode; plan: Plan }[];
+  /**
+   * The Runner's own choice being made has a run still to come this turn: it came up on the Runner's turn with a click left
+   * or a run under way (handValues.ts inDecision). Read by iceValues.ts laterTurns; every board of the choice reads alike.
+   */
+  readonly runsAhead: boolean;
   /** The deck's average card is being worked out (handValues.ts drawWorth): no card plans, no rig pricing inside. */
   readonly averaging: boolean;
   /**
@@ -202,6 +207,7 @@ let current: Pricing = {
   known: { corp: null, runner: null },
   anchor: null,
   leaves: [],
+  runsAhead: false,
   averaging: false,
   pricingRootDeck: false,
   pricingTagLoss: false,
@@ -449,6 +455,7 @@ function buildKeys(c: Pricing): FrameKeys {
     c.ownHand ? 'h' : '',
     leafHandByCard('corp') ? 'lc' : '',
     leafHandByCard('runner') ? 'lr' : '',
+    c.runsAhead ? 'u' : '',
     c.averaging ? 'a' : '',
     c.pricingRootDeck ? 'd' : '',
     c.pricingTagLoss ? 't' : '',
