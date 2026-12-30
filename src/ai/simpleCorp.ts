@@ -1420,9 +1420,9 @@ function agendaCountersAnswer(s: GameState): GameAction | undefined {
 }
 
 /**
- * The look-ahead's extra candidates, at most one of each kind: the agenda install windowStep holds back (not locked, no
+ * The look-ahead's extra candidates: the agenda install windowStep holds back (not locked, no
  * pressure), whose steal risk there against the risk in HQ is the replies' to price; behind its switch a rez (rezOwn)
- * that keeps the money floor.
+ * that keeps the money floor; and every draw while HQ stands open with an agenda in it (openHqDraws).
  */
 function extraCandidates(m: Main): GameAction[] {
   const { ctx, s, floor } = m;
@@ -1440,7 +1440,20 @@ function extraCandidates(m: Main): GameAction[] {
   }
   const install = planOf(s) === 'wide' ? planAgendaRoot(m) : agendaInstall(m);
   if (install) out.push(install);
+  out.push(...openHqDraws(m));
   return out;
+}
+
+/**
+ * The draws while HQ has no ice, holds an agenda and has no ice among its cards, with a click left after this one to
+ * install what comes: every draw click and draw operation. The steps' order is theirs, so without this the look-ahead
+ * compares money cards alone.
+ */
+function openHqDraws(m: Main): GameAction[] {
+  const { ctx, s } = m;
+  if (m.hqServer.ice.length || m.iceInHq.length || !m.agendasInHq.length || s.corp.clicks < 2 || s.corp.rd.length <= SIMPLE.jamRdCards) return [];
+  const draws = (id: string) => m.hq.some(c => c.instanceId === id && !!SYNERGY[c.cardCode]?.gives?.draw);
+  return ctx.legal.filter(a => a.type === 'DRAW_CARD' || (a.type === 'PLAY_OPERATION_OR_EVENT' && draws(a.cardInstanceId)));
 }
 
 function cost(s: GameState, id: string): number {
