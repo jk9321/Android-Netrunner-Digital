@@ -253,6 +253,7 @@ function FIELD_CASES(s: GameState): Record<string, Case[]> {
       ['anchor.root', { anchor: anchorAt(s, 'corp') }, { anchor: anchorAt(root, 'corp') }],
     ],
     leaves: [['leaves, a leaf of the plan in force', { plan: p }, { leaves: [{ side: 'runner', plan: p }] }]],
+    runsAhead: [one('runsAhead', true)],
     averaging: [one('averaging', true)],
     pricingRootDeck: [one('pricingRootDeck', true)],
     pricingTagLoss: [one('pricingTagLoss', true)],

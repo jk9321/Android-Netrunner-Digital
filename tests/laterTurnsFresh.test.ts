@@ -81,6 +81,17 @@ describe('laterTurns: a program installed this turn is one installed earlier', (
       }));
   });
 
+  it('one choice reads its boards one way: the board after the last click keeps what the board before it had', () => {
+    const { s, ice } = board(EULER);
+    s.runner.clicks = 2;
+    const spent = structuredClone(s);
+    spent.runner.clicks = 0; // the run and the click its line takes (runnerAI.ts onBoard)
+    const ask = (x: GameState) => iceWorth(x, iceOf(x, ice), 'runner');
+    for (const frozen of [false, true]) {
+      agentDecision('runner', () => withPricing({ frozen }, () => inDecision(s, 'runner', () => expect(ask(spent), `frozen ${frozen}`).toBe(ask(s)))));
+    }
+  });
+
   it('with no click left and no run under way, the Runner\'s boards read the later turn too; so do the Corp\'s', () => {
     for (const [side, clicks] of [['corp', 4], ['runner', 0]] as const) {
       const { s, ice } = board(EULER);
