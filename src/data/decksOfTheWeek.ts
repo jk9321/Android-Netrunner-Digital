@@ -1,10 +1,11 @@
 import type { ImportResult } from './deckImport';
 import { nrdbCardLookup, parseNrdbDeck, resolveImport } from './deckImport';
+import { loadNrdbCards } from './nrdbCards';
 
 /**
- * NetrunnerDB's decks of the week for the import window. The list and each
- * deck's card codes come from our Worker (worker/decksOfTheWeek.ts), which
- * keeps a copy; only cards outside our pool are looked up on NetrunnerDB.
+ * NetrunnerDB's decks of the week for the import window: the ones we have
+ * every card for. The lists and their card codes come from our Worker
+ * (worker/decksOfTheWeek.ts), which keeps a copy.
  */
 
 export interface WeekDecklist {
@@ -24,36 +25,40 @@ export interface DecksOfTheWeek {
 
 export interface WeekDeck extends WeekDecklist {
   url: string;
-  /** The identity as NetrunnerDB has it, which may not be in our pool. */
-  identity?: string;
+  deck: NonNullable<ImportResult['deck']>;
   result: ImportResult;
 }
 
 export const DOTW_URL = 'https://netrunnerdb.com/en/decklists/dotw';
+/** How far back the import window goes; a page is 30 decks, about seven months. */
+export const DOTW_PAGES = 10;
 
-/** The list, newest first, each deck matched to our cards. Throws when it can't be loaded. */
-export async function fetchDecksOfTheWeek(fetchFn: typeof fetch = fetch): Promise<WeekDeck[]> {
-  const res = await fetchFn('/api/decks-of-the-week');
+/** The fully playable decks on one page of the list, newest first. Throws when the page can't be loaded. */
+export async function fetchWeekPage(page: number, fetchFn: typeof fetch = fetch): Promise<WeekDeck[]> {
+  const res = await fetchFn(`/api/decks-of-the-week?page=${page}`);
   if (!res.ok) throw new Error(`The server answered ${res.status}`);
   const { decks } = (await res.json()) as DecksOfTheWeek;
-  const lookup = nrdbCardLookup(fetchFn);
-  return Promise.all(
-    decks.map(async d => {
-      const parsed = await parseNrdbDeck(d, lookup);
-      const result = resolveImport(parsed);
-      if (result.deck && d.author) result.deck.credit = d.author;
-      return { ...d, url: `https://netrunnerdb.com/en/decklist/${d.id}`, identity: parsed.identity, result };
-    }),
-  );
+  // A code we don't have can be a reprint of a card we do. With NetrunnerDB down, decks listed under our own codes still show
+  const lookup = await loadNrdbCards(fetchFn).catch(() => nrdbCardLookup(async () => new Response('', { status: 503 })));
+  const playable: WeekDeck[] = [];
+  for (const d of decks) {
+    const result = resolveImport(await parseNrdbDeck(d, lookup));
+    if (!result.deck || !result.playable) continue;
+    if (d.author) result.deck.credit = d.author;
+    playable.push({ ...d, url: `https://netrunnerdb.com/en/decklist/${d.id}`, deck: result.deck, result });
+  }
+  return playable;
 }
 
-let loaded: Promise<WeekDeck[]> | null = null;
+const loaded = new Map<number, Promise<WeekDeck[]>>();
 
-/** The list, loaded once per page visit; a failed load is tried again on the next call. */
-export function loadDecksOfTheWeek(): Promise<WeekDeck[]> {
-  loaded ??= fetchDecksOfTheWeek().catch(e => {
-    loaded = null;
-    throw e;
-  });
-  return loaded;
+/** fetchWeekPage, once per page for this visit; a failed load is tried again on the next call. */
+export function loadWeekPage(page: number): Promise<WeekDeck[]> {
+  let result = loaded.get(page);
+  if (!result) {
+    result = fetchWeekPage(page);
+    loaded.set(page, result);
+    result.catch(() => loaded.delete(page));
+  }
+  return result;
 }

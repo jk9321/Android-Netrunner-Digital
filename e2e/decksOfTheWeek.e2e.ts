@@ -3,7 +3,8 @@ import { expect, test } from '@playwright/test';
 const DECK = { id: 'd4481074-9feb-4d5e-999d-ea123adb4235', name: 'A Week Deck', author: 'tester', date: '2026-12-24', cards: { '30010': 1, '30030': 3 } };
 
 test('a deck of the week is added from the import window and chosen', async ({ page }) => {
-  await page.route('**/api/decks-of-the-week', route => route.fulfill({ json: { decks: [DECK] } }));
+  await page.route('**/api/decks-of-the-week*', route => route.fulfill({ json: { decks: [DECK] } }));
+  await page.route('https://netrunnerdb.com/**', route => route.fulfill({ status: 403, body: '' }));
   await page.goto('/');
   await page.getByTestId('picker-import-deck').click();
   await page.getByTestId('import-tab-week').click();
@@ -17,7 +18,7 @@ test('a deck of the week is added from the import window and chosen', async ({ p
 });
 
 test('the import window says so when the decks of the week cannot be loaded', async ({ page }) => {
-  await page.route('**/api/decks-of-the-week', route => route.fulfill({ status: 503, body: '' }));
+  await page.route('**/api/decks-of-the-week*', route => route.fulfill({ status: 503, body: '' }));
   await page.goto('/');
   await page.getByTestId('picker-import-deck').click();
   await page.getByTestId('import-tab-week').click();

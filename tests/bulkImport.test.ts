@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { daysBetween, extractDeckRefs, fetchDecks, fetchDecksByDate, filterCandidates, isAlreadySaved, dropPickerDuplicates, resetNrdbIndex } from '../src/beta/bulkImport';
+import { daysBetween, extractDeckRefs, fetchDecks, fetchDecksByDate, filterCandidates, isAlreadySaved, dropPickerDuplicates } from '../src/beta/bulkImport';
+import { resetNrdbCards } from '../src/data/nrdbCards';
 
 // A tiny NetrunnerDB: two of our cards, one identity, and one card we lack
 const CARDS = [
@@ -35,7 +36,7 @@ describe('bulk NetrunnerDB import (beta tool)', () => {
   });
 
   it('fetches listed decks, keeps missing cards with their set, and reports failures', async () => {
-    resetNrdbIndex();
+    resetNrdbCards();
     const f = fakeFetch({
       'decklist/1': [deck(1, { '30010': 1, '30001': 3 })],
       'decklist/2': [deck(2, { '30010': 1, '30001': 3, '99999': 2 })],
@@ -49,7 +50,7 @@ describe('bulk NetrunnerDB import (beta tool)', () => {
   });
 
   it('fetches a date range one day at a time, requiring >=1 like or favorite, and filters the results', async () => {
-    resetNrdbIndex();
+    resetNrdbCards();
     const f = fakeFetch({
       'decklists/by_date/2026-10-01': [
         deck(1, { '30010': 1, '30001': 3 }, { mwl_code: 'startup-ban-list-26-05', date_creation: '2026-10-01T10:00:00+00:00', votes_count: 1, favorites_count: 0 }),
@@ -75,7 +76,7 @@ describe('bulk NetrunnerDB import (beta tool)', () => {
   });
 
   it('skips decks with the same identity and card counts as a picker deck or an earlier one, ignoring name and order', async () => {
-    resetNrdbIndex();
+    resetNrdbCards();
     const f = fakeFetch({
       'decklist/1': [deck(1, { '30010': 1, '30001': 3 })], // same as the picker deck below, other name
       'decklist/2': [deck(2, { '30010': 1, '30001': 2 })], // different count: kept
