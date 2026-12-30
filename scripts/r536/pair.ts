@@ -25,6 +25,9 @@ for (let i = order.length - 1; i > 0; i--) {
   const j = Math.floor((x / 2 ** 32) * (i + 1));
   [order[i], order[j]] = [order[j], order[i]];
 }
+// todo=1: only the deals the first run did not reach (its pieces met the time limit)
+const todo: Set<number> | null = arg('todo', '') === '1' ? new Set(await Bun.file(`${process.cwd()}/scripts/r536/todo.json`).json()) : null;
+const left = todo ? order.filter(i => todo.has(i)) : order;
 const kind = (id: string) => (id.startsWith('remote') ? 'remote' : id);
 const STOWAWAY = 'Stowaway';
 const PAYS = ['26094', '35022'];
@@ -78,7 +81,7 @@ function play(which: 'base' | 'runner' | 'corp', seed: number, corp: any, runner
   return { moves, out: { win: s.winner === 'runner' ? 1 : 0, dead: /flatline/i.test(s.winReason ?? '') ? 1 : 0, done: s.winner ? 1 : 0, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, runs, into, steals, points, casts, drawn, drawClicks, creditClicks, bank, rturns: turnEnds, credits: s.runner.credits, stow, cms: Math.round(ms.corp), rms: Math.round(ms.runner), slow } };
 }
 
-for (const i of order.filter((_, k) => k % shards === shard).slice(0, max)) {
+for (const i of left.filter((_, k) => k % shards === shard).slice(0, max)) {
   const { corp, runner } = deals[i], seed = from + i;
   // The arms take turns going first, so a warm-up falls on each
   const list = ['base', ...arms] as ('base' | 'runner' | 'corp')[];
