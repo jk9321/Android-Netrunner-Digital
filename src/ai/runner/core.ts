@@ -5,6 +5,7 @@ import { inDecision } from '../handValues';
 import { runAction } from './run';
 import { type LineHolder, holdRunLine, walkPromptStep, walkRunAction } from './inRun';
 import { abilityOrderAnswer } from '../prompts';
+import { carry } from './burnerFirst';
 
 /**
  * The Runner's order of questions, one function for every caller. The callers build a RunnerContext: the agent (runnerAI.ts HeuristicRunnerAI.runnerContext:
@@ -53,6 +54,8 @@ export interface RunnerContext {
   clearInstead?(state: GameState, legal: GameAction[]): GameAction | undefined;
   /** A hand card that pays more at once, to play where the pick is the basic GAIN_CREDIT (runnerAI.ts moneyInstead), or undefined: keep the basic. */
   moneyInstead?(state: GameState, legal: GameAction[]): GameAction | undefined;
+  /** MEASUREMENT: Burner first (runner/burnerFirst.ts), the deciding Runner's only. */
+  burner?(state: GameState, legal: GameAction[]): GameAction | undefined;
   /** The action played (the loop guard's count). */
   note(action: GameAction): void;
 }
@@ -69,7 +72,15 @@ function inRunnerFrame<T>(state: GameState, ctx: RunnerContext, fn: () => T): T 
 
 /** The Runner's action at `state` (see the file comment). */
 export function runnerDecide(state: GameState, ctx: RunnerContext): GameAction {
-  return inRunnerFrame(state, ctx, () => decide(state, ctx));
+  return inRunnerFrame(state, ctx, () => {
+    const was = carry.on;
+    carry.on = !!ctx.burner;
+    try {
+      return decide(state, ctx);
+    } finally {
+      carry.on = was;
+    }
+  });
 }
 
 function decide(state: GameState, ctx: RunnerContext): GameAction {
@@ -89,7 +100,7 @@ function decide(state: GameState, ctx: RunnerContext): GameAction {
   const chosen = ctx.lookahead?.(state, ranked) ?? (ranked[0]?.score > -Infinity ? ranked[0].action : legal.find(a => a.type === 'END_TURN') ?? legal[0]);
   // The basic tag clear picked: a cheaper card clear goes in its place; the basic credit picked: a money card in the
   // hand does. The turn planner's kept line then no longer meets its next position (turnPlanner.ts positionKey: clicks, credits, grip, rig) and is planned again
-  const pick = (chosen.type === 'REMOVE_TAG' && ctx.clearInstead?.(state, legal)) || (chosen.type === 'GAIN_CREDIT' && ctx.moneyInstead?.(state, legal)) || chosen;
+  const pick = ctx.burner?.(state, legal) ?? ((chosen.type === 'REMOVE_TAG' && ctx.clearInstead?.(state, legal)) || (chosen.type === 'GAIN_CREDIT' && ctx.moneyInstead?.(state, legal)) || chosen);
   ctx.note(pick);
   // The run picked: its line held for a prompt before its first decision (runner/inRun.ts holdRunLine)
   if (pick.type === 'INITIATE_RUN') holdRunLine(state, pick.targetServerId, ctx.memory, ctx.walkLine);

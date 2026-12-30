@@ -21,6 +21,7 @@ import { type RunAsk, type RunRow, bestLine, rankRunRows, runOutcome, runRow } f
 import type { LineHolder } from './runner/inRun';
 import { heldStealAnswer, stealLines } from './runner/stealLine';
 import { searchAnswer } from './runner/searchLine';
+import { burnerFirst } from './runner/burnerFirst';
 // The Runner's walk readers for prompts.ts and the card entries (runnerPorts.ts), filled as runner/ports.ts loads
 import './runner/ports';
 import { K } from './params';
@@ -146,6 +147,7 @@ export class HeuristicRunnerAI implements Agent {
       offTurnRank: s => this.offTurnRank(s),
       clearInstead: (s, legal) => this.clearInstead(s, legal),
       moneyInstead: (s, legal) => this.moneyInstead(s, legal),
+      burner: this.planner ? (s, legal) => this.burner(s, legal).play : undefined,
       note: a => this.notePlayed(a),
     };
   }
@@ -164,6 +166,16 @@ export class HeuristicRunnerAI implements Agent {
       }
     }
     for (const card of [...state.corp.hq, ...state.corp.rd, ...state.corp.archives.faceDown]) this.memory.delete(card.instanceId);
+  }
+
+  /** MEASUREMENT: Burner first (runner/burnerFirst.ts), asked on the Runner's own view; none for a Runner a Corp decision imagines. */
+  burner(state: GameState, legal: GameAction[]): ReturnType<typeof burnerFirst> {
+    if (pricing().rootSide !== 'runner' || pricing().oracleRunning) return { why: 'imagined' };
+    const view = this.ownView(state);
+    return burnerFirst(view, legal, this.memory, () => !!stealLines(this.planMemory, this.memory).next(state), a => {
+      const after = simulate(view, a);
+      return after && paidBoard(view, after);
+    });
   }
 
   /** Counts actions in a row that spent no click (loop guard). */

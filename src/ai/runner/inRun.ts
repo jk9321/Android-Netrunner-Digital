@@ -3,7 +3,8 @@ import { abilityOrderAnswer, runEventOptions } from '../prompts';
 import { simulate, walkStepTerms } from '../promptOutcome';
 import { runRestWorth, type RunOptions, type RunnerMemory } from '../runs';
 import { CARDS } from '../cards';
-import { runLine } from './runLine';
+import { runLine as walkLine } from './runLine';
+import { GOT_IN, carried, thereFirst } from './burnerFirst';
 import { approachAhead, beginCard } from './walkView';
 import { damageMark } from '../damageClock';
 import { translate, type LineAt } from './walkTranslate';
@@ -31,6 +32,15 @@ export { accessPurse } from './walkWorth';
  * The prompt's answer itself is prompts.ts's generic chain (scoredAnswer) with this term (scoreOutcome): each answer's
  * board priced by the walk from the board it leaves, its hand terms kept, corpBoardValue's ice terms not added (S4a).
  */
+
+/** MEASUREMENT: runLine, and in the deciding Runner's own Burner run the line that gets there first, where one does. */
+const runLine: typeof walkLine = (state, server, options, opts) => {
+  if (carried(state)) {
+    const a = walkLine(state, server, options, { worth: thereFirst, budget: 3000 });
+    if (!a.refused && a.reaches) return a;
+  }
+  return walkLine(state, server, options, opts);
+};
 
 /** The prompts deep the run term follows before it takes the breach's term (a bound on work: the subroutine count). */
 const DEPTH = 4;
@@ -201,9 +211,9 @@ function rest(state: GameState, memory: RunnerMemory | undefined, depth: number,
   const mark = () => damageMark(state, 0, state.runner.clicks, lost);
   if (!run || run.isJackedOut) return -mark();
   // The breach begun, or no ice left before it: the breach's term (no ice ahead, so no share of it is unsure)
-  if (run.phase === 'access' || run.breached || run.isSuccessful) return runRestWorth(state, memory) - mark();
+  if (run.phase === 'access' || run.breached || run.isSuccessful) return runRestWorth(state, memory) + (carried(state) ? GOT_IN : 0) - mark();
   // The walk's own refusal values, `past` (the breach's term) and `over` (nothing)
-  const past = () => runRestWorth(state, memory) - mark();
+  const past = () => runRestWorth(state, memory) + (carried(state) ? GOT_IN : 0) - mark();
   const over = () => -mark();
   const a = runLine(state, run.server, inRunOptions(state, memory), { line: false, lost });
   // Every way fails (runLine's -Infinity): the run gains nothing (`over`), never -Infinity here
