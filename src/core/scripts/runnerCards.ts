@@ -68,6 +68,7 @@ const zahyaFlow = prompts({
 });
 
 const zahya: CardScript = {
+  oncePerTurnSlots: 1,
   triggers: {
     run_ends: (ctx, e) => {
       const { state, card } = ctx;

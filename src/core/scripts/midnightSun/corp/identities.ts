@@ -63,6 +63,7 @@ function obReturn(state: GameState, id: string): void {
 }
 
 const obSuperheavyLogisticsExtractExportExcel: CardScript = {
+  oncePerTurnSlots: 1,
   triggers: {
     corp_card_trashed: (ctx, e) => {
       if (e.byRunner || !e.wasRezzed) return;

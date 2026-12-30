@@ -170,6 +170,7 @@ export const ptUntaian: CardScript = {
 // turn, gain 1 credit and flip this identity. Flip side: The first time each turn you
 // play an operation, gain click. When the Runner makes a successful run on HQ or R&D, flip.
 export const nebula: CardScript = {
+  turnLimitSpent: (state, card) => (card.flipped ? turnFlag(state, TurnFlag.operationsPlayed) > 0 : null),
   triggers: {
     action_phase_ends: ({ state, card }, e) => {
       if (e.side !== 'corp' || card.flipped || turnFlag(state, TurnFlag.operationsPlayed) === 0) return;
