@@ -3,7 +3,7 @@ import { certainHandCards } from '../../core/engine/helpers';
 import { linkValue } from '../../core/scripts/effects';
 import { cardRate, perTurn } from '../valueModel';
 import { actingSide } from '../synergy';
-import { accessWorth, turnsToUpkeep } from '../effectValues';
+import { COMPANION_SPEND, accessWorth, turnsToDue, turnsToUpkeep } from '../effectValues';
 import { coreStep, damageCardsAfterClock, damageWorth } from '../damageClock';
 import type { RunOptions } from '../runs';
 import { CardAI } from './types';
@@ -15,8 +15,6 @@ import { CardAI } from './types';
  * them. Lockdowns are rules 3.5.1c; psi games 10.1.4 (as the Runner's run model meets them, a coin it may lose).
  */
 
-/** A companion's turn: 1 credit placed as the turn begins, spent on one kind of play (a rough guess, new-set rule). */
-const COMPANION_SPEND = 0.8;
 /** Share of the Runner's turns a once-a-turn rider keyed to a kind of play pays (a rough guess, new-set rule). */
 const SOME_TURNS = 0.4;
 /** Credits' worth of an ice encountered once more (Ganked!: a rough guess, new-set rule). */
@@ -77,7 +75,7 @@ export const UPRISING: Record<string, CardAI> = {
   '26073': {
     synergy: { gives: { econ: 1, install: 0.5 } },
     value: { rig: 1.5 },
-    runner: (state, _code, card) => perTurn(state, COMPANION_SPEND, 'runner', 0, turnsToUpkeep(card)),
+    runner: (state, _code, card) => perTurn(state, COMPANION_SPEND, 'runner', 0, turnsToDue(card)),
     counters: { credit: () => COMPANION_SPEND }, // An install's credit
   },
   // Bravado: run a server protected by ice; when that run ends, 6 credits plus 1 for each ice passed

@@ -165,8 +165,19 @@ export function muWorth(state: GameState): number {
 export const optionalTerm = (x: number): number => Math.max(0, x);
 /** Hosted credits at which Fencer Fueno, Trickster Taka, Mystic Maemi and Paladin Poemu ask for their upkeep as the Runner's turn ends (their text). */
 const UPKEEP_AT = 3;
-/** Turns such a card pays its credit before the upkeep starts: from there on each turn's credit costs the upkeep (no card: a copy not installed yet, empty). */
+/**
+ * Turns a companion that is seldom spent (Fencer Fueno, Mystic Maemi) pays its credit before the upkeep starts: from there
+ * on each turn's credit costs the upkeep (no card: a copy not installed yet, empty).
+ */
 export const turnsToUpkeep = (card?: CardInstance): number => Math.max(0, UPKEEP_AT - (card ? counters(card, 'credit') : 0));
+/** A companion's turn: 1 credit placed as the turn begins, spent on one kind of play (a rough guess, new-set rule). */
+export const COMPANION_SPEND = 0.8;
+/**
+ * Turns until the upkeep first comes due on a companion spent as it pays (Trickster Taka, Paladin Poemu): what a turn leaves
+ * unspent piles up to UPKEEP_AT, 15 turns from empty (counted in play: a first upkeep in 1 of 17 turn ends). Its income ends
+ * there: from then on the upkeep is due nearly every turn and costs more than the turn's credit, so the way out is the card itself.
+ */
+export const turnsToDue = (card?: CardInstance): number => turnsToUpkeep(card) / (1 - COMPANION_SPEND);
 
 /*
  * Run openness (Jeff's rule): cards that pay off on
