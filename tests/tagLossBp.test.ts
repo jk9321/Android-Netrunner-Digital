@@ -249,6 +249,9 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // out (report-21, -28, -41, -42, -47, -49, -54); report-146 and -147 join the fixture
   // A breaker's own break limit read on its host (iceCosts.ts roomOf, limitedBreak): 9 of 3,244 boards move, all up, at most
   // 1.2%: report-47 boards 42 to 50, a Slap Vandal on an Event Horizon with a Conduit, which reads the odds a run gets in
+  // Trickster Taka and Paladin Poemu paid until their upkeep first comes due (effectValues.ts turnsToDue), and DreamNet's credit
+  // with a digital identity: 492 of 3,244 boards move, all in the 16 games whose Runner deck holds one of the three, all up but
+  // one, at most 72%; reports 148 to 159 join the fixture
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();
