@@ -187,8 +187,9 @@ describe("R-D 2b item 6: a winning line's spends buy nothing in the share that w
     // played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): HQ's odds 0.735 -> 0.703, the breach
     // 24.49 -> 23.42. R-476 (HQ at the pool's odds, hiddenPool.ts zoneAgendaOdds): HQ's odds 0.703 -> 0.25, the breach
     // 23.42 -> 8.33 (the shipped point steps' win at 0.25), the line still worth running. HQ's one card is in truth an
-    // agenda (Offworld Office, the win): the old count read this board better, and a higher breach here is an improvement
-    expect(r.parts?.breach).toBeCloseTo(8.33375, 6);
+    // agenda (Offworld Office, the win): the old count read this board better, and a higher breach here is an improvement.
+    // R-544: the deciding Runner's winning steal is worth K.winningSteal (20) more, at the odds 0.25: 8.33 -> 13.33
+    expect(r.parts?.breach).toBeCloseTo(8.33375 + 0.25 * 20, 6);
     // The parts are raw (the playout's leaf prices the board's whole spend); endWorth weights them by 1 - win
     const q = r.parts!;
     expect(q.counters).toBeCloseTo(1.504866, 6);

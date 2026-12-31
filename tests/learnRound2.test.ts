@@ -10,7 +10,7 @@ import { buildSpace } from '../scripts/learn/entries';
 import { blockFrame, parseSettings, planFirst, planNext, summaryText, trainingPool, type LearnSettings } from '../scripts/learn/chain';
 import { mergeRecords, type LearnRecord } from '../scripts/learn/jobs';
 import { armMargin, correlation, pairScores } from '../scripts/learn/margin';
-import { baseTable, roundZero, wholeTable } from '../scripts/learn/registry';
+import { baseTable, keptHalf, roundZero, wholeTable } from '../scripts/learn/registry';
 import { summariseStep } from '../scripts/learn/step';
 import { signVector } from '../scripts/learn/rng';
 import type { ArmResult, PairRecord, StepFile } from '../scripts/learn/stepfile';
@@ -38,6 +38,15 @@ function playWithEnds(f: StepFile, points = (pair: number, armName: 'plus' | 'mi
 }
 
 describe('each side starts from its base round', () => {
+  it('a kept step file planned before an entry was declared leaves that entry as round-1.json has it (fill-round-1.ts)', () => {
+    const { winningSteal, ...old } = baseTable('runner', 'round-1');
+    expect(winningSteal).toBe(r1.runner.winningSteal);
+    expect(keptHalf('runner', old, r1.runner)).toEqual(r1.runner);
+    // a file that knows it decides it, and an entry back at round 0 leaves the half
+    expect(keptHalf('runner', { ...old, winningSteal: 25 }, r1.runner).winningSteal).toBe(25);
+    expect(keptHalf('runner', { ...old, winningSteal: 0 }, r1.runner)).not.toHaveProperty('winningSteal');
+    expect(() => keptHalf('corp', { ...baseTable('corp', 'round-1'), winningSteal: 20 }, r1.corp)).toThrow(/outside the corp vector/);
+  });
   it('round-1 base: round 0 with that side’s shipped changes; round-0 (the default) unchanged', () => {
     for (const side of ['corp', 'runner'] as const) {
       expect(baseTable(side)).toEqual(roundZero());

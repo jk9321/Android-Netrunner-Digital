@@ -177,14 +177,14 @@ const oneTable = (table: Table): Tables => ({
 });
 /**
  * Play's tables: each side's shipped table in both its roles, `none` round-0 (a side-null read).
- * Active = published, so a frame's composite does not depend on the root: one per frame side, made once here.
+ * Active = published, so a frame's composite depends on the root only in the entries read in their own side's decisions
+ * (params.ts ownDecisions): one per frame and root side, made once here.
  * With both sides at round 0 the composites are round-0 itself.
  */
 function playTables(sides: Readonly<Record<SideCode, Table>>): Tables {
   const roles = { active: { ...sides }, published: { ...sides } };
-  const corp = compositeTable('corp', 'corp', roles);
-  const runner = compositeTable('runner', 'runner', roles);
-  return { ...roles, none: ROUND_0_TABLE, read: { corp: { corp, runner: corp }, runner: { corp: runner, runner } } };
+  const read = (frame: SideCode) => ({ corp: compositeTable(frame, 'corp', roles), runner: compositeTable(frame, 'runner', roles) });
+  return { ...roles, none: ROUND_0_TABLE, read: { corp: read('corp'), runner: read('runner') } };
 }
 const PLAY = playTables(PLAY_TABLES);
 /** Read outside every decision in training: a throw (a side-null read has no table to read). */

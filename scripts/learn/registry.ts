@@ -37,6 +37,25 @@ export function wholeTable(over: Values = {}, side: Side = 'corp', base: BaseRou
   return { ...baseTable(side, base), ...over };
 }
 
+/**
+ * A side's half of round-1.json from a kept table's `values`: its vector's entries that differ from round 0, in registry
+ * order. An entry `values` does not know (declared after that table was planned) keeps the value the half has now
+ * (`now`); one outside the vector that moved is an error (its value would never be read).
+ */
+export function keptHalf(side: Side, values: Readonly<Record<string, number | undefined>>, now: Readonly<Record<string, number>>): Values {
+  const r0 = roundZero();
+  const vector = new Set<string>(vectorOf(side));
+  const half: Values = {};
+  for (const { id } of ENTRIES) {
+    const v = values[id] ?? now[id];
+    if (v === undefined || v === r0[id]) continue;
+    if (!Number.isFinite(v)) throw new Error(`${id}: ${v}`);
+    if (!vector.has(id)) throw new Error(`an entry outside the ${side} vector moved: ${id}`);
+    half[id] = v;
+  }
+  return half;
+}
+
 /** The side's training entries, centred on `published` (a whole table), less any `fixed` ids (they keep their published value). */
 export function learnEntries(side: Side, published: Values, fixed: readonly string[] = []): Entry[] {
   const held = new Set(fixed);

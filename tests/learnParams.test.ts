@@ -61,7 +61,7 @@ describe('the registry and round-0', () => {
     }
     // Entries with no row: literals part 0's script skipped, added by hand (part0/ruling-reconciled.md "rows the script missed")
     const byHand = ENTRIES.filter(e => e.rows.length === 0).map(e => e.id);
-    expect(byHand).toEqual(['trashedCardReplace', 'archivesOpenShare', 'stopCardKept', 'runSpend']); // stopCardKept: learned round 1 part 2; runSpend: R-281; archivesOpenShare: R-472 (no ruled literal)
+    expect(byHand).toEqual(['trashedCardReplace', 'archivesOpenShare', 'stopCardKept', 'runSpend', 'winningSteal']); // winningSteal: R-544; stopCardKept: learned round 1 part 2; runSpend: R-281; archivesOpenShare: R-472 (no ruled literal)
     expect(covered.size).toBe(ENTRIES.length - byHand.length);
   });
 
@@ -128,23 +128,32 @@ describe('which table a frame reads (part1-brief.md 2.2)', () => {
     const runner = asSide('runner', () => pricing().table);
     expect(corp.values).toEqual(compositeTable('corp', 'corp', roles).values);
     expect(runner.values).toEqual(compositeTable('runner', 'runner', roles).values);
-    // a frame's table does not depend on the root (active = published): one per frame side
-    asSide('corp', () => {
-      asSide('runner', () => expect(pricing().table).toBe(runner));
-      modelling('runner', () => expect(pricing().table).toBe(runner));
-      modelling('corp', () => expect(pricing().table).toBe(corp));
+    // one table per frame side and root side, whichever way the frame was made
+    const runnerInCorp = asSide('corp', () => {
+      expect(modelling('corp', () => pricing().table)).toBe(corp);
+      return asSide('runner', () => pricing().table);
     });
-    asSide('runner', () => {
-      asSide('corp', () => expect(pricing().table).toBe(corp));
-      modelling('corp', () => expect(pricing().table).toBe(corp));
-    });
-    // two-sided entries from the frame side's own table, one-sided from the owner's, neither from round-0
-    for (const [frame, table] of [['corp', corp], ['runner', runner]] as const) {
+    const corpInRunner = asSide('runner', () => asSide('corp', () => pricing().table));
+    expect(asSide('corp', () => modelling('runner', () => pricing().table))).toBe(runnerInCorp);
+    expect(asSide('runner', () => modelling('corp', () => pricing().table))).toBe(corpInRunner);
+    // two-sided entries from the frame side's own table, one-sided from the owner's, neither from round-0, whatever the
+    // root (active = published); only an ownDecisions entry differs by root: round-0's in the other side's decision
+    for (const [frame, root, table] of [['corp', 'corp', corp], ['runner', 'runner', runner], ['runner', 'corp', runnerInCorp], ['corp', 'runner', corpInRunner]] as const) {
       ENTRIES.forEach((e, i) => {
         const sides = e.sides as readonly string[];
-        const owner = sides.length === 0 ? ROUND_0_TABLE : PLAY_TABLES[(sides.length === 1 ? sides[0] : frame) as 'corp' | 'runner'];
-        expect(table.values[i], `${frame} frame, ${e.id}`).toBe(owner.values[i]);
+        const off = sides.length === 0 || ('ownDecisions' in e && sides[0] !== root);
+        const owner = off ? ROUND_0_TABLE : PLAY_TABLES[(sides.length === 1 ? sides[0] : frame) as 'corp' | 'runner'];
+        expect(table.values[i], `${frame} frame, ${root} decision, ${e.id}`).toBe(owner.values[i]);
       });
+    }
+  });
+
+  it('the entries read in their own side\'s decisions only: named here, one-sided, off in round-0', () => {
+    const own = ENTRIES.filter(e => 'ownDecisions' in e);
+    expect(own.map(e => e.id)).toEqual(['winningSteal']); // R-544; a new one is added here on purpose
+    for (const e of own) {
+      expect(e.sides).toHaveLength(1);
+      expect((ROUND_0 as Record<string, number>)[e.id]).toBe(0);
     }
   });
 

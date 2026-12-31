@@ -49,6 +49,7 @@
     "flatlineLands": 0.46862730534365576,
     "flatlineSpread": 1.1200672196355568,
     "coreSlotUse": 0.46862730534365576,
-    "synergyIdentity": 2.9999999999999996
+    "synergyIdentity": 2.9999999999999996,
+    "winningSteal": 20
   }
 }

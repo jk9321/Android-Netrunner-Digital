@@ -30,6 +30,8 @@ export interface ParamEntry {
   readonly scale: ParamScale;
   /** Entries that move as one in training. */
   readonly group?: string;
+  /** Read in its one side's own decisions only: a decision of the other side reads round-0's value (compositeTable), so its model of that side doesn't move. */
+  readonly ownDecisions?: true;
   /** Its owning quantity (docs/ai-priced-quantities.md row) or function. */
   readonly owner: string;
   /** Why the game state cannot give it (RULE-NUMBERS-SWITCHES). */
@@ -371,6 +373,9 @@ export const ENTRIES = [
   { id: "runSpend", rows: [], sides: ["runner"], bounds: [0.4444, 2.25], scale: "log",
     owner: "What a run is worth to the Runner: the start-of-run surcharge (runner/walkWorth.ts runSpendSurcharge)",
     reason: "R-281: the weight of a run's own spend (credits paid, clicks, cards, counters, tags, labels, the outside price) against its breach where a run is started. It calibrates two price scales no count of the state ties: the walk's spend against evaluate's prices of the moves a run competes with (R-147's two prices of a click). Round 1 set that bar through POINT_STEPS, which also prices the steal. 1 is today's play; bounds /2.25..x2.25" },
+  { id: "winningSteal", rows: [], sides: ["runner"], bounds: [0.0, 40.0], scale: "linear", ownDecisions: true,
+    owner: "A game end (valueModel.ts stealWinWorth, the deciding Runner's view)",
+    reason: "R-544: how far the point curve's last steps fall short of the win chance a winning steal brings: 20 +- 16 units at 4 or more points (528 recorded games' scores against who won). Not a point step: the Corp, flatlineWorth and the points term read those, and they fit. 0 is the bare curve; the value stands in round-1.json, set by that count and not by training" },
 ] as const satisfies readonly ParamEntry[];
 
 export type ParamId = (typeof ENTRIES)[number]['id'];
@@ -442,7 +447,7 @@ export const PLAY_TABLES: Readonly<Record<Side, Table>> = Object.freeze({
  * The table a frame of side `frame` reads inside a decision of `root`: entry by entry,
  * one in both vectors from the frame side's role (`active[frame]` when it is the root's, else `published[frame]`), one in
  * exactly one side's vector from its owner's role the same way (a Runner-only entry the Corp's frames read is the
- * Runner's table, as the Corp's model of the Runner), one in neither from round-0. Made once per (frame, root) by
+ * Runner's table, as the Corp's model of the Runner; an `ownDecisions` one from round-0 there), one in neither from round-0. Made once per (frame, root) by
  * setTables (pricing.ts), so a read costs no more than before. When every entry picks one table, that table itself (play:
  * round-0 in every role).
  */
@@ -450,7 +455,7 @@ export function compositeTable(frame: Side, root: Side, roles: { active: Readonl
   const role = (side: Side): Table => (side === root ? roles.active[side] : roles.published[side]);
   const picks = ENTRIES.map(e => {
     const sides = e.sides as readonly string[];
-    if (sides.length === 0) return ROUND_0_TABLE;
+    if (sides.length === 0 || ('ownDecisions' in e && !sides.includes(root))) return ROUND_0_TABLE;
     return role(sides.length === 1 ? (sides[0] as Side) : frame);
   });
   if (picks.every(t => t === picks[0])) return picks[0];

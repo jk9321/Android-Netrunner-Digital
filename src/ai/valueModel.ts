@@ -348,12 +348,14 @@ export const rdAfterDraw = (state: GameState): number => state.corp.rd.length - 
 export const corpPointScale = (viewer: SideCode | null = actingSide()): number => (viewer === 'corp' ? P(K.corpPoints) : 1);
 
 /**
- * Worth of the Runner winning on a steal: its points settle to 7 and the Corp's to 0, the mirror of flatlineWorth
- * and what sampledEndWorth settles a Runner win to. P(K.corpPoints) scales the Corp's points for the Corp's own view only
- * (as sideStrength). Read by stealWorth (accessPrices.ts, 'runner') and runLoss (corp/pools.ts, 'corp'). Owner of a game end (registry).
+ * Worth of the Runner winning on a steal: its points settle to 7 and the Corp's to 0 (the mirror of flatlineWorth, and
+ * what sampledEndWorth settles a Runner win to), plus K.winningSteal in the Runner's view: what the curve's last steps fall
+ * short of a won game. That entry is 0 in every Corp decision, the Runner it models included (params.ts ownDecisions).
+ * P(K.corpPoints) scales the Corp's points for the Corp's own view only (as sideStrength). Read by stealWorth (accessPrices.ts, 'runner') and runLoss (corp/pools.ts, 'corp'). Owner of a game end (registry).
  */
 export function stealWinWorth(state: GameState, viewer: SideCode): number {
-  return logValue('gameEnd', 'stealWinWorth', state, pointValue(WINNING_SCORE) - pointValue(progress(state, 'runner')) + pointValue(progress(state, 'corp'), corpPointScale(viewer)), viewer);
+  const short = viewer === 'runner' ? P(K.winningSteal) : 0;
+  return logValue('gameEnd', 'stealWinWorth', state, short + pointValue(WINNING_SCORE) - pointValue(progress(state, 'runner')) + pointValue(progress(state, 'corp'), corpPointScale(viewer)), viewer);
 }
 
 /**
