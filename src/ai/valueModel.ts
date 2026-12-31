@@ -353,7 +353,9 @@ export const corpPointScale = (viewer: SideCode | null = actingSide()): number =
  * (as sideStrength). Read by stealWorth (accessPrices.ts, 'runner') and runLoss (corp/pools.ts, 'corp'). Owner of a game end (registry).
  */
 export function stealWinWorth(state: GameState, viewer: SideCode): number {
-  return logValue('gameEnd', 'stealWinWorth', state, pointValue(WINNING_SCORE) - pointValue(progress(state, 'runner')) + pointValue(progress(state, 'corp'), corpPointScale(viewer)), viewer);
+  // Measurement branch only: the deciding Runner's own winning steal is worth `winPlus` more (0 = beta)
+  const plus = viewer === 'runner' && pricingFrame().rootSide === 'runner' ? ((globalThis as { winPlus?: number }).winPlus ?? 0) : 0;
+  return logValue('gameEnd', 'stealWinWorth', state, plus + pointValue(WINNING_SCORE) - pointValue(progress(state, 'runner')) + pointValue(progress(state, 'corp'), corpPointScale(viewer)), viewer);
 }
 
 /**
