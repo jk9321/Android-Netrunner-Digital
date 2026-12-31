@@ -19,7 +19,7 @@ import { clickOrder, withClicks } from './bestClick';
 import { honestPromptAnswer, honestPromptView } from './runner/prompt';
 import { type RunAsk, type RunRow, bestLine, rankRunRows, runOutcome, runRow } from './runner/read';
 import type { LineHolder } from './runner/inRun';
-import { heldStealAnswer, stealLines } from './runner/stealLine';
+import { heldStealAnswer, stealLines, turnOf } from './runner/stealLine';
 import { searchAnswer } from './runner/searchLine';
 import { landsTooSoon } from './landingTurn';
 // The Runner's walk readers for prompts.ts and the card entries (runnerPorts.ts), filled as runner/ports.ts loads
@@ -89,6 +89,17 @@ function reAskedPlay(view: GameState, action: GameAction): boolean {
   return !(after.activeRun && !view.activeRun) && !(ask?.kind === 'effect_choice' && ask.options.length > 0 && ask.options.every(o => after.corp.servers[o.id]));
 }
 
+const ownsInstalled = ({ runner: { rig } }: GameState, id: string) => [...rig.programs, ...rig.hardware, ...rig.resources].some(c => c.instanceId === id);
+/** The first use of `card`'s own abilities that gains credits, and the board it leaves; moneyInstead asks one click for the install and all of them. */
+function payingUse(board: GameState, card: string, legal = getLegalActions(board, 'runner')): { action: GameAction; after: GameState } | undefined {
+  for (const action of legal) {
+    if (action.type !== 'USE_ABILITY' || action.cardInstanceId !== card) continue;
+    const after = simulate(board, action);
+    if (after && after.runner.credits > board.runner.credits) return { action, after };
+  }
+  return undefined;
+}
+
 export class HeuristicRunnerAI implements Agent {
   readonly side = 'runner' as const;
   private freeActions = new FreeActionGuard(['END_TURN', 'INITIATE_RUN']);
@@ -147,6 +158,7 @@ export class HeuristicRunnerAI implements Agent {
       offTurnRank: s => this.offTurnRank(s),
       clearInstead: (s, legal) => this.clearInstead(s, legal),
       moneyInstead: (s, legal) => this.moneyInstead(s, legal),
+      moneyNext: (s, legal) => this.moneyNext(s, legal),
       note: a => this.notePlayed(a),
     };
   }
@@ -340,13 +352,14 @@ export class HeuristicRunnerAI implements Agent {
   }
 
   /**
-   * The event played in the basic credit's place (rules 5.2.7b, the basic action "[click]: Gain 1[credit]"), asked only
-   * where the pick is GAIN_CREDIT: the same click for more credits. Read off the board right after the play, before any
-   * prompt it raises: one click spent, 2 or more credits gained, no new tag, no installed card lost, no run begun. The
-   * most credits; equal gains, the first legal one. A credit click of the steal line under way stays (runner/stealLine.ts:
-   * the line was judged with this hand). The deciding Runner's only, never one a Corp decision imagines. Part of the debt
-   * plan.runnerDebts.dominated and goes with it: it covers for a money card in the hand being priced almost as if it
-   * were already played.
+   * The card of the hand played in the basic credit's place (rules 5.2.7b, the basic action "[click]: Gain 1[credit]"),
+   * asked only where the pick is GAIN_CREDIT: the same click for more credits. An event is read off the board right after
+   * the play, before any prompt it raises; an install (the legal list holds none that trashes a card) off the board its
+   * own abilities leave (cashed: Coalescence), the card still in play, and its credits are taken next (moneyNext). One click spent, 2 or more
+   * credits gained, no new tag, no installed card lost, no run begun. The most credits; equal gains, the first legal one.
+   * A credit click of the steal line under way stays (runner/stealLine.ts: the line was judged with this hand). The
+   * deciding Runner's only, never one a Corp decision imagines. Part of the debt plan.runnerDebts.dominated and goes with
+   * it: it covers for a money card in the hand being priced almost as if it were already played.
    */
   private moneyInstead(state: GameState, legal: GameAction[]): GameAction | undefined {
     if (!plan().runnerDebts.dominated || pricing().rootSide !== 'runner') return undefined;
@@ -356,14 +369,39 @@ export class HeuristicRunnerAI implements Agent {
     const installed = (r: typeof runner) => r.rig.programs.length + r.rig.hardware.length + r.rig.resources.length;
     let best: { action: GameAction; gain: number } | undefined;
     for (const action of legal) {
-      if (action.type !== 'PLAY_OPERATION_OR_EVENT') continue;
-      const after = simulate(view, action);
+      const after = action.type === 'PLAY_OPERATION_OR_EVENT' ? simulate(view, action) : action.type === 'INSTALL_CARD' ? this.cashed(view, action) : null;
       if (!after || after.activeRun) continue;
       const gain = after.runner.credits - runner.credits;
       if (gain < 2 || runner.clicks - after.runner.clicks !== 1 || after.runner.tags > runner.tags || installed(after.runner) < installed(runner)) continue;
       if (!best || gain > best.gain) best = { action, gain };
     }
+    if (best?.action.type === 'INSTALL_CARD') this.planMemory.cash = { turn: turnOf(state), card: best.action.cardInstanceId };
     return best?.action;
+  }
+
+  /**
+   * The board once `action`'s card is installed and has paid all its own abilities pay, a question raised on the way left
+   * unanswered (LilyPAD's draw); null where they pay nothing, whatever the install itself brought in (Environmental
+   * Testing's last counter), or the card is gone.
+   */
+  private cashed(view: GameState, action: Extract<GameAction, { type: 'INSTALL_CARD' }>): GameState | null {
+    const unasked = (s: GameState): GameState => ({ ...s, pendingPrompts: [] });
+    const start = simulate(view, action);
+    let board: GameState | null = null;
+    for (let use = start && payingUse(unasked(start), action.cardInstanceId); use; use = payingUse(board, action.cardInstanceId)) board = unasked(use.after);
+    return board && ownsInstalled(board, action.cardInstanceId) ? board : null;
+  }
+
+  /**
+   * The next credits of the card moneyInstead installed this turn, until it has none left; it was picked for all of them.
+   * Asked in the action phase only (runner/core.ts decide). The note goes with the turn, the card or its last use.
+   */
+  private moneyNext(state: GameState, legal: GameAction[]): GameAction | undefined {
+    const { cash } = this.planMemory;
+    if (!cash || pricing().rootSide !== 'runner') return undefined;
+    const use = cash.turn === turnOf(state) ? payingUse(this.ownView(state), cash.card, legal) : undefined;
+    if (!use) delete this.planMemory.cash;
+    return use?.action;
   }
 
   /** `action`'s score on the Runner's own view of the decision (ownView): the one board it is handed, so nothing in it reads a hidden card (rule 10.2.2a). */

@@ -95,7 +95,7 @@ export const tuning = {
      *   dominated        The Runner's planner drops the credit click while Telework pays more (turnPlanner.ts order
      *                    and intake); its deletion lost strength in Telework decks: it covers for the intake of four
      *                    (a near-transposition) and the cRoot cliff on money moves; off: the credit click joins the
-     *                    intake. With it, a money event in the hand is played where the pick is the credit click
+     *                    intake. With it, a money card in the hand is played where the pick is the credit click
      *                    (runnerAI.ts moneyInstead), covering for the hand's worth of an unplayed money card; off: the
      *                    credit click stays
      */

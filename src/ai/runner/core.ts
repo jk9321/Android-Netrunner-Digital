@@ -53,6 +53,8 @@ export interface RunnerContext {
   clearInstead?(state: GameState, legal: GameAction[]): GameAction | undefined;
   /** A hand card that pays more at once, to play where the pick is the basic GAIN_CREDIT (runnerAI.ts moneyInstead), or undefined: keep the basic. */
   moneyInstead?(state: GameState, legal: GameAction[]): GameAction | undefined;
+  /** The next credits of the card moneyInstead installed this turn (runnerAI.ts moneyNext), asked before the ranking, or undefined: none left. */
+  moneyNext?(state: GameState, legal: GameAction[]): GameAction | undefined;
   /** The action played (the loop guard's count). */
   note(action: GameAction): void;
 }
@@ -80,7 +82,7 @@ function decide(state: GameState, ctx: RunnerContext): GameAction {
   // Reader 2: the walk's next step (runner/inRun.ts), else, where the walk refuses or has no step, today's
   // in-run path (runner/run.ts runAction: both Runners' fallback)
   if (state.activeRun) return walkRunAction(state, legal, ctx.memory, ctx.walkLine) ?? runAction(state, legal) ?? legal[0];
-  const full = ctx.counted(state, legal);
+  const full = ctx.counted(state, legal) ?? ctx.moneyNext?.(state, legal);
   if (full) {
     ctx.note(full);
     return full;

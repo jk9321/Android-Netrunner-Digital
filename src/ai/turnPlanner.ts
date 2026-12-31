@@ -130,6 +130,8 @@ export interface PlanMemory {
   steal?: HeldSteal;
   /** The next answer of a search the Runner has begun (runner/searchLine.ts). */
   search?: HeldSearch;
+  /** The card installed in the basic credit's place, its credits still to take this turn (runnerAI.ts moneyInstead, moneyNext). */
+  cash?: { turn: string; card: string };
 }
 
 export const plannerOn = (side: SideCode): boolean => side === 'runner' && plan().turnPlanner.runner;

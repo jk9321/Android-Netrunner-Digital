@@ -1,7 +1,7 @@
 /**
  * A money card in the basic credit's place (R-467, Jeff 2026-12-24). Where the Runner picks the basic action "[click]: Gain
  * 1[credit]" (rules 5.2.7b), an event in the grip that pays 2 or more credits at once for that one click is played instead
- * (runner/core.ts decide, runnerAI.ts moneyInstead). Only that place: the ranking and the look-ahead stay as they are.
+ * (runner/core.ts decide, runnerAI.ts moneyInstead), or a card installed that pays as much for no further click (Coalescence). Only that place: the ranking and the look-ahead stay as they are.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -12,7 +12,7 @@ import { asSide, plan, withPricing } from '../src/ai/pricing';
 import { type RunnerContext, runnerDecide } from '../src/ai/runner/core';
 import type { PlanMemory } from '../src/ai/turnPlanner';
 import { planWith } from '../src/ai/synergy';
-import { GameAction, GameState, cardDef, createInitialGameState, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
+import { GameAction, GameState, activePrompt, cardDef, createInitialGameState, executeAction, findCardAnywhere, getLegalActions } from '../src/core';
 import { ALL_CARDS } from '../src/core/cards';
 import { createCardInstance } from '../src/core/engine/gameState';
 import { deckGameSetup } from '../src/data/decks';
@@ -96,6 +96,100 @@ describe('R-467: a money card in the basic credit\'s place', () => {
   it("is the deciding Runner's own: a Runner imagined in a Corp decision keeps the credit click", () => {
     const s = board(['Sure Gamble'], 5);
     expect(asSide('corp', () => played(s))).toEqual(CREDIT);
+  });
+});
+
+/** Coalescence (34089): "When you install this program, place 2 power counters on it. Hosted power counter: Gain 2[credit]. Use this ability only during your turn." Memory: rules 3.9.3b. */
+describe('R-543: an installed card that pays at once in the basic credit\'s place', () => {
+  const kept = (s: GameState) => ({ s, ai: createAgent('runner') as HeuristicRunnerAI });
+  it('Coalescence is installed, then both counters are taken, and nothing before them', () => {
+    const { ai, s } = kept(board(['Coalescence'], 2));
+    const put = played(s, CREDIT, ai);
+    expect(put).toMatchObject({ type: 'INSTALL_CARD' });
+    expect(title(s, put)).toBe('Coalescence');
+    let at = executeAction(s, put);
+    for (const credits of [2, 4]) {
+      const use = played(at, CREDIT, ai);
+      expect(use).toMatchObject({ type: 'USE_ABILITY' });
+      expect(played(structuredClone(at), CREDIT, ai)).toEqual(use);
+      at = executeAction(at, use);
+      expect(at.runner.credits).toBe(credits);
+    }
+    expect(at.runner.clicks).toBe(s.runner.clicks - 1);
+    expect(played(at, CREDIT, ai)).toEqual(CREDIT);
+    expect(ai['planMemory'].cash).toBeUndefined();
+  });
+  it('it needs its 2 credits; DZMZ Optimizer takes 1 off', () => {
+    expect(played(board(['Coalescence'], 1))).toEqual(CREDIT);
+    const s = board(['Coalescence'], 1);
+    s.runner.rig.hardware.push(createCardInstance(s, code('DZMZ Optimizer')));
+    expect(title(s, played(s))).toBe('Coalescence');
+  });
+  it('memory full: the credit click stays; nothing is trashed for the install', () => {
+    const full = (programs: string[]) => {
+      const s = board(['Coalescence'], 9);
+      s.runner.rig.programs = programs.map(t => createCardInstance(s, code(t)));
+      s.runner.memoryUnitsUsed = programs.length;
+      return s;
+    };
+    const three = ['Propeller', 'Revolver', 'Euler'];
+    const room = full(three);
+    expect(title(room, played(room))).toBe('Coalescence');
+    expect(played(full([...three, 'Gauss']))).toEqual(CREDIT);
+  });
+  it('the best gain wins between an event and an install', () => {
+    const s = board(['Coalescence', 'Sure Gamble'], 5);
+    expect(title(s, played(s))).toBe('Sure Gamble');
+  });
+  it("LilyPAD's draw is asked first, then both counters are taken", () => {
+    const { ai, s } = kept(board(['Coalescence'], 5));
+    s.runner.rig.hardware.push(createCardInstance(s, code('LilyPAD')));
+    let at = executeAction(s, played(s, CREDIT, ai));
+    expect(activePrompt(at)?.side).toBe('runner');
+    at = executeAction(at, ai.chooseAction(at));
+    for (let i = 0; i < 2; i++) {
+      const use = played(at, CREDIT, ai);
+      expect(title(at, use)).toBe('Coalescence');
+      at = executeAction(at, use);
+    }
+    expect(at.runner.credits).toBe(7);
+  });
+  it('credits another card pays for the install are not its own: Environmental Testing at 3 counters', () => {
+    const s = board(['Simulchip'], 5, 3, ['Environmental Testing']);
+    s.runner.rig.resources[0].tokens = { power: 3 };
+    expect(executeAction(s, getLegalActions(s, 'runner').find(a => a.type === 'INSTALL_CARD')!).runner.credits).toBeGreaterThan(10);
+    expect(played(s)).toEqual(CREDIT);
+  });
+  it('No Free Lunch stays in the hand: it is gone once it has paid', () => {
+    expect(played(board(['No Free Lunch'], 5))).toEqual(CREDIT);
+  });
+  it('a credit click of the steal line stays, and a Runner a Corp decision imagines clicks for its credit', () => {
+    const { ai, s } = kept(board(['Coalescence'], 5));
+    ai['planMemory'].steal = { turn: `${s.id}|${s.turnNumber}`, at: 0, answers: [], table: '', line: { steps: [{ action: CREDIT, answers: [] }], target: 'hq' } };
+    expect(played(s, CREDIT, ai)).toEqual(CREDIT);
+    expect(asSide('corp', () => played(board(['Coalescence'], 5)))).toEqual(CREDIT);
+  });
+  it('the note holds for that turn, that card and the deciding Runner only', () => {
+    const noted = () => {
+      const { ai, s } = kept(board(['Coalescence'], 5));
+      return { ai, at: executeAction(s, played(s, CREDIT, ai)) };
+    };
+    const draw: GameAction = { type: 'DRAW_CARD', player: 'runner' };
+    const a = noted();
+    expect(played(a.at, draw, a.ai)).toMatchObject({ type: 'USE_ABILITY' });
+    // The turn ended with the note still set: on the next one the ranking's own pick stands, and the note is gone
+    const b = noted();
+    expect(b.ai['planMemory'].cash).toBeDefined();
+    const later = { ...structuredClone(b.at), turnNumber: b.at.turnNumber + 1 };
+    expect(played(later, draw, b.ai)).toEqual(draw);
+    expect(b.ai['planMemory'].cash).toBeUndefined();
+    const c = noted();
+    const gone = structuredClone(c.at);
+    gone.runner.rig.programs = [];
+    expect(played(gone, draw, c.ai)).toEqual(draw);
+    expect(c.ai['planMemory'].cash).toBeUndefined();
+    const d = noted();
+    expect(asSide('corp', () => played(d.at, draw, d.ai))).toEqual(draw);
   });
 });
 
