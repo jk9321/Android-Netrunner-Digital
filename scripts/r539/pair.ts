@@ -7,7 +7,7 @@
 const arg = (k: string, d: string): string => (process.env.ARGS ?? '').match(new RegExp(`(?:^|\\s)${k}=(\\S+)`))?.[1] ?? d;
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const from = Number(arg('from', '50300000')), per = Number(arg('per', '16')), max = Number(arg('max', '1000000')), heldOnly = arg('held', '') === '1';
-const only = arg('only', '');
+const only = arg('only', ''), vs = arg('vs', '');
 const arms = arg('arms', 'runner,corp').split(',') as ('runner' | 'corp')[];
 async function load(at: string): Promise<any> {
   const [core, ai, playout, decks, pool, value] = await Promise.all(['core', 'ai', 'ai/playout', 'data/decks', 'data/testDecks/standardPool', 'ai/valueModel'].map(m => import(`../../${at}/${m}`)));
@@ -17,7 +17,7 @@ const beta = await load('srcor'), next: Record<string, any> = Object.fromEntries
 const { core } = beta;
 const back = (d: any) => beta.pool.STANDARD_HELD_BACK.includes(d.id);
 const side = (s: string) => (beta.pool.STANDARD_POOL_DECKS as any[]).filter(d => d.side === s);
-const deals = side('corp').flatMap(corp => side('runner').map(runner => ({ corp, runner }))).filter(d => (back(d.corp) || back(d.runner)) === heldOnly && (!only || only.split(',').includes(d.runner.id))).flatMap(d => Array.from({ length: per }, () => d));
+const deals = side('corp').flatMap(corp => side('runner').map(runner => ({ corp, runner }))).filter(d => (back(d.corp) || back(d.runner)) === heldOnly && (!only || only.split(',').includes(d.runner.id)) && (!vs || vs.split(',').includes(d.corp.id))).flatMap(d => Array.from({ length: per }, () => d));
 const order = deals.map((_, i) => i);
 let x = from >>> 0;
 for (let i = order.length - 1; i > 0; i--) {
