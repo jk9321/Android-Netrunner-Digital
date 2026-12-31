@@ -10,7 +10,9 @@ import { type GameAction, type GameState, activePrompt, cardDef, executeAction }
 import { createCardInstance } from '../src/core/engine/gameState';
 import { agentDecision } from '../src/ai/pricing';
 import { landingAnswers, landsTooSoon } from '../src/ai/landingTurn';
-import { promptAnswers } from '../src/ai/prompts';
+import { answerPrompt, promptAnswers } from '../src/ai/prompts';
+import { searchAnswer } from '../src/ai/runner/searchLine';
+import { HeuristicRunnerAI } from '../src/ai/runnerAI';
 import { installCorpForTest, installIceForTest, newGame, startRunnerTurn } from './helpers';
 
 const GAUSS = '26024', EULER = '26087', PROPELLER = '33027', MUSE = '34091';
@@ -74,5 +76,21 @@ describe('landingTurn: Gauss and Euler wait for a turn that uses them', () => {
     expect(idle).toContain(PROPELLER);
     expect(idle).not.toContain(GAUSS);
     expect(asked(guarded(board([MUSE])))).toContain(GAUSS);
+  });
+  it('the ranking lists no install of Gauss with nothing to break, and one of Propeller', () => {
+    const s = board([GAUSS, PROPELLER]);
+    const ranked = agentDecision('runner', () => new HeuristicRunnerAI().rankMainActions(s)).map(r => r.action);
+    expect(ranked).toContainEqual(install(s, PROPELLER));
+    expect(ranked.filter(a => a.type === 'INSTALL_CARD' && a.cardInstanceId === s.runner.grip.find(c => c.cardCode === GAUSS)!.instanceId)).toEqual([]);
+  });
+  it('the search line plays on from no answer that fetches Gauss with nothing to break', () => {
+    const s = board([MUSE]);
+    s.runner.stack.push(createCardInstance(s, GAUSS), createCardInstance(s, PROPELLER));
+    const at = executeAction(s, install(s, MUSE));
+    const played = new Set<string>();
+    const planner = { rank: (b: GameState) => (b.runner.rig.programs.forEach(c => played.add(c.cardCode)), []), answer: (b: GameState) => answerPrompt(b, 'runner') };
+    agentDecision('runner', () => searchAnswer(at, at, answerPrompt(at, 'runner'), planner, { line: [] }));
+    expect(played).toContain(PROPELLER);
+    expect(played).not.toContain(GAUSS);
   });
 });
