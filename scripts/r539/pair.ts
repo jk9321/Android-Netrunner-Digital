@@ -57,7 +57,7 @@ function play(which: 'base' | 'runner' | 'corp', seed: number, corp: any, runner
       land.down++; if (own) land.own++;
       if (host?.cardCode === '34091') land.muse++;
       if (own && b.runner.heap.some((h: any) => h.instanceId === c.instanceId) && b.turnStep?.kind === 'end_turn' && host?.cardCode !== '34091') land.free++;
-      live.set(c.instanceId, { t: a.turnNumber, own, used: null, title: core.cardDef(c).title });
+      live.set(c.instanceId, { t: own ? b.turnNumber : a.turnNumber, own, used: null, title: core.cardDef(c).title });
       thrown = thrown.filter(x => x.id !== c.instanceId);
     }
     for (const l of a.log.slice(b.log.length)) {
