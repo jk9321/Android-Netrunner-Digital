@@ -1,5 +1,6 @@
-import { cardDef, type CardInstance, type GameState } from '../../core';
+import { cardDef, hasKeyword, type CardInstance, type GameState } from '../../core';
 import { certainHandCards } from '../../core/engine/helpers';
+import { linkValue } from '../../core/scripts/effects';
 import { cardRate, perTurn } from '../valueModel';
 import { actingSide } from '../synergy';
 import { accessWorth, turnsToUpkeep } from '../effectValues';
@@ -218,7 +219,7 @@ export const UPRISING: Record<string, CardAI> = {
     mulliganKeep: true,
     synergy: { gives: { draw: 1, econ: 0.3 }, wants: { runs: 1 }, when: ['successfulRun'] },
     value: { rig: 2 },
-    runner: state => perTurn(state, 0.6 * cardRate(state, 'runner', 'later'), 'runner'),
+    runner: state => perTurn(state, 0.6 * (cardRate(state, 'runner', 'later') + (hasKeyword(state.runner.identity, 'digital') || linkValue(state) >= 2 ? 1 : 0)), 'runner'),
   },
 
   // ---- Corp ----
