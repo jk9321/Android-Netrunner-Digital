@@ -318,8 +318,10 @@ describe('issue #66a: a run priced past two rezzed Brân 1.0s by more clicks tha
     // under the round 2 table (round 0's answer). 2 again since the damage clock reads the Corp's hand chance (the install
     // fires and a click is kept). 3 again since an agenda's damage as it is scored counts on the clock only when the Corp
     // can score it (R-396): the hand chance's agenda threat is out on this board. 2 again since remote-3's facedown card,
-    // behind 4 ice, reads the measured iced-remote share (hiddenPool.ts ICED_REMOTE_AGENDA_FACTOR; recorded as found)
-    expect(runs.map(r => r.breaks)).toEqual([2]);
+    // behind 4 ice, reads the measured iced-remote share (hiddenPool.ts ICED_REMOTE_AGENDA_FACTOR; recorded as found).
+    // 3 since a steal that wins the game is worth more to the Runner (R-544, valueModel.ts stealWinWorth): at 6-2 it
+    // keeps no click back for the tag, breaks Brân whole and gets in with its cards in hand
+    expect(runs.map(r => r.breaks)).toEqual([3]);
   });
 });
 

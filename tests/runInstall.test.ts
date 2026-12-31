@@ -128,7 +128,8 @@ describe('the Runner installs a program at the ice it encounters', () => {
     const onRun = s.runner.rig.programs.filter(p => p.hostedOnId && ice.includes(p.hostedOnId)).map(p => cardDef(p).title);
     expect(onRun).toContain('Pichação');
     const { stolen, log } = playTurn(48281068);
-    expect(log.filter(l => /trashed Pichação/.test(l))).toEqual([]);
+    // The Runner's own trashes: with the steal made and 5 points it goes on to HQ, where the Corp's Bumi 1.0 trashes it on its rez
+    expect(log.filter(l => /Runner trashed Pichação/.test(l))).toEqual([]);
     expect(stolen).toBe(2);
   });
 });

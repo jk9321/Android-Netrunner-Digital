@@ -28,7 +28,7 @@ const board = (): GameState => {
 /** The board with only the first `n` facedown Archives cards (the rest leave the game). */
 const pile = (n: number): GameState => { const s = structuredClone(board()); s.corp.archives.faceDown.splice(n); return s; };
 const rank = (s: GameState): Ranked => asSide('runner', () => (createAgent('runner', 'normal') as unknown as { rankMainActions(s: GameState): Ranked }).rankMainActions(s));
-const top = (s: GameState) => { const a = rank(s)[0].action as { type: string; targetServerId?: string }; return a.type === 'INITIATE_RUN' ? 'run ' + a.targetServerId : a.type; };
+const name = ({ action }: Ranked[number]) => { const a = action as { type: string; targetServerId?: string }; return a.type === 'INITIATE_RUN' ? 'run ' + a.targetServerId : a.type; };
 const archives = (s: GameState) => inDecision(s, 'runner', () => serverValue(s, 'archives'));
 
 describe('R-472: an open Archives pile', () => {
@@ -50,10 +50,13 @@ describe('R-472: an open Archives pile', () => {
   it('every unseen card counts: the breach rises with each card past 3 (no cap)', () => rises(n => archives(pile(n))));
 
   // Without the Simulchip in hand: put down it reloads the dry Propeller for the Tree Line on HQ (keptInstall.ts), worth more than any of these
-  it('with 7 unseen cards the last click looks at Archives; with 1 it does not', () => {
+  // The Runner is at 5 points, so a 2-point steal wins: R-544's price of it lifts the R&D run over the look (4.09 v 3.28; 1.56
+  // v 1.85 on the bare curve). The pin is the pile's own: over every other move with 7 cards, below the credit click with 1
+  it('with 7 unseen cards the last click is better spent on Archives than on anything but R&D; with 1 not even than on a credit', () => {
     const noChip = (n: number) => { const s = pile(n); s.runner.grip = s.runner.grip.filter(c => cardDef(c).title !== 'Simulchip'); return s; };
-    expect(top(noChip(7))).toBe('run archives');
-    expect(top(noChip(1))).not.toBe('run archives');
+    const order = (n: number) => rank(noChip(n)).map(name);
+    expect(order(7).slice(0, 2)).toEqual(['run rd', 'run archives']);
+    expect(order(1).indexOf('run archives')).toBeGreaterThan(order(1).indexOf('GAIN_CREDIT'));
   });
 
   it('behind ice the cap is gone too: the breach rises with each card, each at the iced share (above the open one)', () => {

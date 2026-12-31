@@ -36,9 +36,10 @@ function personBoard(file: string, j: number): { s: GameState; memory: Map<strin
   return { s, memory: new Map(obs.knownCards()), move: r.moves[j] };
 }
 
-/** The ranking's finite rows on a person's board, best first, labelled by type and card code. */
-function ranked(file: string, j: number): { rows: { label: string; score: number; id?: string }[]; move: { type: string; cardInstanceId?: string } } {
+/** The ranking's finite rows on a person's board (the Runner at `points` where given), best first, labelled by type and card code. */
+function ranked(file: string, j: number, points?: number): { rows: { label: string; score: number; id?: string }[]; move: { type: string; cardInstanceId?: string } } {
   const { s, memory, move } = personBoard(file, j);
+  if (points !== undefined) s.runner.score = points;
   const agent = new HeuristicRunnerAI();
   for (const [k, v] of memory) agent.knownCards().set(k, v);
   const code = (id?: string) => (id ? [...s.runner.grip, ...s.runner.rig.resources, ...s.runner.rig.programs, ...s.runner.rig.hardware].find(c => c.instanceId === id)?.cardCode : undefined);
@@ -83,9 +84,11 @@ describe('R-D Part 5: a money run event\'s payoff on the success end board', () 
   // card (2 here) at archivesAgendaShare (the pool's share times K.archivesOpenShare with Archives open), so
   // trashing the rezzed Spin Doctor is not worth the remote-1 run: Eru first, Clean Getaway below it. Since the damage clock
   // reads the Corp's hand chance two runs rank above the install (remote-2 2.39, R&D 2.19; Eru 2.03), so the pin is the
-  // payoff's own: Clean Getaway (1.32) below the person's install
+  // payoff's own: Clean Getaway (1.32) below the person's install. At the game's 5 points a 2-point steal wins, and since R-544
+  // that chance alone lifts every HQ run over the install (Clean Getaway 4.38, Eru 2.08): the control stands at 3 points,
+  // where no single steal but a 4-pointer wins and the 6 credits are what is judged
   it('P4 (the rich-pool control): report-44 T6 (18 credits): Clean Getaway ranks below the person\'s Eru install', () => {
-    const { rows, move } = ranked('report-44', 95);
+    const { rows, move } = ranked('report-44', 95, 3);
     const eru = rows.find(r => r.id === move.cardInstanceId)!;
     expect(eru.label).toBe('INSTALL_CARD:34007');
     const cg = rows.find(r => r.label === `PLAY_OPERATION_OR_EVENT:${CLEAN_GETAWAY}`)!;
