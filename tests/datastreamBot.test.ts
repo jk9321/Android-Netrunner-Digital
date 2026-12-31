@@ -36,7 +36,7 @@ function firstPage(): DsPage {
 const listOf = (d: DsDeck) => ({ identity: { card_id: d.identity }, groups: [{ cards: d.cards }] });
 
 /** A service with these invites and one game; `moved` answers a move. */
-function service(invites: object[], page: DsPage, moved: (body: { option: string }) => object) {
+function service(invites: object[], page: DsPage, moved: (body: { option: string }) => object, links: object[] = []) {
   const calls: { path: string; body?: object }[] = [];
   const whole = (p: DsPage, status = 'playing') => ({ game: { id: 'g', status }, view: p.view, log: p.log });
   const answer = (path: string, body?: object): object => {
@@ -44,7 +44,7 @@ function service(invites: object[], page: DsPage, moved: (body: { option: string
     if (path.startsWith('/me/changes')) return { cursor: 'c', items: [] };
     if (path === '/me/invites') return { items: invites.splice(0) };
     if (path === '/me') return { default_format: 'standard' };
-    if (path === '/me/links') return { items: [] };
+    if (path === '/me/links') return { items: links };
     if (path.endsWith('/deck')) return { ...listOf(dsDeck(corp)), opponent: { list: null } };
     if (path.endsWith('/moves')) return moved(body as { option: string });
     return whole(page);
@@ -53,6 +53,14 @@ function service(invites: object[], page: DsPage, moved: (body: { option: string
   return { api, calls, whole, bot: new Bot(api, store, DEFAULT_CONFIG, () => {}, async () => {}) };
 }
 const invite = (more: object) => ({ game_id: 'g', your_side: 'corp', tempo: 'fast', format: 'standard', ...more });
+
+it("changes the format of its link only where that offers one it can't play", async () => {
+  const link = (id: string, formats: string[] | 'any' | undefined, format: string) => ({ id, format, ...(formats && { formats }) });
+  const links = [link('chosen', ['core', 'standard'], 'core'), link('casual', ['casual', 'standard'], 'casual'), link('any', 'any', 'standard'), link('older', undefined, 'casual')];
+  const { bot, calls } = service([], firstPage(), () => ({}), links);
+  await bot.round();
+  expect(calls.filter(c => c.path.startsWith('/me/links/')).map(c => [c.path, c.body])).toEqual(['casual', 'any', 'older'].map(id => [`/me/links/${id}`, { format: 'standard' }]));
+});
 
 describe('invites', () => {
   it('declines bots, time travel, games played on and formats whose cards we lack', async () => {

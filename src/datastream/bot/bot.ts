@@ -156,7 +156,10 @@ export class Bot {
     return whole;
   }
 
-  /** Our links offer games in a format we have the cards of: a new account's are Casual, where we lack many. */
+  /**
+   * Our links offer games in formats we have the cards of: a new account's are Casual, where we lack many. Formats the
+   * bot's owner chose on the site stay as they are when it plays all of them.
+   */
   private async settings(): Promise<void> {
     const format = this.config.linkFormat;
     if (this.settingsRefused) return;
@@ -166,8 +169,9 @@ export class Bot {
         await this.api.put('/me', { default_format: format });
         this.say(`the bot's format is now ${format}`);
       }
-      const { items } = await this.api.get<{ items: { id: string; format?: string }[] }>('/me/links');
-      for (const link of items) if (link.format !== format) {
+      const { items } = await this.api.get<{ items: { id: string; format?: string; formats?: string[] | 'any' }[] }>('/me/links');
+      const plays = (f: string | undefined) => f !== undefined && f in this.config.decks;
+      for (const link of items) if (link.formats === 'any' || !(link.formats ?? [link.format]).every(plays)) {
         await this.api.put(`/me/links/${encodeURIComponent(link.id)}`, { format });
         this.say(`the bot's link now starts ${format} games`);
       }
