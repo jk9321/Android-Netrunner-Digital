@@ -985,6 +985,7 @@ function GameScreen({
                 runnerFlow.setPendingTrash(null);
                 runnerFlow.setMakingRoom(hostedCardId);
               }}
+              corpTheme={chromeSide === 'corp'}
             />
           )}
 
@@ -995,7 +996,7 @@ function GameScreen({
                 hidden={ended || (!!pendingPrompt && canAnswerActivePrompt(ctl))}
                 onInspectCard={setInspectedCard}
               />
-              <MobilePromptSheet ctl={ctl} ended={ended} onInspectCard={setInspectedCard} />
+              <MobilePromptSheet ctl={ctl} ended={ended} onInspectCard={setInspectedCard} themeSide={chromeSide} />
             </>
           )}
 
