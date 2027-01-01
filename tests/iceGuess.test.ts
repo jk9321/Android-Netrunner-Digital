@@ -1,0 +1,149 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { createAgent } from '../src/ai';
+import { type GuessMemory, guessedIceBoard, guessIce, iceGuessCounts } from '../src/ai/iceGuess';
+import { iceMayFlatline } from '../src/ai/iceCosts';
+import { inDecision } from '../src/ai/handValues';
+import { agentDecision } from '../src/ai/pricing';
+import { runWorth } from '../src/ai/runner/read';
+import { HeuristicRunnerAI } from '../src/ai/runnerAI';
+import { createCardInstance, GameState } from '../src/core';
+import { hiddenFromRunner, revealInHand } from '../src/core/engine/helpers';
+import { codesOf, permuteUnseen } from './helpers/runnerHidden';
+import { giveCard, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
+
+// R-550: the Runner's guess at facedown ice from the cards it surely saw in HQ (rules 10.2.2a, 10.2.2b, 1.12.3).
+const WHITESPACE = '30074'; // code gate, strength 0, rez 2: loses 3 credits, ends the run at 6 or less
+const KARUNA = '30047'; // sentry, rez 4: 2 net damage, twice
+const PALISADE = '30072'; // barrier, rez 3: ends the run
+const ANEMONE = '33043'; // sentry, rez 3: its rez may do 2 net damage
+const UNITY = '30026'; // decoder
+const AGENDA = '30070';
+const FILLER = '30075'; // an operation
+
+/** A Runner turn with one facedown ice on HQ and one on R&D (`real`), the Runner with a grip of `grip` and 12 credits. */
+function board(real: string[], record: Partial<Record<number, { unknown: number; sure: [string, number][] }>>, grip = 5): { s: GameState; ids: string[] } {
+  const s = newGame();
+  startRunnerTurn(s);
+  s.corp.credits = 12;
+  s.runner.credits = 12;
+  s.corp.hq = [];
+  s.corp.rd = [WHITESPACE, KARUNA, ANEMONE, AGENDA, AGENDA, ...Array<string>(12).fill(FILLER)].map(c => createCardInstance(s, c));
+  for (let i = 0; i < 5; i++) giveCard(s, 'corp', FILLER);
+  s.runner.grip = s.runner.stack.splice(0, grip);
+  const ids = real.map((c, i) => installIceForTest(s, c, i === 0 ? 'hq' : 'rd', false));
+  s.corp.iceFromHq = Object.fromEntries(Object.entries(record).map(([i, e]) => [ids[Number(i)], e!]));
+  return { s, ids };
+}
+const asRunner = <T>(s: GameState, fn: () => T): T => agentDecision('runner', () => inDecision(s, 'runner', fn));
+const guessed = (s: GameState, memory: GuessMemory = new Map()) => asRunner(s, () => guessedIceBoard(s, {}, memory));
+const iceOn = (s: GameState, server: string) => s.corp.servers[server].ice[0];
+
+describe('R-550: the guess', () => {
+  it('the surely seen ice, where it is likelier than all the others together', () => {
+    const { s, ids } = board([KARUNA], { 0: { unknown: 1, sure: [[WHITESPACE, 1]] } });
+    expect([...guessIce(s)]).toEqual([[ids[0], WHITESPACE]]);
+    // Two kinds seen once each, and a third it could be: none is likelier than the rest
+    const two = board([ANEMONE], { 0: { unknown: 3, sure: [[WHITESPACE, 1], [KARUNA, 1]] } });
+    expect(guessIce(two.s).size).toBe(0);
+  });
+
+  it('never more copies than are unseen: two ice, one copy left (one known elsewhere)', () => {
+    const { s } = board([KARUNA, ANEMONE], { 0: { unknown: 0, sure: [[WHITESPACE, 1]] }, 1: { unknown: 0, sure: [[WHITESPACE, 1]] } });
+    expect([...guessIce(s).values()]).toEqual([WHITESPACE]);
+  });
+
+  it('no guess at the ice being approached', () => {
+    const { s, ids } = board([WHITESPACE], { 0: { unknown: 0, sure: [[WHITESPACE, 1]] } });
+    expect(guessIce(s).has(ids[0])).toBe(true);
+    const at = structuredClone(s);
+    at.activeRun = { server: 'hq', icePosition: 0, phase: 'approach_ice', isSuccessful: false } as GameState['activeRun'];
+    expect(guessIce(at).size).toBe(0);
+  });
+});
+
+describe('R-550: the guessed board', () => {
+  it('counts only where the run is worth more with it, and the same cards stay in the game', () => {
+    const { s } = board([KARUNA], { 0: { unknown: 0, sure: [[WHITESPACE, 1]] } }, 5);
+    installProgramForTest(s, UNITY);
+    const t = guessed(s);
+    expect(t).not.toBe(s);
+    expect(iceOn(t, 'hq')).toMatchObject({ cardCode: WHITESPACE, isRezzed: true });
+    expect(asRunner(t, () => runWorth(t, 'hq'))).toBeGreaterThan(asRunner(s, () => runWorth(s, 'hq')));
+    const all = (x: GameState) => codesOf([...x.corp.hq, ...x.corp.rd, ...x.corp.archives.faceDown, ...Object.values(x.corp.servers).flatMap(v => [...v.ice, ...v.root])]);
+    expect(all(t)).toEqual(all(s));
+    expect(iceOn(s, 'hq')).toMatchObject({ cardCode: KARUNA, isRezzed: false });
+  });
+
+  it('bad news changes nothing: the seen ice costs more than an unknown one', () => {
+    const { s } = board([WHITESPACE], { 0: { unknown: 0, sure: [[PALISADE, 1]] } }, 5);
+    s.corp.rd.push(createCardInstance(s, PALISADE));
+    s.corp.hq = s.corp.hq.map(c => ({ ...c, cardCode: AGENDA }));
+    revealInHand(s, 'corp', s.corp.hq);
+    s.corp.credits = 3; // it can pay for the Palisade
+    expect(asRunner(s, () => runWorth(s, 'hq'))).toBeGreaterThan(0);
+    expect(guessIce(s).size).toBe(1);
+    expect(guessed(s)).toBe(s);
+  });
+
+  it('no guess where the ice ahead could flatline the Runner at its worst (10.4.4)', () => {
+    const { s } = board([WHITESPACE], { 0: { unknown: 0, sure: [[WHITESPACE, 1]] } }, 3);
+    installProgramForTest(s, UNITY);
+    expect(asRunner(s, () => iceMayFlatline(s, 'hq'))).toBe(true); // an unseen Karunā: 4 net damage
+    expect(guessed(s)).toBe(s);
+    const poor = structuredClone(s);
+    poor.corp.credits = 3; // can't pay its 4
+    expect(asRunner(poor, () => iceMayFlatline(poor, 'hq'))).toBe(false);
+  });
+
+  it('the ice ahead is summed, as far as the Corp can pay for all of it', () => {
+    const { s } = board([WHITESPACE], {}, 5);
+    installIceForTest(s, WHITESPACE, 'hq', false);
+    expect(asRunner(s, () => iceMayFlatline(s, 'hq'))).toBe(true); // Karunā 4 and Anemone 3, for 7
+    const poor = structuredClone(s);
+    poor.corp.credits = 6;
+    expect(asRunner(poor, () => iceMayFlatline(poor, 'hq'))).toBe(false);
+  });
+
+  it('an ice that acts as it is rezzed, or one the Corp cannot pay for, stands known and facedown', () => {
+    for (const [code, credits] of [[ANEMONE, 12], [WHITESPACE, 1]] as const) {
+      const { s, ids } = board([KARUNA], { 0: { unknown: 0, sure: [[code, 1]] } }, 5);
+      installProgramForTest(s, UNITY);
+      s.corp.credits = credits;
+      const t = guessed(s, new Map([['hq', true]]));
+      if (t === s) continue; // the run is not worth more with it
+      const ice = t.corp.servers.hq.ice.find(c => c.instanceId === ids[0])!;
+      expect(ice).toMatchObject({ cardCode: code, isRezzed: false });
+      expect(hiddenFromRunner(ice)).toBe(false);
+    }
+  });
+});
+
+describe('R-550: the deciding Runner', () => {
+  const was = { ...iceGuessCounts };
+  afterEach(() => void Object.assign(iceGuessCounts, was));
+  const seen = () => {
+    const { s } = board([KARUNA], { 0: { unknown: 0, sure: [[WHITESPACE, 1]] } }, 5);
+    installProgramForTest(s, UNITY);
+    return s;
+  };
+
+  it('its pick is the same whatever the ice really is (10.2.2a)', () => {
+    const s = seen();
+    const pick = createAgent('runner').chooseAction(s);
+    expect(iceGuessCounts.asked).toBeGreaterThan(was.asked);
+    let moved = 0;
+    for (const seed of [1, 2, 3, 4]) {
+      const swap = permuteUnseen(s, seed);
+      moved += swap.moved;
+      expect(createAgent('runner').chooseAction(swap.state)).toEqual(pick);
+    }
+    expect(moved).toBeGreaterThan(0);
+  });
+
+  it('only the Runner deciding for itself guesses: not the rollouts, nor the Runner a Corp decision plays', () => {
+    const s = seen();
+    new HeuristicRunnerAI({ planner: false }).chooseAction(s);
+    agentDecision('corp', () => new HeuristicRunnerAI({}).chooseAction(s));
+    expect(iceGuessCounts).toEqual(was);
+  });
+});

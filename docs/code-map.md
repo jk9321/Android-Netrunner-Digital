@@ -74,7 +74,8 @@ goes in the shared files.
 | What a run is worth to the Runner as a whole (`runPrices`, `runRestWorth`), the run options and Runner memory types | `runs.ts` |
 | What an ice's subroutines, tolls and encounters cost the Runner (damage, tags, trashed cards, the end of the run; a tank or pay) | `subroutineCosts.ts` (`subroutineCost`, `payOrTank`, `tankDamage`, `tagCost`) |
 | How a breaker gets past one ice: break plans, boosts, copy and stealth credits | `breakPlans.ts` (`breakPlans`, `bestBreakPlan`, `planCost`) |
-| What one ice costs the Runner to get past (public info only; unrezzed ice by the odds), and the ice ahead on a server | `iceCosts.ts` (`icePrice`, `iceCost`, `unknownRoutePrice`, `unknownIcePrice`, `unrezzedRouteRisk`, `breakWays`) |
+| What one ice costs the Runner to get past (public info only; unrezzed ice by the odds), and the ice ahead on a server | `iceCosts.ts` (`icePrice`, `iceCost`, `unknownRoutePrice`, `unknownIcePrice`, `unrezzedRouteRisk`, `iceMayFlatline`, `breakWays`) |
+| The Runner's guess at facedown ice from the cards it saw in HQ, and the board it decides on | `iceGuess.ts` (`guessIce`, `guessedIceBoard`); the record `corp.iceFromHq` is the engine's (`core/engine/helpers.ts` `updateIceFromHq`) |
 | What the Runner can tell of a server's cards: agenda and trap odds, deny shares | `serverOdds.ts` (`hqAgendaOdds`, `remoteAgendaOdds`, `isTrap`, `rootDeny`) |
 | What one access is worth to the Runner: steals and the steal set, traps, trashes and what a trash gives (its rewards), the purse, the breached server, the extra accesses a breach gets (the rig's counters and the engine's count of the cards', core/engine/actions/run.ts `cardBreachAccesses`) | `accessPrices.ts` (`stealWorth`, `stealSaves`, `stealSet`, `trashNet`, `trashGain`, `breachedServer`, `breachAccesses`) |
 | What cards an effect draws for the Runner now are worth (kept to the hand limit at the turn's end) | `effectDraw.ts` (`effectDrawWorth`) |

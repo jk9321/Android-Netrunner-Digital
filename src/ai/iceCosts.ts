@@ -4,7 +4,7 @@ import { runnerCannotTrash } from '../core/engine/actions/run';
 import { installedRunnerCards } from '../core/engine/damage';
 import { iceScript, iceStrength, iceSubtypes, installedIcebreakers } from '../core/engine/ice';
 import { counters, threatLevel } from '../core/engine/cardEffects';
-import { findInstalledCorpCard } from '../core/engine/helpers';
+import { findInstalledCorpCard, hiddenFromRunner } from '../core/engine/helpers';
 import { onePool, poolIce } from './hiddenPool';
 import { counterWorthOf, runnerEffect } from './effectValues';
 import { damageWorth } from './damageClock';
@@ -74,22 +74,57 @@ function resolvingBoard(state: GameState, code: string): GameState {
  */
 function poolDamages(state: GameState, ice: CardInstance): number[] {
   return memo(state, 'unrezzedIceDamage', () => {
-    const pool = unseenIcePool(state);
     const byCode = new Map<string, number>();
-    return pool.map(c => {
-      const known = byCode.get(c.cardCode);
-      if (known !== undefined) return known;
-      // its own id: the subroutine and strength caches are keyed by instance, and this card is not the installed one
-      const as: CardInstance = { ...ice, instanceId: `${ice.instanceId}~${c.cardCode}`, cardCode: c.cardCode, isRezzed: true };
-      const subs = plannedSubroutines(state, as).map((sub, i) => ({ label: sub.label, i }));
-      const plan = bestBreakPlan(state, as, subs.length);
-      const rezzable = corpRezzes(state, getCardDefinition(c.cardCode).cost ?? 0);
-      const subDamage = !rezzable || (plan && plan.credits <= state.runner.credits) ? 0 : tankDamage(resolvingBoard(state, c.cardCode), subs).damage;
-      const rezDamage = rezzable && state.corp.hq.length > 0 ? (CARDS[c.cardCode]?.holdFacts?.rezDuringRun?.netDamage ?? 0) : 0;
-      byCode.set(c.cardCode, subDamage + rezDamage);
-      return subDamage + rezDamage;
+    return unseenIcePool(state).map(({ cardCode: code }) => {
+      let damage = byCode.get(code);
+      if (damage === undefined) byCode.set(code, (damage = corpRezzes(state, rezCost(code)) ? damageAs(state, ice, code) : 0));
+      return damage;
     });
   });
+}
+const rezCost = (code: string): number => getCardDefinition(code).cost ?? 0;
+/** The damage `ice` does where it is a `code` the Corp rezzed: its subroutines' (poolDamages) and, still to be rezzed, its rez's. */
+function damageAs(state: GameState, ice: CardInstance, code: string): number {
+  // its own id: the subroutine and strength caches are keyed by instance, and this card is not the installed one
+  const as: CardInstance = { ...ice, instanceId: `${ice.instanceId}~${code}`, cardCode: code, isRezzed: true };
+  const subs = plannedSubroutines(state, as).map((sub, i) => ({ label: sub.label, i }));
+  const plan = bestBreakPlan(state, as, subs.length);
+  const onRez = !ice.isRezzed && state.corp.hq.length > 0 ? (CARDS[code]?.holdFacts?.rezDuringRun?.netDamage ?? 0) : 0;
+  return onRez + (plan && plan.credits <= state.runner.credits ? 0 : tankDamage(resolvingBoard(state, code), subs).damage);
+}
+/**
+ * Whether the ice still to meet on `server` could take more cards than the grip holds (10.4.4), at its worst: the known
+ * ice's damage, with the dearest hit the unseen list allows under each facedown ice, as far as the Corp's credits pay for
+ * them all together (damageAs). Not a chance: the worst case, asked before a guess at one of the ice is trusted
+ * (iceGuess.ts), since a wrong guess there could cost the game.
+ */
+export function iceMayFlatline(state: GameState, server: string): boolean {
+  const run = state.activeRun;
+  const at = run?.server === server ? run.icePosition : null;
+  const ahead = state.corp.servers[server].ice.filter((_, i) => at === null || i <= at);
+  const unseen = ahead.filter(hiddenFromRunner);
+  const known = ahead.filter(c => !hiddenFromRunner(c) && (c.isRezzed || corpRezzes(state, rezCost(c.cardCode))));
+  const room = state.runner.grip.length - known.reduce((n, c) => n + damageAs(state, c, c.cardCode), 0);
+  if (room < 0) return true;
+  const copies = new Map<string, number>();
+  for (const c of unseenIcePool(state)) copies.set(c.cardCode, (copies.get(c.cardCode) ?? 0) + 1);
+  const hits = unseen.map(ice => [...copies.keys()].filter(code => corpRezzes(state, rezCost(code))).map(code => ({ code, damage: damageAs(state, ice, code) })).filter(h => h.damage > 0));
+  const most = hits.map(h => Math.max(0, ...h.map(x => x.damage)));
+  const over = (i: number, left: number, credits: number): boolean => {
+    if (left < 0) return true;
+    if (most.slice(i).reduce((a, b) => a + b, 0) <= left) return false;
+    return (
+      hits[i].some(({ code, damage }) => {
+        const n = copies.get(code)!;
+        if (n === 0 || rezCost(code) > credits) return false;
+        copies.set(code, n - 1);
+        const dead = over(i + 1, left - damage, credits - rezCost(code));
+        copies.set(code, n);
+        return dead;
+      }) || over(i + 1, left, credits)
+    );
+  };
+  return over(0, room, state.corp.credits);
 }
 /**
  * The damage risk of the unknown unrezzed ice on one route, together: each is an independent draw from the unseen pool

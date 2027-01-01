@@ -21,6 +21,7 @@ import { type RunAsk, type RunRow, bestLine, rankRunRows, runOutcome, runRow } f
 import type { LineHolder } from './runner/inRun';
 import { heldStealAnswer, stealLines, turnOf } from './runner/stealLine';
 import { searchAnswer } from './runner/searchLine';
+import { type GuessMemory, guessedIceBoard, iceGuessCounts } from './iceGuess';
 import { landsTooSoon } from './landingTurn';
 // The Runner's walk readers for prompts.ts and the card entries (runnerPorts.ts), filled as runner/ports.ts loads
 import './runner/ports';
@@ -106,6 +107,8 @@ export class HeuristicRunnerAI implements Agent {
   private memory: RunnerMemory = new Map();
   private planner: boolean;
   private planMemory: PlanMemory = { line: [] };
+  /** Whether a server's ice guesses last counted (iceGuess.ts). */
+  private readonly iceGuesses: GuessMemory = new Map();
   /** The walk's line last asked in a run (runner/inRun.ts LineHolder): reader 3's step at a prompt. */
   private readonly walkLine: LineHolder = {};
   /** Evaluate of a run row's B1 by (board, n) and the gain it carries, one ranking's (rankMainActions starts it afresh). */
@@ -116,7 +119,7 @@ export class HeuristicRunnerAI implements Agent {
   }
 
   chooseAction(state: GameState): GameAction {
-    return agentDecision('runner', () => this.decide(state));
+    return agentDecision('runner', () => this.onGuessedIce(state, s => this.decide(s)));
   }
 
   /**
@@ -124,7 +127,24 @@ export class HeuristicRunnerAI implements Agent {
    * judged like a free action on the Runner's own turn, or null.
    */
   chooseOffTurn(state: GameState): GameAction | null {
-    return agentDecision('runner', () => runnerOffTurn(state, this.runnerContext()));
+    return agentDecision('runner', () => this.onGuessedIce(state, s => runnerOffTurn(s, this.runnerContext())));
+  }
+
+  /**
+   * `ask` on the board with the facedown ice the Runner can guess from the cards it saw in HQ (iceGuess.ts): the deciding
+   * Runner's only, never one a Corp decision imagines (the rollout's and the reply's Runners, the oracle's playout). An
+   * answer the real board refuses is asked again there.
+   */
+  private onGuessedIce<T extends GameAction | null>(state: GameState, ask: (s: GameState) => T): T {
+    if (!state.corp.iceFromHq || !this.planner || pricing().rootSide !== 'runner') return ask(state);
+    this.remember(state);
+    const board = inDecision(state, 'runner', () => guessedIceBoard(state, { memory: this.memory }, this.iceGuesses));
+    if (board === state) return ask(state);
+    iceGuessCounts.asked++;
+    const action = ask(board);
+    if (!action || isLegalAction(state, action)) return action;
+    iceGuessCounts.refused++;
+    return ask(state);
   }
 
   /** The off-turn question's scores, best first (runner/core.ts runnerOffTurn takes the first): not the ranking. */

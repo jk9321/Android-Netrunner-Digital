@@ -9,6 +9,9 @@
  * Both: the whole-route damage guard, every guess placed together, the counters and effects of the rez, and a known copy
  * taken off a record when that card is seen in HQ again.
  *
+ * match=<one game in n>: instead of the turns, the game's own code (corp.iceFromHq, src/ai/iceGuess.ts) against this script's at
+ * every recorded Runner decision with a record: the record, the guess, the guard and the pick.
+ *
  * ARGS: rec=<recording run id> sets=true,L1,L2,L3,L4,L5 ev=<n,...> (one board in n, by set) picks=<one game in n, 0 none> secs=<n>
  */
 import { execFileSync } from 'node:child_process';
@@ -38,6 +41,9 @@ const args = Object.fromEntries([...(process.env.ARGS ?? '').split(' '), ...proc
 const REC = args.rec ?? '51717523382';
 const SETS = (args.sets ?? 'true,L1,L2,L3,L4,L5').split(',');
 const EV = Object.fromEntries(SETS.map((s: string, i: number) => [s, Number((args.ev ?? '1').split(',')[i] ?? (args.ev ?? '1').split(',')[0])]));
+const MATCH = Number(args.match ?? 0);
+const IG: any = MATCH ? await import(`${R}/ai/iceGuess.ts`) : null;
+const IC: any = MATCH ? await import(`${R}/ai/iceCosts.ts`) : null;
 const PICKS = Number(args.picks ?? 20);
 const END = Date.now() + Number(args.secs ?? 100000) * 1000;
 const [SK, SN] = (process.env.SHARD ?? '0/1').split('/').map(Number);
@@ -340,6 +346,32 @@ function liar(set: string, s: any, at: any, code: string, real: string): any {
 // ---------------------------------------------------------------- the recorded games
 const files = (readdirSync(DIR, { recursive: true }) as string[]).filter(f => /games-.*jsonl$/.test(f)).sort();
 const count = { games: 0, bad: 0, turns: 0, looks: 0, guesses: 0, right: 0, afterGuard: 0, turnsWith: 0, picksGames: 0, picksAsked: 0, G: 0, A: 0, GRuns: 0, ARuns: 0, askedInRun: 0, GInRun: 0, AInRun: 0 };
+const same = { asked: 0, rec: 0, guess: 0, guard: 0, today: 0, picks: 0, changed: 0, changedReal: 0, ms: 0, msToday: 0 };
+const flat = (m: Iterable<readonly [string, any]>) => JSON.stringify([...m].map(([k, v]) => [k, v]).sort());
+/** The game's own code beside this script's at one decision */
+function match(s: any, K: Recs, at: string): void {
+  same.asked++;
+  const bare = { ...s, corp: { ...s.corp, iceFromHq: undefined } };
+  const real = s.corp.iceFromHq ?? {};
+  const mine = [...K].map(([id, q]) => [id, [q.unknown, [...q.sure].filter(([, n]) => n > 0).sort()]] as const).filter(([, v]) => v[1].length > 0);
+  if (flat(mine) !== flat(Object.entries(real).map(([id, e]: any) => [id, [e.unknown, [...e.sure].sort()]] as const))) { same.rec++; console.log('RECORD', at, flat(mine), JSON.stringify(real)); }
+  clear();
+  const g = guess(s, K);
+  if (flat(g) !== flat(IG.guessIce(s))) { same.guess++; console.log('GUESS', at, flat(g), flat(IG.guessIce(s))); }
+  if (!g.size) return;
+  for (const k of new Set(iceOf(s).filter(x => g.has(x.c.instanceId)).map(x => x.k))) {
+    const a = routeWorst(s, k) > s.runner.grip.length, b = PR.agentDecision('runner', () => IC.iceMayFlatline(s, k));
+    if (a !== b) { same.guard++; console.log('GUARD', at, k, routeWorst(s, k), s.runner.grip.length, b); }
+  }
+  const ask = (x: any) => { clear(); const t = performance.now(); const a = AI.createAgent('runner', 'normal').chooseAction(x); return [JSON.stringify(a), performance.now() - t] as const; };
+  const [off, t0] = ask(bare);
+  const [now, t1] = ask(s);
+  same.msToday += t0; same.ms += t1;
+  const script = JSON.stringify(new Guesser(K, 'G').chooseAction(bare));
+  same.picks++;
+  same.changed += +(script !== off); same.changedReal += +(now !== off);
+  if (script !== now) { same.today++; console.log('PICK', at, 'today', off, 'script', script, 'code', now); }
+}
 let index = 0;
 const starts = (a: any, s: any) => !s.activeRun && a?.type === 'INITIATE_RUN';
 out: for (const f of files) for (const line of readFileSync(`${DIR}/${f}`, 'utf8').split('\n')) {
@@ -358,7 +390,7 @@ out: for (const f of files) for (const line of readFileSync(`${DIR}/${f}`, 'utf8
   const rows: any[] = [];
   try {
     for (const m of rec.moves) {
-      if (!s.winner && s.activePlayer === 'runner' && !s.activeRun && s.runner.clicks > 0 && s.turnNumber !== last && s.pendingPrompts.length === 0) {
+      if (!MATCH && !s.winner && s.activePlayer === 'runner' && !s.activeRun && s.runner.clicks > 0 && s.turnNumber !== last && s.pendingPrompts.length === 0) {
         last = s.turnNumber;
         count.turns++;
         clear();
@@ -383,6 +415,7 @@ out: for (const f of files) for (const line of readFileSync(`${DIR}/${f}`, 'utf8
           first = false;
         }
       }
+      if (MATCH && hash(seed, c.id, u.id) % MATCH === 0 && m.player === 'runner' && !s.winner && (K.size || s.corp.iceFromHq)) match(s, K, `${seed}|${c.id}|${u.id} t${s.turnNumber} ${s.activeRun ? `run ${s.activeRun.server}@${s.activeRun.icePosition}` : 'turn'}`);
       if (picks && m.player === 'runner' && !s.winner && K.size && guess(s, K).size) {
         const ask = (form: Form) => new Guesser(K, form).chooseAction(s);
         const [o, G, A] = (['off', 'G', 'A'] as Form[]).map(ask);
@@ -406,5 +439,6 @@ out: for (const f of files) for (const line of readFileSync(`${DIR}/${f}`, 'utf8
     if (process.env.V) console.error(e.stack?.slice(0, 500));
   }
 }
+if (MATCH) console.log('MATCH', JSON.stringify({ ...same, code: IG.iceGuessCounts }));
 emit({ stat: { ...count, unplaced } });
 console.log(JSON.stringify({ ...count, unplaced }));

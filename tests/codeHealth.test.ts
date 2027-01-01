@@ -400,6 +400,7 @@ describe('AI code health (audit guards)', () => {
       ['iceCosts.ts', 'const inner = server.ice.slice(0, run.icePosition);', `iceCreditsAhead: ${INWARD}`],
       ['iceCosts.ts', 'if (!run || run.icePosition === null) return new Set();', 'bypassesAhead: a null check'],
       ['iceCosts.ts', 'const current = state.corp.servers[run.server]?.ice[run.icePosition];', "bypassesAhead: the outward ice counts as one more encounter, the same \"to be safe\" count it makes for the ice just passed"],
+      ['iceCosts.ts', 'const at = run?.server === server ? run.icePosition : null;', 'iceMayFlatline: the ice at the position counts as still ahead, the same "to be safe" count as bypassesAhead'],
       ['runs.ts', 'const pos = run.icePosition;', "runRestWorth: `i < pos` is the ice inward; `i === pos` only with the position not empty"],
       ['cards/midnightSun.ts', "const at = run.phase === 'initiation' ? ice : run.icePosition === null ? 0 : run.icePosition + (run.phase === 'movement' || run.positionEmpty ? 0 : 1);", "Into the Depths' ice still ahead: the ice at the position counts only with the position not empty"],
       ['playout.ts', 'server.ice[run.icePosition] ? [server.ice[run.icePosition]] : []', 'rezCandidates: the legality filter after it drops the outward ice (no rez at an empty position)'],
@@ -672,8 +673,8 @@ describe('AI code health (audit guards)', () => {
   // About 18 scripts snapshot, restore and cast the agent's own fields by name
   it("keeps the Runner agent's own fields, under today's names, in today's order", async () => {
     const { HeuristicRunnerAI } = await import('../src/ai/runnerAI');
-    // walkLine: the walk's last line (runner/inRun.ts LineHolder); b1: a ranking's run-row B1 values (runnerAI.ts onBoard)
-    expect(Object.keys(new HeuristicRunnerAI())).toEqual(['side', 'freeActions', 'memory', 'planner', 'planMemory', 'walkLine', 'b1']);
+    // iceGuesses: whether a server's ice guesses last counted (iceGuess.ts GuessMemory); walkLine: the walk's last line (runner/inRun.ts LineHolder); b1: a ranking's run-row B1 values (runnerAI.ts onBoard)
+    expect(Object.keys(new HeuristicRunnerAI())).toEqual(['side', 'freeActions', 'memory', 'planner', 'planMemory', 'iceGuesses', 'walkLine', 'b1']);
   });
 
   // The files of src/ai that choose an in-run action. May only shrink

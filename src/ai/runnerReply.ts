@@ -444,7 +444,7 @@ function dealSlots(s: GameState, { ice, root, loose }: ReturnType<typeof runnerU
 }
 
 /** A copy of `state` whose Corp cards outside the identity are new objects (so a deal can recode them in place). */
-function withCorpCardCopies(state: GameState): GameState {
+export function withCorpCardCopies(state: GameState): GameState {
   const copy = <T extends object>(cards: T[]): T[] => cards.map(c => ({ ...c }));
   const corp = state.corp;
   const servers = Object.fromEntries(Object.entries(corp.servers).map(([id, sv]) => [id, { ...sv, ice: copy(sv.ice), root: copy(sv.root) }]));
