@@ -216,7 +216,7 @@ export interface GripUse extends KeptUse {
 }
 /** The program of the grip a run's step names (GripUse, WalkBoard.fromGrip). */
 export const gripCard = (state: GameState, code: string): CardInstance | undefined => state.runner.grip.find(c => c.cardCode === code);
-/** R-557 `strike`: the card of the hand that searches as it is installed (Muse), where the grip's installer may put it down in a run. */
+/** testPlan `strike`: the card of the hand that searches as it is installed (Muse), where the grip's installer may put it down in a run. */
 const handSearch = (state: GameState): CardInstance | undefined => (planOn(state, 'strike') ? state.runner.grip.find(c => CARDS[c.cardCode]?.installSearch) : undefined);
 /** What it can bring: one program of each name from the stack, the heap and the rest of the hand, itself and its like left out. */
 const searchable = (state: GameState): CardInstance[] =>

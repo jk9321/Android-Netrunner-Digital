@@ -3,10 +3,10 @@ import { maxHandSize } from '../core/engine/cardEffects';
 import { hiddenFromRunner } from '../core/engine/helpers';
 import { CARDS } from './cards';
 import { certainHit } from './damageClock';
-import { changesIce, keptUse } from './keptInstall';
+import { installableRunnerCards } from '../core/scripts/effects';
+import { changesIce } from './keptInstall';
 import { nextTurnClicks } from './nextTurnMoney';
-import { K } from './params';
-import { type Anchor, P, pricing } from './pricing';
+import { type Anchor, pricing } from './pricing';
 import { discardQuestion, simulate } from './promptOutcome';
 import { planDeck, planOn } from './testPlan';
 import { sideCards } from './valueModel';
@@ -53,10 +53,7 @@ const applies = (state: GameState): boolean => pricing().rootSide === 'runner' &
 /** Whether `action` installs a program that waits for a turn that uses it (the ranking leaves it out). */
 export function landsTooSoon(state: GameState, action: GameAction, memory: RunnerMemory | undefined): boolean {
   if (!applies(state)) return false;
-  if (planOn(state, 'use') && searchPlay(state, action)) {
-    useWhy.spared = spared(state, action);
-    return !useWhy.spared && !searchUsed(state, action, memory);
-  }
+  if (planOn(state, 'use') && searchPlay(state, action)) return !spared(state, action) && !searchUsed(state, action, memory);
   if (action.type !== 'INSTALL_CARD') return false;
   const card = state.runner.grip.find(c => c.instanceId === action.cardInstanceId);
   if (!card || !landing(card)) return false;
@@ -66,7 +63,7 @@ export function landsTooSoon(state: GameState, action: GameAction, memory: Runne
   return !!after && !activePrompt(after) && landed(state, after).some(c => !usedByRun(after, c, memory));
 }
 
-/* R-557, piece 1 (testPlan `use`): a search card needs a use. */
+/* The plan's `use` (testPlan.ts): a search card needs a use. */
 
 const keptFrom = (c: CardInstance) => CARDS[c.cardCode]?.runFacts?.keptInstall?.from;
 const fetcher = (c: CardInstance): boolean => keptFrom(c) === 'stack' || keptFrom(c) === 'heap';
@@ -84,13 +81,9 @@ planDeck.is = state => {
   return is;
 };
 
-/** The search card `action` plays outside a run: one installed from the hand, or an installed one used. */
-function searchPlay(state: GameState, action: GameAction): CardInstance | undefined {
-  const { grip, rig } = state.runner;
-  if (action.type === 'INSTALL_CARD') return grip.find(c => c.instanceId === action.cardInstanceId && (searcher(c) || (useForm.down && fetcher(c))));
-  if (action.type === 'USE_ABILITY' && useForm.down) return [...rig.programs, ...rig.hardware].find(c => c.instanceId === action.cardInstanceId && fetcher(c));
-  return undefined;
-}
+/** The search card of the hand (Muse) that `action` installs. */
+const searchPlay = (state: GameState, action: GameAction): CardInstance | undefined =>
+  action.type === 'INSTALL_CARD' ? state.runner.grip.find(c => c.instanceId === action.cardInstanceId && searcher(c)) : undefined;
 
 /** A card of the hand that waiting would lose: to the discard at the end of the turn, or to a hit the Corp can surely deal that the hand survives without the card. */
 function spared(state: GameState, action: GameAction): boolean {
@@ -137,33 +130,17 @@ const worthOf = (s: GameState, server: string, memory: RunnerMemory | undefined)
 /** The same board on the Runner's next turn: its clicks, today's credits. */
 const nextTurnOf = (s: GameState): GameState => ({ ...s, turnFlags: {}, runsThisTurn: [], runner: { ...s.runner, clicks: nextTurnClicks(s, 'runner') } });
 
-/** R-557 step 0 only: the forms of "used by a run" counted side by side. `best`: only the best server's run counts. `down`: Self-modifying Code and Simulchip need a use to be put on the table, not only to be used. `fund`: clicks for credits before the run count, each at a click's price. */
-export const useForm = { best: false, fund: false, down: false };
-/** Why the last question said no (step 0's count). */
-export const useWhy: { last: string; spared?: boolean } = { last: '' };
 /**
  * Whether a run on `board`, this turn or (`later`) on the next with today's credits, at one of the servers `at`, gains
  * something and is worth more than on the board `without` the cards asked about.
  */
 function opensRun(board: GameState, without: GameState, at: (server: string) => boolean, memory: RunnerMemory | undefined, later: boolean): boolean {
-  const paid = (s: GameState, k: number): GameState => (k ? { ...s, runner: { ...s.runner, clicks: s.runner.clicks - k, credits: s.runner.credits + k } } : s);
   const on = (b: GameState, w: GameState): boolean => {
     if (b.runner.clicks <= 0) return false;
-    const servers = runnable(b);
-    const mine = servers.filter(at);
-    if (!mine.length) return false;
-    for (let k = 0; k < (useForm.fund ? b.runner.clicks : 1); k++) {
-      const cost = k * P(K.click);
-      const [bk, wk] = [paid(b, k), paid(w, k)];
-      const best = mine.map(id => ({ id, worth: worthOf(bk, id, memory) - cost })).sort((x, y) => y.worth - x.worth);
-      useWhy.last = best[0].worth <= 0 ? 'run not worth making' : 'no better than without';
-      const ok = best.filter(r => r.worth > 0 && r.worth > worthOf(wk, r.id, memory) - cost);
-      if (!ok.length) continue;
-      // The other servers meet no ice the cards change, so they are read without them, once for all the answers
-      if (!useForm.best || (ok[0] === best[0] && servers.every(id => at(id) || worthOf(w, id, memory) <= ok[0].worth))) return true;
-      useWhy.last = 'another server is better';
-    }
-    return false;
+    return runnable(b).some(id => {
+      const worth = at(id) ? worthOf(b, id, memory) : 0;
+      return worth > 0 && worth > worthOf(w, id, memory);
+    });
   };
   // Next turn's question holds this turn's too: the same board and credits, with a whole turn's clicks
   return later ? on(nextTurnOf(board), nextTurnOf(without)) : on(board, without);
@@ -180,7 +157,7 @@ function bringsUse(board: GameState, card: CardInstance, memory: RunnerMemory | 
   const seen = seenIce(board, memory);
   // The cheap question first: a server with seen ice the program is on, or breaks
   const at = (server: string) => seen(server).some(i => (card.hostedOnId === i.instanceId || !hasKeyword(card, 'trojan')) && changesIce(board, i, card));
-  if (!Object.keys(board.corp.servers).some(at)) return (useWhy.last ||= 'no seen ice for it'), false;
+  if (!Object.keys(board.corp.servers).some(at)) return false;
   return opensRun(board, withoutCards(board, [card]), at, memory, !landing(card));
 }
 
@@ -213,7 +190,7 @@ function someEnd(state: GameState, memory: RunnerMemory | undefined, found: (end
     if (!prompt) return found(s);
     if (prompt.side !== 'runner' || depth >= 5) return false;
     return [...plainAnswers(s).values()].some(a => {
-      if (idle(s, a)) return (useWhy.last ||= 'no seen ice for it'), false;
+      if (idle(s, a)) return false;
       const after = simulate(s, a);
       if (!after) return false;
       const key = `${activePrompt(after)?.kind}|${boardKey(after)}`;
@@ -233,25 +210,50 @@ const endUsed = (before: GameState, memory: RunnerMemory | undefined) => (end: G
 
 /** Whether the search card `action` plays has a use. */
 function searchUsed(state: GameState, action: GameAction, memory: RunnerMemory | undefined): boolean {
-  const card = searchPlay(state, action)!;
-  return once(`use|${useForm.best}${useForm.fund}|${action.type}|${card.cardCode}|${boardKey(state)}`, () => {
+  return once(`use|${searchPlay(state, action)!.cardCode}|${boardKey(state)}`, () => {
     const after = simulate(state, action);
-    if (!after) return false;
-    if (action.type === 'USE_ABILITY' || searcher(card)) return someEnd(after, memory, endUsed(state, memory));
-    // Self-modifying Code, Simulchip put on the table: a run whose line fetches with it at a rezzed ice
-    const down = [...after.runner.rig.programs, ...after.runner.rig.hardware].find(c => c.instanceId === card.instanceId);
-    if (!down || activePrompt(after)) return false;
-    const at = (server: string) => after.corp.servers[server].ice.some(i => i.isRezzed && !!keptUse(after, i, down));
-    return Object.keys(after.corp.servers).some(at) && opensRun(after, withoutCards(after, [down]), at, memory, true);
+    return !!after && someEnd(after, memory, endUsed(state, memory));
   });
+}
+
+/**
+ * The discard to hand size of an identity that installs a discarded card (CardAI `discardInstall`): a search card without a
+ * use isn't discarded and installed while the hand holds another program or hardware it could install. Its question is the
+ * click's, on the Runner's next turn.
+ */
+function idleDiscards(state: GameState, memory: RunnerMemory | undefined): ((a: GameAction) => boolean) | undefined {
+  const prompt = activePrompt(state);
+  if (!CARDS[state.runner.identity.cardCode]?.discardInstall || !prompt) return undefined;
+  const free = (c: CardInstance): boolean => ['program', 'hardware'].includes(getCardDefinition(c.cardCode).type_code) && !searcher(c);
+  const idle = (on: GameState, c: CardInstance): boolean => {
+    const open: GameState = { ...nextTurnOf(on), pendingPrompts: [], turnStep: null };
+    return !searchUsed(open, { type: 'INSTALL_CARD', player: 'runner', cardInstanceId: c.instanceId }, memory);
+  };
+  if (prompt.kind === 'discard') {
+    const { grip, heap } = state.runner;
+    const held = grip.filter(searcher);
+    const open = held.length > 0 && grip.some(c => free(c) && installableRunnerCards({ ...state, runner: { ...state.runner, grip: grip.filter(g => g !== c), heap: [...heap, c] } }, [c]).length > 0);
+    if (!open || !idle(state, held[0])) return undefined;
+    return a => a.type !== 'RESOLVE_PROMPT' || a.choice.kind !== 'discard' || !a.choice.cardInstanceIds.some(id => held.some(c => c.instanceId === id));
+  }
+  if (prompt.kind !== 'effect_cards' || !discardQuestion(state, 'runner')) return undefined;
+  const among = prompt.candidateIds.flatMap(id => state.runner.heap.find(c => c.instanceId === id) ?? []);
+  const muse = among.find(searcher);
+  if (!muse || !among.some(free)) return undefined;
+  const back: GameState = { ...state, runner: { ...state.runner, grip: [...state.runner.grip, muse], heap: state.runner.heap.filter(c => c !== muse) } };
+  if (!idle(back, muse)) return undefined;
+  return a => a.type !== 'RESOLVE_PROMPT' || a.choice.kind !== 'effect_cards' || !a.choice.cardInstanceIds.some(id => among.some(c => c.instanceId === id && searcher(c)));
 }
 
 /** The answers to a Runner's search that fetch no program too soon, as a filter for the generic answer; undefined where none does. */
 export function landingAnswers(state: GameState, memory: RunnerMemory | undefined): ((a: GameAction) => boolean) | undefined {
   const prompt = activePrompt(state);
   if (prompt?.side !== 'runner' || !applies(state)) return undefined;
-  const asks = 'source' in prompt ? CARDS[prompt.source.cardCode] : undefined;
-  if ((asks?.installSearch || (useForm.down && asks?.runFacts?.keptInstall)) && planOn(state, 'use')) return usedAnswers(state, memory);
+  if (planOn(state, 'use')) {
+    if ('source' in prompt && CARDS[prompt.source.cardCode]?.installSearch) return usedAnswers(state, memory);
+    const idle = idleDiscards(state, memory);
+    if (idle) return idle;
+  }
   if (prompt.kind !== 'effect_cards') return undefined;
   if (discardQuestion(state, 'runner') && getCardDefinition(prompt.source.cardCode).type_code === 'identity') return undefined;
   const held = new Set([...state.runner.grip, ...state.runner.stack, ...state.runner.heap].filter(landing).map(c => c.instanceId));

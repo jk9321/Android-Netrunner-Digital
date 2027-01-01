@@ -1,0 +1,127 @@
+/**
+ * R-557: the search-card deck plan against the 12 open Corp lists, several games a deal. Arms:
+ *   base   today's Runner (src/ as it is, every switch off)
+ *   ctrl   the same from a second copy of the tree, for time (RULE-SCRIPT-RULES)
+ *   mid    Umbrella: strike; Emerald: use + fetch (Magdalene's discard is part of use)
+ *   whole  use, fetch, strike, hold
+ * Every arm but base plays on its own copy of src/, made here, so no cache or switch is shared. The Corp is base's in every arm.
+ * One JSON line a deal. Measurement only.
+ *   ARGS="deck=umbrella from=86000000 per=120" SHARD=0/256 bun scripts/r557/arms.ts     n=<deals>, only=base,mid,whole, moves=1
+ *   turns=1 (with base and whole): in each deal's base game, the first two Runner turns the whole plan plays another way are
+ *     played 4 times by each, R&D, HQ and the stack reordered, through the Corp's next turn to the Runner's next turn start.
+ *   deck=others only=beta,base,whole beta=<sha>: the open Runner lists the plan is not for; every arm must play beta's game.
+ */
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { execSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+
+const arg = (k: string, d: string): string => (process.env.ARGS ?? '').match(new RegExp(`(?:^|\\s)${k}=(\\S+)`))?.[1] ?? d;
+const [k, of] = (process.env.SHARD ?? '0/1').split('/').map(Number);
+const deckId = { umbrella: 'std-umbrella-supremacy', emerald: 'std-the-emerald-tablet' }[arg('deck', 'umbrella')] ?? arg('deck', 'umbrella');
+const from = Number(arg('from', '86000000')), per = Number(arg('per', '120')), n = Number(arg('n', String(12 * per))), some = arg('only', 'base,mid,whole').split(',');
+const ON: Record<string, string[]> = { base: [], ctrl: [], mid: deckId === 'std-umbrella-supremacy' ? ['strike'] : ['use', 'fetch'], whole: ['use', 'fetch', 'strike', 'hold'], beta: [] };
+
+const root = process.cwd();
+/** A copy of src/ for one arm, made once even with several processes on one machine. */
+const copyOf = (arm: string): string => {
+  const at = `src-${arm}`, to = join(root, at);
+  if (!existsSync(to)) {
+    const own = `${to}.${process.pid}`;
+    if (arm === 'beta') {
+      const sha = arg('beta', '');
+      if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('beta=<full sha> is missing');
+      try { execSync(`git cat-file -e ${sha}`); } catch { execSync(`git fetch --depth=1 origin ${sha}`); }
+      mkdirSync(own, { recursive: true });
+      execSync(`git archive ${sha} src | tar -x --strip-components=1 -C ${own}`);
+    } else cpSync(join(root, 'src'), own, { recursive: true });
+    try { renameSync(own, to); } catch { rmSync(own, { recursive: true, force: true }); }
+  }
+  return at;
+};
+// In this order: the engine's index first (its modules register with each other as they load)
+const load = async (at: string): Promise<any> => {
+  const got: any = {};
+  for (const [name, m] of Object.entries({ core: 'core/index', ai: 'ai/index', playout: 'ai/playout', decks: 'data/decks', pool: 'data/testDecks/standardPool', plan: 'ai/testPlan', hold: 'ai/hold', legal: 'core/engine/legalActions', rng: 'core/rng' })) if (at !== 'src-beta' || (name !== 'plan' && name !== 'hold')) got[name] = await import(join(root, at, `${m}.ts`));
+  return got;
+};
+const B = await load('src');
+const T: Record<string, any> = { base: B };
+for (const a of some) if (a !== 'base') T[a] = await load(copyOf(a));
+const HELD = ['std-a-perfect-flag', 'std-nobody-has-to-drown', 'std-twink-by-the-pool'];
+const corps = B.pool.STANDARD_POOL_DECKS.filter((d: any) => d.side === 'corp' && !HELD.includes(d.id)), open = B.pool.STANDARD_POOL_DECKS.filter((d: any) => d.side === 'runner' && !['std-umbrella-supremacy', 'std-the-emerald-tablet', 'std-khusyum', 'std-up-in-arms', 'std-goodstuff-muslihat', 'std-blue-tsunami'].includes(d.id));
+const deckOf = (x: number): any => (deckId === 'others' ? open[x % open.length] : B.pool.STANDARD_POOL_DECKS.find((d: any) => d.id === deckId));
+
+/** An arm's Runner, its pieces on while it decides. The state is copied: what is legal is cached by state. */
+export function runnerOf(arm: string, t: any): any {
+  const a = t.ai.createAgent('runner', 'normal'), st = { turnsHeld: 0 };
+  if (!ON[arm].length) return { side: 'runner', agent: a, st, chooseOffTurn: (s: any) => a.chooseOffTurn(s), chooseAction: (s: any) => a.chooseAction(s) };
+  const held = ON[arm].includes('hold');
+  const on = <X>(what: () => X): X => {
+    for (const p of ON[arm]) t.plan.testPlan[p] = true;
+    if (held) t.legal.ruledOut.is = t.hold.barred;
+    try { return what(); } finally { for (const p of ON[arm]) t.plan.testPlan[p] = false; t.legal.ruledOut.is = undefined; }
+  };
+  t.hold.hold.turns = new Set();
+  return { side: 'runner', agent: a, get st() { return { turnsHeld: t.hold.hold.turns.size }; }, chooseOffTurn: (s: any) => on(() => a.chooseOffTurn({ ...s })), chooseAction: (s: any) => on(() => a.chooseAction({ ...s })) };
+}
+
+interface Start { s: any; known: Map<string, any> }
+/** The turn from `at` by one arm; with `on`, through the Corp's turn to the Runner's next. `go`: which reorder of the cards nobody sees (0: as they lie). */
+function turnOf(arm: string, at: Start, go: number, on: boolean): any {
+  const C = B.core, s: any = structuredClone(at.s), agent = runnerOf(arm, T[arm]);
+  if (go) {
+    const rng = B.rng.createRng(s.rng.seed + 7919 * go), marked = new Set([...(s.corp.rdKnownToRunner ?? []), ...(s.corp.rdKnownToCorp ?? [])].map((e: any) => e.id ?? e));
+    const loose = s.corp.rd.flatMap((c: any, i: number) => (marked.has(c.instanceId) ? [] : [i])), cards = B.rng.shuffleInPlace(rng, loose.map((i: number) => s.corp.rd[i]));
+    loose.forEach((i: number, j: number) => (s.corp.rd[i] = cards[j]));
+    B.rng.shuffleInPlace(rng, s.corp.hq); B.rng.shuffleInPlace(rng, s.runner.stack);
+    s.rng = rng; s.id += `-r${go}`;
+  }
+  agent.agent.memory = new Map(at.known);
+  const g = new B.playout.GameRunner(s, { corp: B.ai.createAgent('corp', 'normal'), runner: agent }), t = s.turnNumber, did: string[] = [], name = (x: any, id: any): string => { const c = typeof id === 'string' && C.findCardAnywhere(x, id); return c ? C.cardDef(c).title : String(id ?? ''); };
+  let end: any = null;
+  for (let i = 0; i < 3000 && !g.state.winner; i++) {
+    const b: any = g.state;
+    if (b.activePlayer === 'corp' && !end) { end = { hand: b.runner.grip.length, tags: b.runner.tags, cr: b.runner.credits, rp: b.runner.score }; if (!on) break; }
+    if (b.activePlayer === 'runner' && b.turnNumber !== t) break;
+    if (!g.step()) break;
+    const m: any = g.last;
+    if (!['CONTINUE_RUN', 'PASS'].includes(m.type)) did.push(`${m.player === 'corp' ? 'C:' : ''}${m.type} ${m.cardInstanceId ? name(b, m.cardInstanceId) : m.targetServerId ?? (m.choice?.cardInstanceIds?.map((z: any) => name(b, z)).join('+') ?? name(b, m.choice?.optionId))}`);
+  }
+  return { dead: /flatline/i.test((g.state as any).winReason ?? '') ? 1 : 0, rp: (g.state as any).runner.score - at.s.runner.score, cp: (g.state as any).corp.score - at.s.corp.score, end, did };
+}
+/** The first two turns of a base game the whole plan plays another way, each played 4 times by both. */
+function changedTurns(starts: Start[]): any[] {
+  const out: any[] = [];
+  for (const at of starts) {
+    if (out.length === 2) break;
+    const b = turnOf('base', at, 0, false), w = turnOf('whole', at, 0, false);
+    if (JSON.stringify(b.did) === JSON.stringify(w.did)) continue;
+    const tries = [1, 2, 3, 4].map(go => ({ base: turnOf('base', at, go, true), whole: turnOf('whole', at, go, true) }));
+    out.push({ t: at.s.turnNumber, cr: at.s.runner.credits, tags: at.s.runner.tags, hand: at.s.runner.grip.map((c: any) => B.core.cardDef(c).title), as: { base: b.did, whole: w.did }, tries });
+  }
+  return out;
+}
+
+function play(arm: string, seed: number, corp: any, deck: any, starts?: Start[]): any {
+  const t = T[arm], C = B.core, agent = runnerOf(arm, t), ms = { runner: 0, max: 0 };
+  const timed = (w: () => any): any => { const t0 = performance.now(), x = w(), d = performance.now() - t0; ms.runner += d; ms.max = Math.max(ms.max, d); return x; };
+  const t0 = performance.now();
+  const g = new B.playout.GameRunner({ ...C.createInitialGameState(B.decks.deckGameSetup(seed, corp, deck)), stops: { corp: 'ai', runner: 'ai' } }, { corp: B.ai.createAgent('corp', 'normal'), runner: { side: 'runner', chooseOffTurn: (s: any) => timed(() => agent.chooseOffTurn(s)), chooseAction: (s: any) => timed(() => agent.chooseAction(s)) } });
+  const moves: any[] = [];
+  let turn = -1;
+  for (let i = 0; i < 20000 && !g.state.winner; i++) {
+    const b: any = g.state;
+    if (starts && b.activePlayer === 'runner' && b.turnNumber !== turn && !b.activeRun && !C.activePrompt(b) && b.runner.clicks > 0) { turn = b.turnNumber; agent.agent.observe(b); starts.push({ s: b, known: new Map(agent.agent.memory) }); }
+    if (!g.step()) break;
+    moves.push(g.last);
+  }
+  const s: any = g.state, search = (c: any): boolean => ['Muse', 'Self-modifying Code', 'Simulchip'].includes(C.cardDef(c).title);
+  return { win: s.winner === 'runner' ? 1 : 0, dead: /flatline/i.test(s.winReason ?? '') ? 1 : 0, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, hand: s.runner.grip.filter(search).map((c: any) => C.cardDef(c).title), ...agent.st, ms: Math.round(performance.now() - t0), rms: Math.round(ms.runner), max: Math.round(ms.max), moves };
+}
+for (let x = k; x < n; x += of) {
+  const seed = from + x, corp = corps[x % corps.length], deck = deckOf(x), got: any = {}, starts: Start[] = [];
+  for (let i = 0; i < some.length; i++) { const a = some[(x + i) % some.length]; got[a] = play(a, seed, corp, deck, a === 'base' && arg('turns', '') ? starts : undefined); }
+  const base = got.base && JSON.stringify(got.base.moves), keep = !!arg('moves', '');
+  console.log(JSON.stringify({ seed, corp: corp.id, deck: deck.id, ...(starts.length ? { turns: changedTurns(starts) } : {}), ...Object.fromEntries(some.map(a => [a, { ...got[a], ...(base ? { same: JSON.stringify(got[a].moves) === base } : {}), moves: keep ? got[a].moves : undefined }])) }));
+}

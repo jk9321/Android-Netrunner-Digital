@@ -18,6 +18,7 @@
  * The line: after the search, a second pass with the line kept (the traversal's `step` hook, off in the search),
  * which names each step of the best line and its end board; its value equals the search's (a test).
  */
+import { heldView } from '../hold';
 import { GameState } from '../../core';
 import { pendingAbilitySources } from '../../core/engine/triggers';
 import { RunFlag, runFlagOf } from '../../core/engine/flags';
@@ -294,7 +295,8 @@ function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number
  * The Runner's question to the walk: one run on `server` from the Runner's view `state` (its dealt view), with the run's
  * options (RunOptions, the run card's facts). The best line's worth, whether it breaches, the line and its end board.
  */
-export function runLine(state: GameState, server: string, options: RunOptions = {}, opts: LineOptions = {}): Asked {
+export function runLine(asked: GameState, server: string, options: RunOptions = {}, opts: LineOptions = {}): Asked {
+  const state = heldView(asked, server);
   // Window of Opportunity, planning: a rezzed ice is derezzed as the run begins, so the walk is asked once per
   // candidate with that ice derezzed (known to the Runner, 1.12.5: priced outside as a known unrezzed ice, today's
   // policy, V8), and with none; the best of them. In the run the derez is its prompt's (reader 3); at a run-begin prompt

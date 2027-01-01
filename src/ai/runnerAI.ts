@@ -22,6 +22,7 @@ import type { LineHolder } from './runner/inRun';
 import { heldStealAnswer, stealLines, turnOf } from './runner/stealLine';
 import { searchAnswer } from './runner/searchLine';
 import { type GuessMemory, guessedIceBoard, iceGuessCounts } from './iceGuess';
+import { barred } from './hold';
 import { landsTooSoon } from './landingTurn';
 // The Runner's walk readers for prompts.ts and the card entries (runnerPorts.ts), filled as runner/ports.ts loads
 import './runner/ports';
@@ -237,7 +238,7 @@ export class HeuristicRunnerAI implements Agent {
       // the runs' worth and the free-action cut; scoreMain is handed the view alone. The raw state left here reads
       // only the Runner's own cards
       const before = evaluate(view, 'runner');
-      const actions = [...legal, ...makeRoomInstalls(view)].filter(a => !landsTooSoon(view, a, this.memory));
+      const actions = [...legal, ...makeRoomInstalls(view).filter(a => !barred(view, a))].filter(a => !landsTooSoon(view, a, this.memory));
       // A move's score is scoreMain's alone (REMOVE_TAG's flat is the debt plan.runnerDebts.tag there)
       const scored = (action: GameAction) => ({ action, score: this.scoreMain(view, action, before) });
       // Reader 1: the runs asked once each, after the other actions. A draw is the board's difference like any move

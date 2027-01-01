@@ -756,6 +756,7 @@ function greedyDiscard(
   at: ChainAt
 ): GameAction {
   const answer = (ids: string[]): GameAction => ({ ...base, choice: { kind: 'discard', cardInstanceIds: ids } });
+  const waits = side === 'runner' && planOn(state, 'use') ? runnerPorts.landingAnswers(state, memory) : undefined;
   const ids = hand(state, side).map(c => c.instanceId);
   let chosen: string[] = [];
   while (chosen.length < prompt.count) {
@@ -765,10 +766,12 @@ function greedyDiscard(
     // Jeff's Archives rule (archivesRuleAnswers): the Corp discards an agenda only once no other card is left to discard
     const agenda = (id: string) => cardDef(findCardAnywhere(state, id)!).type_code === 'agenda';
     const spare = side === 'corp' && ids.some(id => !chosen.includes(id) && !agenda(id));
-    let bestId = ids.find(id => !chosen.includes(id) && !(spare && agenda(id)))!;
+    const open = ids.filter(id => !chosen.includes(id) && !(spare && agenda(id)));
+    const left = waits ? open.filter(id => waits(answer([id]))) : open;
+    const from = left.length ? left : open;
+    let bestId = from[0];
     let bestScore = -Infinity;
-    for (const id of ids) {
-      if (chosen.includes(id) || (spare && agenda(id))) continue;
+    for (const id of from) {
       const a = answer([...chosen, id]);
       const after = simulate(board, a);
       const score = after ? scoreAnswer(board, step, a, after, side, memory, at) : -Infinity;

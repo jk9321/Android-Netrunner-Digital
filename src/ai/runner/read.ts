@@ -1,3 +1,4 @@
+import { heldCounter } from '../hold';
 import type { CardInstance, GameState } from '../../core';
 import type { CounterType } from '../cards';
 import { counters } from '../../core/engine/cardEffects';
@@ -238,7 +239,7 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
       if (i < 0) return c;
       const tokens = { ...c.tokens };
       if (tokens.virus !== undefined || e.virus[i]) tokens.virus = e.virus[i];
-      if (tokens.power !== undefined || e.power[i]) tokens.power = e.power[i];
+      if (!heldCounter(state, server, c) && (tokens.power !== undefined || e.power[i])) tokens.power = e.power[i];
       const placed = earned.get(c.instanceId);
       if (placed) tokens[placed] = (tokens[placed] ?? 0) + p.trashes;
       return { ...c, tokens };
