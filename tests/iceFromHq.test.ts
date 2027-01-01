@@ -1,12 +1,19 @@
-import { describe, expect, it } from 'vitest';
-import { createCardInstance, executeAction, GameState } from '../src/core';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createAgent } from '../src/ai';
+import { createCardInstance, executeAction, GameState, isLegalAction } from '../src/core';
 import { certainInHand, revealInHand } from '../src/core/engine/helpers';
 import { updateKnowledge } from '../src/core/engine/rdKnowledge';
 import { newViewIds, viewFor } from '../src/core/view';
+import { TableCore } from '../src/core/table';
+import { DECKS } from '../src/data/decks';
+import { buildReport } from '../src/ui/bugReport';
+import { type GameConfig, loadSavedGame, saveGame } from '../src/ui/savedGame';
 import { giveCard, newGame } from './helpers';
 
 // R-550: what the Runner surely knew of HQ as an ice went down. Which place a card came from and the size of HQ are open
-// (rules 4.6.6a, 4.3.4, 10.2.3a), a card seen in HQ stays known (10.2.2b), and which card left is not (1.12.3).
+// (rules 10.2.3a, 4.3.4), a card seen in HQ stays known (10.2.2b), and which card left is not (1.12.3).
 const WALL = '30074'; // an ice
 const TOWER = '30073'; // another ice
 const AGENDA = '30070'; // Superconducting Hub
@@ -106,7 +113,7 @@ describe('R-550: corp.iceFromHq', () => {
     expect(t.corp.iceFromHq![tower]).toEqual({ unknown: 2, sure: [[TOWER, 1]] });
   });
 
-  it('the entry goes when the ice is rezzed, or leaves play (1.12.3)', () => {
+  it('the entry goes when the ice is rezzed, or leaves play (1.12.1)', () => {
     const [s, [wall]] = board([WALL, TOWER, AGENDA], [0]);
     const down = install(s, wall);
     const rezzed = structuredClone(down);
@@ -122,5 +129,36 @@ describe('R-550: corp.iceFromHq', () => {
     const down = install(s, wall);
     expect(JSON.parse(JSON.stringify(down)).corp.iceFromHq).toEqual(down.corp.iceFromHq);
     for (const side of ['corp', 'runner'] as const) expect(JSON.stringify(viewFor(down, side, newViewIds(), 'g').view)).not.toContain('iceFromHq');
+  });
+});
+
+describe('R-550: games from before corp.iceFromHq', () => {
+  const config: GameConfig = { seed: 1, corpDeck: DECKS.find(d => d.side === 'corp')!, runnerDeck: DECKS.find(d => d.side === 'runner')!, ai: 'runner', difficulty: 'normal' };
+  const table = { runSerial: 0, passedRezWindows: [], hotseatSide: 'corp' as const, accessed: { corp: [], runner: [], both: [] }, ids: { corp: newViewIds(), runner: newViewIds() } };
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('an old save without corp.iceFromHq loads and plays on, and keeps the record from there', () => {
+    const store = new Map<string, string>();
+    vi.stubGlobal('window', { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) } });
+    const [s, [wall, tower]] = board([WALL, WALL, TOWER, AGENDA], [0, 1]);
+    const old = structuredClone(install(s, wall));
+    delete old.corp.iceFromHq;
+    expect(saveGame({ config, state: old, table })).toBe(true);
+    const core = new TableCore(loadSavedGame()!.state, 'g');
+    expect(core.state).toEqual(JSON.parse(JSON.stringify(old)));
+    const step = core.step({ type: 'INSTALL_CARD', player: 'corp', cardInstanceId: tower, targetServerId: 'rd' }, false);
+    if (step?.kind !== 'move') throw new Error('not a move');
+    expect(Object.keys(step.next.corp.iceFromHq!)).toEqual([tower]); // the ice from before the save stays unknown
+  });
+
+  it('an old bug report without corp.iceFromHq loads, and the Runner plays on from it', async () => {
+    const report = JSON.parse(readFileSync(new URL('./fixtures/bug-report-17-fermenters.json', import.meta.url), 'utf8')) as GameState;
+    expect('iceFromHq' in report.corp).toBe(false);
+    const { game } = await buildReport({ description: 'An old report, sent again', screen: 'game', game: { config, state: report } });
+    const snapshot = JSON.parse(gunzipSync(Buffer.from(game!.snapshot!, 'base64')).toString('utf8')) as { state: GameState };
+    const { state } = new TableCore(snapshot.state, 'g');
+    const pick = createAgent('runner').chooseAction(state)!;
+    expect(isLegalAction(state, pick)).toBe(true);
+    expect(executeAction(state, pick).corp.iceFromHq).toBeUndefined();
   });
 });

@@ -11,7 +11,7 @@ import { asRezzed } from './subroutineCosts';
 
 /**
  * The deciding Runner's guess at facedown ice from the cards it saw in HQ before the ice went down (corp.iceFromHq, the
- * engine's record: what the Runner surely knew of HQ then; rules 4.6.6a, 10.2.2b, 1.12.3).
+ * engine's record: what the Runner surely knew of HQ then; rules 10.2.3a, 10.2.2b, 1.12.3).
  *
  * The one owner of the guess. It is put on a copy of the board, and the Runner's whole decision is asked there (runnerAI.ts),
  * so no price of ice has a second reading. A guess counts only as good news: where the run it makes cheaper is worth more

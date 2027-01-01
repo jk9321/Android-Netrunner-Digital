@@ -818,7 +818,7 @@ export function updateHandKnowledge(prev: GameState, state: GameState, walk: RdW
  * Keeps `corp.iceFromHq` by one diff after each action, once both lists of HQ cards are up to date: a facedown ice that
  * came from HQ in the action gets what the Runner surely knew of HQ in `prev` (certainInHand), where that holds an ice, and
  * the cards it couldn't name there, those that came to HQ in the same action among them. The Runner sees a card go from HQ
- * to a server and not which (rules 4.6.6a, 1.12.3), so an ice drawn and installed in one action is treated the same. Two ice
+ * to a server and not which (rules 10.2.3a, 1.12.3), so an ice drawn and installed in one action is treated the same. Two ice
  * installed in one action each get the whole entry, so both may name the one copy seen.
  * The entry stays while that card stays a facedown ice the Runner doesn't know; rezzed, exposed or out of play, it goes.
  * Where a code's sure count in HQ rises by more than the cards that came to HQ in the action, so many of its copies were

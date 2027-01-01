@@ -297,7 +297,7 @@ export const ELEVATION: Record<string, CardAI> = {
   // Illumination
   '35025': { takesFromRd: true, synergy: { gives: { runs: 1, rd: 1, install: 1 } } },
   // Ritual
-  '35026': { gainOnly: true, takesFromRd: true, synergy: { gives: { draw: 1 } } },
+  '35026': { gainOnly: true, drawsPerClick: true, takesFromRd: true, synergy: { gives: { draw: 1 } } },
   // GAMEDRAGON™ Pro
   '35027': {
     synergy: { wants: { breakers: 1 } },

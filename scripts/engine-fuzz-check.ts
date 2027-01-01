@@ -387,11 +387,11 @@ export function checkInvariants(state: GameState, prev: GameState | null, ids: S
     check(!!c && getCardDefinition(c.cardCode).type_code === 'upgrade', 'runner-root-upgrade-known', '3.2.1, 3.3.1, 4.6.6e, 1.12.3', () => `the Runner knows ${id} is an upgrade: ${c ? getCardDefinition(c.cardCode).type_code : 'not in a root'}`);
   }
 
-  // What the Runner knew of HQ as an ice went down: kept only for a facedown ice it doesn't know, naming ice (4.6.6a, 1.12.3)
+  // What the Runner knew of HQ as an ice went down: kept only for a facedown ice it doesn't know, naming ice (10.2.3a, 1.12.3)
   const iceIds = new Set(Object.values(state.corp.servers).flatMap(sv => sv.ice.filter(hiddenFromRunner).map(c => c.instanceId)));
   for (const [id, e] of Object.entries(state.corp.iceFromHq ?? {})) {
-    check(iceIds.has(id), 'runner-ice-from-hq', '4.6.6a, 1.12.3', () => `an entry for ${id}, which is no facedown ice the Runner doesn't know`);
-    check(e.sure.length > 0 && e.sure.every(([code, n]) => n > 0 && getCardDefinition(code).type_code === 'ice'), 'runner-ice-from-hq', '4.6.6a, 10.2.2b', () => `the entry for ${id} names ${JSON.stringify(e.sure)}`);
+    check(iceIds.has(id), 'runner-ice-from-hq', '1.12.1, 1.12.3', () => `an entry for ${id}, which is no facedown ice the Runner doesn't know`);
+    check(e.sure.length > 0 && e.sure.every(([code, n]) => n > 0 && getCardDefinition(code).type_code === 'ice'), 'runner-ice-from-hq', '10.2.3a, 10.2.2b', () => `the entry for ${id} names ${JSON.stringify(e.sure)}`);
   }
 
   // --- Turn number never goes back ---
