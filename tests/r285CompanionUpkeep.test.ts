@@ -3,11 +3,14 @@
  * Runner's turn begins; when that turn ends with 3 or more hosted, the Runner pays 1 credit (Fueno), takes 1 tag (Taka)
  * or trashes a random grip card (Maemi), or trashes the card; Poemu trashes an installed card (card text; a conditional
  * ability, comprehensive rules 9.6). Their worth counts the turns of income until that upkeep, not every turn left; the
- * hosted credits keep their own worth, so spending them brings the income back.
+ * hosted credits keep their own worth, so spending them brings the income back. Poemu is spent as it pays, so
+ * its upkeep comes due only when the unspent part has piled up to 3 (turnsToDue).
  */
 import { describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
-import { runnerEffect } from '../src/ai/effectValues';
+import { COMPANION_SPEND, runnerEffect, turnsToDue } from '../src/ai/effectValues';
+import { counterWorth } from '../src/ai/counterValues';
+import { perTurn, turnsLeft } from '../src/ai/valueModel';
 import { type CardInstance, type GameState, activePrompt, executeAction } from '../src/core';
 import { addCounters, counters } from '../src/core/engine/cardEffects';
 import { newGame, runnerInstall, startRunnerTurn } from './helpers';
@@ -46,6 +49,26 @@ describe('R-285: a companion pays until its upkeep starts', () => {
       expect(inDecision(s, 'runner', () => runnerEffect(s, code)!)).toBeCloseTo(worth(code, 0), 10);
     });
   }
+  it('Trickster Taka: a credit a turn until it holds 3', () => {
+    for (const hosted of [0, 1, 2, 3]) {
+      const { s, card } = board(TAKA, hosted);
+      const [price, stream] = inDecision(s, 'runner', () => [runnerEffect(s, TAKA, card)!, perTurn(s, 1, 'runner', 0, 3 - hosted)]);
+      expect(price).toBeCloseTo(stream, 8);
+    }
+    expect(worth(TAKA, 0)).toBeCloseTo(2.49, 1);
+  });
+  it('Paladin Poemu: pays its spend share until the unspent part piles up to 3 hosted', () => {
+    for (const [hosted, turns] of [[0, 15], [1, 10], [2, 5], [3, 0]]) {
+      const { s, card } = board(POEMU, hosted);
+      expect(turnsToDue(card)).toBeCloseTo(turns, 8);
+      const [price, stream] = inDecision(s, 'runner', () => [runnerEffect(s, POEMU, card)!, perTurn(s, COMPANION_SPEND, 'runner', 0, Math.min(turns, turnsLeft(s)))]);
+      expect(price).toBeCloseTo(stream, 8);
+    }
+  });
+  it('Paladin Poemu: spending from 2 hosted to 1 brings back more income than the credit was worth', () => {
+    const { s, card } = board(POEMU, 2);
+    expect(worth(POEMU, 1) - worth(POEMU, 2)).toBeGreaterThan(inDecision(s, 'runner', () => counterWorth(s, card, 'credit')));
+  });
   it('Trickster Taka is let go when the tag puts another resource at risk', () => {
     const { s: s0 } = board(TAKA, 3);
     let s = runnerInstall(s0, DAILY_CASTS)[0];
