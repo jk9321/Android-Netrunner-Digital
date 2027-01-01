@@ -157,6 +157,11 @@ export interface CorpState {
    * leaves play is a new object, 1.12.3). Ids are read only in the engine. See updateRootKinds(), runnerRootKinds().
    */
   rootUpgradesKnownToRunner?: string[];
+  /**
+   * For each facedown ice that came from HQ while the Runner surely knew an ice there: what the Runner knew of HQ just
+   * before (IceFromHq), by the ice's instance id. Gone once the ice is known or leaves play (1.12.3). See updateIceFromHq().
+   */
+  iceFromHq?: Record<string, IceFromHq>;
   /** Cards the Runner has seen in R&D and where they may be now. See engine/rdKnowledge.ts. */
   rdKnownToRunner?: RdKnownCard[];
   /**
@@ -166,6 +171,17 @@ export interface CorpState {
   rdKnownToCorp?: RdCorpKnownCard[];
   /** Notes on R&D for the action being resolved; cleared at the end of every action. */
   rdNotes?: RdNotes;
+}
+
+/**
+ * What the Runner surely knew of HQ as a card left it facedown to protect a server. Open information: which place the
+ * card came from (rules 4.6.6a, 10.2.3a), the size of HQ (4.3.4), and the cards the Runner saw there (10.2.2b).
+ */
+export interface IceFromHq {
+  /** The HQ cards, this one among them, that the Runner could not name. */
+  unknown: number;
+  /** The ice surely in HQ, by code and copies, less each copy surely seen in HQ since. */
+  sure: [string, number][];
 }
 
 export interface RunnerRig {

@@ -50,7 +50,7 @@ import { askedFreeze } from '../src/ai/valueModel';
 import { freezeNamed, freezeWrite } from './cache-keys/freeze-named';
 import { swallowed } from '../src/ai/stepCounts';
 import { rdShuffleProbe } from '../src/core/engine/rdKnowledge';
-import { certainCounts, certainInHand, dealTripwire, handUpkeepCheck, seenInHand, sureInHand } from '../src/core/engine/helpers';
+import { certainCounts, certainInHand, dealTripwire, handUpkeepCheck, hiddenFromRunner, seenInHand, sureInHand } from '../src/core/engine/helpers';
 import type { KnownHandCard } from '../src/core/types/state';
 
 /**
@@ -385,6 +385,13 @@ export function checkInvariants(state: GameState, prev: GameState | null, ids: S
   for (const id of state.corp.rootUpgradesKnownToRunner ?? []) {
     const c = roots.get(id);
     check(!!c && getCardDefinition(c.cardCode).type_code === 'upgrade', 'runner-root-upgrade-known', '3.2.1, 3.3.1, 4.6.6e, 1.12.3', () => `the Runner knows ${id} is an upgrade: ${c ? getCardDefinition(c.cardCode).type_code : 'not in a root'}`);
+  }
+
+  // What the Runner knew of HQ as an ice went down: kept only for a facedown ice it doesn't know, naming ice (4.6.6a, 1.12.3)
+  const iceIds = new Set(Object.values(state.corp.servers).flatMap(sv => sv.ice.filter(hiddenFromRunner).map(c => c.instanceId)));
+  for (const [id, e] of Object.entries(state.corp.iceFromHq ?? {})) {
+    check(iceIds.has(id), 'runner-ice-from-hq', '4.6.6a, 1.12.3', () => `an entry for ${id}, which is no facedown ice the Runner doesn't know`);
+    check(e.sure.length > 0 && e.sure.every(([code, n]) => n > 0 && getCardDefinition(code).type_code === 'ice'), 'runner-ice-from-hq', '4.6.6a, 10.2.2b', () => `the entry for ${id} names ${JSON.stringify(e.sure)}`);
   }
 
   // --- Turn number never goes back ---

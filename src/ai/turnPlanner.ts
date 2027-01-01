@@ -558,7 +558,7 @@ export function runnerDecisionView(state: GameState, memory?: RunnerMemory): Gam
   const known = memory ? [...memory].filter(([id]) => roots.has(id)).map(([id, code]) => `${id}:${code}`).join(',') : '';
   // Kept per state object (read only once asked) while what is not in it is the same: the seed, the plan, the memory's root cards (runnerAI remember edits the memory in place); with frameChecks on (tests, fuzzer) the board it deals from too
   const cards = (list: { instanceId: string; cardCode: string }[]) => list.map(c => `${c.instanceId}:${c.cardCode}`).join(',');
-  const board = () => `${fingerprint(state)}|${cards(state.corp.hq)}|${cards(state.corp.rd)}|${cards(state.corp.archives.faceDown)}|${Object.values(state.corp.servers).map(v => `${cards(v.ice)}/${cards(v.root)}`).join(';')}|${cards(state.runner.stack)}|${JSON.stringify([state.corp.knownToRunner, state.corp.rdKnownToRunner, state.corp.archKnownToRunner, state.corp.rootUpgradesKnownToRunner])}|${JSON.stringify(plan())}`;
+  const board = () => `${fingerprint(state)}|${cards(state.corp.hq)}|${cards(state.corp.rd)}|${cards(state.corp.archives.faceDown)}|${Object.values(state.corp.servers).map(v => `${cards(v.ice)}/${cards(v.root)}`).join(';')}|${cards(state.runner.stack)}|${JSON.stringify([state.corp.knownToRunner, state.corp.rdKnownToRunner, state.corp.archKnownToRunner, state.corp.rootUpgradesKnownToRunner, state.corp.iceFromHq])}|${JSON.stringify(plan())}`;
   const sig = `${seed}|${known}|${planText()}${frameChecks.on ? `|${board()}` : ''}`;
   const kept = runnerViews.get(state);
   if (kept?.sig === sig) return kept.view;
