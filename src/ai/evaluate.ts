@@ -29,6 +29,7 @@ import type { CardAI, TagUse } from './cards/types';
 import { K } from './params';
 import { punisherWorth, tagRunWorth, tagScaleWorth } from './tagUse';
 import { evalCalls } from './workMeter';
+import { priceOnce } from './boards';
 
 
 /**
@@ -1148,7 +1149,9 @@ export function sideStrength(state: GameState, side: SideCode, viewer: SideCode 
 export { evalCalls };
 
 /** How good the position is for `side` (mine minus theirs; a win is decisive). */
-export function evaluate(state: GameState, side: SideCode): number {
+export const evaluate = (state: GameState, side: SideCode): number => priceOnce(state, side, boardPrice);
+
+function boardPrice(state: GameState, side: SideCode): number {
   evalCalls.n++;
   if (state.winner) return logValue('gameEnd', 'evaluate', state, state.winner === side ? 1000 : -1000, side);
   // R&D below the Corp's floor: the Runner wins at the Corp's next draw (valueModel.ts corpDecksOut)

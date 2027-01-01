@@ -16,7 +16,7 @@ import { compositeTable, hashValues, PLAY_TABLES, ROUND_0_TABLE, type Table } fr
  * frame is the one module-level variable here. What a frame holds is values: its Sets are never changed in place (a
  * frame with another set is a new frame), the anchor object is never copied (its identity is a cache home, hold.ts).
  * What is not frozen and not part of any key: tuning.plan (tests and scripts flip its switches in place), the root
- * GameState, the diagnostics sink, and the anchor's deckValues (a cache the anchor holds, as the sink is one).
+ * GameState, the diagnostics sink, and the anchor's deckValues and prices (caches the anchor holds, as the sink is one).
  *
  * Every frame carries the TABLE of learnable settings it reads (P), chosen
  * by who prices: a side pricing its own outcomes in its own decision (frame side = rootSide) reads `active[side]`; a
@@ -41,6 +41,8 @@ export interface Anchor {
    * holds, outside every key, written in place (as the diagnostics sink is); made with the anchor.
    */
   readonly deckValues?: Map<string, Map<string, number>>;
+  /** The boards priced under this anchor: how many were asked, and the prices kept by content (boards.ts priceOnce): a cache the anchor holds, as deckValues is. */
+  readonly prices?: { asked: number; readonly kept: Map<string, number> };
 }
 
 export interface Pricing {

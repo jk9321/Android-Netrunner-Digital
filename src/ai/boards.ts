@@ -1,6 +1,7 @@
-import { GameAction, GameState, executeAction } from '../core';
-import { pricing } from './pricing';
+import { CardInstance, GameAction, GameState, SideCode, executeAction } from '../core';
+import { frameKeys, pricing } from './pricing';
 import { freezeAsked } from './valueModel';
+import { THIRDS, WORK_UNIT, evalCalls, servedWork, workNow } from './workMeter';
 
 /**
  * The board after
@@ -48,4 +49,77 @@ export function builtBoard(state: GameState, action: GameAction): GameState {
   boards.set(key, freezeAsked(next));
   boardCounts.held++;
   return next;
+}
+
+/**
+ * The prices a decision asks before it starts to remember them (priceOnce): making the key costs about as much as an
+ * ordinary decision's few repeats save, and 98 in 100 Runner decisions ask fewer (3,046 decisions of 22 games, every open list). It bounds time
+ * only: no value or metered work depends on it.
+ */
+export const PRICES_FIRST = 256;
+/** One evaluate entry on the work meter (workNow). */
+const ONE_PRICE = THIRDS * WORK_UNIT.evaluate;
+const codes = (zone: readonly CardInstance[]): string[] => zone.map(c => c.cardCode);
+
+/**
+ * The fields of a board no price on the Runner's side reads, left out of a remembered price's key (priceOnce);
+ * tests/boardPrice.test.ts prices boards whose left-out fields throw when read.
+ *   log, signals                    what happened, for people and the animations
+ *   rng                             a price rolls nothing
+ *   nextInstanceId, nextPromptId    the engine's counters for cards and prompts to come
+ *   pendingPrompts, whenSettled     what still has to be answered or to happen: the asker settles a board before it
+ *                                   prices it, or adds what the open choice is worth itself (promptOutcome.ts)
+ * The Runner's stack and heap go in as the cards they hold: no price reads which copy lies there, or the heap's order. The
+ * stack keeps its order, which no price reads for what it says, but an average over the stack adds up in it (the last bit).
+ * Every other field is in the key, so a field added to GameState is too.
+ */
+export const UNREAD = ['log', 'signals', 'rng', 'nextInstanceId', 'nextPromptId', 'pendingPrompts', 'whenSettled'] as const satisfies readonly (keyof GameState)[];
+const NO_FIELDS = Object.fromEntries(UNREAD.map(f => [f, undefined]));
+const priceKey = (state: GameState, side: SideCode): string => {
+  const { pricing: frame, context } = frameKeys();
+  const { stack, heap } = state.runner;
+  return `${side}|${frame}|${context}|${codes(stack).join()}|${codes(heap).sort().join()}|${JSON.stringify({ ...state, ...NO_FIELDS, runner: { ...state.runner, stack: 0, heap: 0 } })}`;
+};
+
+/**
+ * `price(state)` for `side`, remembered by what the board holds, in the Runner's own decisions: answers and orders of
+ * play that end on one board are priced once. Served only in the frame it was made in (both frame keys: a price reads
+ * which cards the decision has seen, `known`), and only past a decision's first PRICES_FIRST prices. Kept on the
+ * decision's anchor, so it goes with the decision; past BOARDS_CAP prices, a board is priced and not kept. A
+ * remembered price sends its parts to no diagnostics sink again, as a memo's hit sends none.
+ * The work meter reads the same with or without it, so a work cap falls in the same place: only a price whose whole
+ * metered work was its own evaluate entry is kept, and a hit counts that entry. A price that walked, or was served an
+ * answer that had walked (servedWork), costs by what its board object already holds, so it is worked out each time.
+ */
+export function priceOnce(state: GameState, side: SideCode, price: (state: GameState, side: SideCode) => number): number {
+  const p = pricing();
+  const prices = p.rootSide === 'runner' ? p.anchor?.prices : undefined;
+  if (!prices || ++prices.asked <= PRICES_FIRST) return price(state, side);
+  const key = priceKey(state, side);
+  const kept = prices.kept.get(key);
+  if (kept !== undefined) {
+    if (priceAudit.on) auditPrice(kept, () => price(state, side));
+    else evalCalls.n++;
+    return kept;
+  }
+  const { value, plain } = metered(() => price(state, side));
+  if (plain && prices.kept.size < BOARDS_CAP) prices.kept.set(key, value);
+  return value;
+}
+
+/** What `price` gives, and whether its whole metered work was one evaluate entry on any board object. */
+function metered(price: () => number): { value: number; plain: boolean } {
+  const from = workNow();
+  const served = servedWork.n;
+  const value = price();
+  return { value, plain: workNow() - from === ONE_PRICE && servedWork.n === served };
+}
+
+/** Test and script only: with `on`, every remembered price is worked out again on the asking board and compared, the value and its metered work. */
+export const priceAudit = { on: false, hits: 0, values: 0, work: 0 };
+function auditPrice(kept: number, price: () => number): void {
+  const { value, plain } = metered(price);
+  priceAudit.hits++;
+  if (!Object.is(value, kept)) priceAudit.values++;
+  if (!plain) priceAudit.work++;
 }

@@ -36,3 +36,8 @@ export function chargeMeter(work: MeterWork): void {
   evalCalls.n += work.evals;
   chargeWork(work.walk);
 }
+/**
+ * Times valueModel.ts memo served an answer that had cost metered work, without charging it again: a price that asked for
+ * one costs more on a board where that answer is not there yet, so boards.ts priceOnce does not remember it. Never read by a value.
+ */
+export const servedWork = { n: 0 };

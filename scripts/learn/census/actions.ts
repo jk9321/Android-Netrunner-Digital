@@ -17,6 +17,8 @@ const BOARD = 'NONE: engine boards after an action (executeAction), facts';
 export const CENSUS_ACTIONS: Record<string, string> = {
   'boards:built': BOARD,
   'boards:boardCounts': STATS,
+  'boards:UNREAD': STATIC,
+  'boards:priceAudit': STATS,
   'cardPlans:CARD_PLANS': CARDS,
   'cards/elevation:ELEVATION': CARDS,
   'cards/index:SETS': CARDS,
@@ -167,6 +169,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'synergyTags:SYNERGY': 'NONE: the card tag table (gives / wants), filled once from src/ai/cards at load: facts of the cards',
   'printedGains:PRINTED_GAINS': 'NONE: each card\'s printed gain (its entry\'s printedGain fact), filled once from src/ai/cards at load: facts of the cards',
   'workMeter:evalCalls': STATS,
+  'workMeter:servedWork': 'NONE: a counter of memo hits whose answer had cost work; it decides only whether a price is remembered (boards.ts priceOnce)',
   'workMeter:WORK_UNIT': 'NONE: structural work units (part 0)',
   'workMeter:IN_THIRDS': STATIC,
   'turnPlanner:PLANNER': 'NONE: structural settings (candidates, depth), never written in play',

@@ -47,7 +47,7 @@ goes in the shared files.
 | A card's own AI worth, prompt answer, synergy tags | its entry in `src/ai/cards/<set>.ts` (never a card code in a shared value file) |
 | What a card's printed text says (steal damage, one-use, run-timed, printed gain, install loads, damage at once, usable from HQ/Archives, reaches R&D, mulligan keep) | facts on its entry in `src/ai/cards/<set>.ts` (`cards/types.ts` CardAI; AI code never reads card text, `tests/cardTextFacts.test.ts` checks them against the text); printed gain by code: `printedGains.ts` |
 | Exchange rates (credit, click, card, point, tag) | `valueModel.ts` |
-| Board evaluation | `evaluate.ts` |
+| Board evaluation | `evaluate.ts`; remembered by what the board holds in a long Runner decision, `boards.ts` `priceOnce` |
 | Which ice subtypes a Runner breaker covers now (every type: script, `alsoBreaks`, counter break; a one-ice breaker, Slap Vandal: its host's) | `evaluate.ts` `breakerTypesNow`, `oneIceShares` (its share of the ice of a type to expect, `iceValues.ts` `iceTypeCounts`); `hostedShares` (a breaker that needs another program on the ice, Umbrella: the share its trojans can open); `runsOnCounters`, `openingsLeft` (a breaker that opens nothing without a hosted counter, Propeller: the ice its counters still open, over `iceToOpen`) |
 | Learnable numbers (`K.<id>`) and switches | `params.ts`; switches `tuning.plan` in `synergy.ts` |
 | A run walked step by step (both sides' reading) | `walk/traversal.ts`; tolls `walk/tolls.ts`, stoppers `walk/stoppers.ts` |

@@ -10,6 +10,7 @@ import { K } from './params';
 import { corpPorts } from './corpPorts';
 import { Diagnostics, note } from './diagnostics';
 import { printedGain } from './printedGains';
+import { servedWork, workNow } from './workMeter';
 
 /**
  * The rates that are not learnable settings. The learnable rates are entries of the settings table
@@ -121,8 +122,8 @@ function printIds(cards: CardInstance[]): string {
   return out;
 }
 
-/** A position's memo entries; `print`, its board's fingerprint, only with frameChecks on; `made`, the context key each entry was made in, only while memoAudit is on. */
-type MemoEntry = { print?: string; values: Map<string, unknown>; made?: Map<string, string> };
+/** A position's memo entries; `worked`, the entries that cost metered work (workMeter.ts servedWork); `print`, its board's fingerprint, only with frameChecks on; `made`, the context key each entry was made in, only while memoAudit is on. */
+type MemoEntry = { print?: string; values: Map<string, unknown>; made?: Map<string, string>; worked?: Set<string> };
 const memos = new WeakMap<GameState, MemoEntry>();
 
 /**
@@ -143,9 +144,12 @@ export function memo<T>(state: GameState, key: string, work: () => T): T {
   if (entry.values.has(key)) {
     const cached = entry.values.get(key) as T;
     if (memoAudit.on) auditHit(entry, key, name, cached, work);
+    if (entry.worked?.has(key)) servedWork.n++;
     return cached;
   }
+  const from = workNow(), served = servedWork.n;
   const value = work();
+  if (workNow() !== from || servedWork.n !== served) (entry.worked ??= new Set()).add(key);
   entry.values.set(key, value);
   if (memoAudit.on) (entry.made ??= new Map()).set(key, frameKeys().context);
   return value;

@@ -261,7 +261,7 @@ export function withKnownCards<T>(side: SideCode, ids: Iterable<string>, fn: () 
 
 /** A decision's anchor on `root` (its identity is a cache home: hold.ts; never copied). Its root's number in the context key is valueModel positionSerial's. */
 export function anchorAt(root: GameState, side: SideCode, deckValues: Anchor['deckValues'] = new Map()): Anchor {
-  return { id: root.id, credits: root.runner.credits, root, side, serial: positionSerial(root), deckValues };
+  return { id: root.id, credits: root.runner.credits, root, side, serial: positionSerial(root), deckValues, prices: { asked: 0, kept: new Map() } };
 }
 
 /** Cards in `side`'s hand the deciding AI hasn't seen (drawn in a look-ahead): it can't know what they are. */
