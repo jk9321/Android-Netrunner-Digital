@@ -107,21 +107,56 @@ function changedTurns(starts: Start[], arm: string): any[] {
   return out;
 }
 
+/**
+ * Every program Muse brings in one game: the turn, how Muse went down (click, over = a last click over hand size, run,
+ * discard, spare = the discard with another Muse left in the hand, other = fetched by another card), `at` the turn it first broke an ice or was passed on
+ * (null: never; in time is at <= t + 1), and for a run `got`: 1 where that run was successful.
+ */
+function museRows(): { rows: any[]; see(b: any, m: any, s: any): void } {
+  const C = B.core, rows: any[] = [], live = new Map<string, any>(), MUSE = '34091';
+  const codeOf = (x: any, id: any): string => (typeof id === 'string' ? (C.findCardAnywhere(x, id)?.cardCode ?? '') : '');
+  let how = '', inRun: any[] = [];
+  return { rows, see(b, m, s) {
+    const p: any = C.activePrompt(b);
+    if (m.type === 'INSTALL_CARD' && codeOf(b, m.cardInstanceId) === MUSE) how = b.runner.clicks === 1 && b.runner.grip.length > 5 ? 'over' : 'click';
+    if (p?.source?.cardCode === '35024' && m.choice?.cardInstanceIds?.some((i: string) => codeOf(b, i) === MUSE)) how = b.runner.grip.some((c: any) => c.cardCode === MUSE) ? 'spare' : 'discard';
+    if (p?.source?.cardCode === MUSE) {
+      const had = new Set(b.runner.rig.programs.map((q: any) => q.instanceId));
+      for (const q of s.runner.rig.programs) {
+        if (had.has(q.instanceId) || q.cardCode === MUSE) continue;
+        const row: any = { t: b.turnNumber, p: C.cardDef(q).title, how: b.activeRun ? 'run' : how || 'other', at: null, trojan: C.hasKeyword(q, 'trojan') };
+        how = '';
+        rows.push(row); live.set(q.instanceId, row);
+        if (b.activeRun) inRun.push(row);
+      }
+    }
+    if (b.activeRun && !s.activeRun) { for (const row of inRun) row.got = s.runsThisTurn.at(-1)?.successful || s.winner === 'runner' ? 1 : 0; inRun = []; }
+    const e = b.activeRun?.encounter, broke = /BREAK/.test(m.type);
+    for (const [id, row] of e || broke ? live : []) {
+      const q = [...s.runner.rig.programs, ...b.runner.rig.programs].find((c: any) => c.instanceId === id);
+      if (!q || row.at !== null) { live.delete(id); continue; }
+      if ((broke && (m.breakerInstanceId ?? m.cardInstanceId) === id) || (row.trojan && e && q.hostedOnId === e.iceId && s.activeRun && s.activeRun.encounter?.iceId !== e.iceId)) row.at = b.turnNumber;
+    }
+  } };
+}
+
 function play(arm: string, seed: number, corp: any, deck: any, starts?: Start[]): any {
   const t = T[arm], C = B.core, agent = runnerOf(arm, t), ms = { runner: 0, max: 0 };
   const timed = (w: () => any): any => { const t0 = performance.now(), x = w(), d = performance.now() - t0; ms.runner += d; ms.max = Math.max(ms.max, d); return x; };
   const t0 = performance.now();
   const g = new B.playout.GameRunner({ ...C.createInitialGameState(B.decks.deckGameSetup(seed, corp, deck)), stops: { corp: 'ai', runner: 'ai' } }, { corp: B.ai.createAgent('corp', 'normal'), runner: { side: 'runner', chooseOffTurn: (s: any) => timed(() => agent.chooseOffTurn(s)), chooseAction: (s: any) => timed(() => agent.chooseAction(s)) } });
   const moves: any[] = [];
+  const muses = museRows();
   let turn = -1;
   for (let i = 0; i < 20000 && !g.state.winner; i++) {
     const b: any = g.state;
     if (starts && b.activePlayer === 'runner' && b.turnNumber !== turn && !b.activeRun && !C.activePrompt(b) && b.runner.clicks > 0) { turn = b.turnNumber; agent.agent.observe(b); starts.push({ s: b, known: new Map(agent.agent.memory) }); }
     if (!g.step()) break;
     moves.push(g.last);
+    muses.see(b, g.last, g.state);
   }
   const s: any = g.state, search = (c: any): boolean => ['Muse', 'Self-modifying Code', 'Simulchip'].includes(C.cardDef(c).title);
-  return { done: s.winner ? 1 : 0, win: s.winner ? (s.winner === 'runner' ? 1 : 0) : null, dead: /flatline/i.test(s.winReason ?? '') ? 1 : 0, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, hand: s.runner.grip.filter(search).map((c: any) => C.cardDef(c).title), ...agent.st, ms: Math.round(performance.now() - t0), rms: Math.round(ms.runner), max: Math.round(ms.max), moves };
+  return { done: s.winner ? 1 : 0, win: s.winner ? (s.winner === 'runner' ? 1 : 0) : null, dead: /flatline/i.test(s.winReason ?? '') ? 1 : 0, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, hand: s.runner.grip.filter(search).map((c: any) => C.cardDef(c).title), ...agent.st, muse: muses.rows, ms: Math.round(performance.now() - t0), rms: Math.round(ms.runner), max: Math.round(ms.max), moves };
 }
 for (let x = k; x < n; x += of) {
   const seed = from + x, corp = corps[x % corps.length], deck = deckOf(x), got: any = {}, starts: Start[] = [];

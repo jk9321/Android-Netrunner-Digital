@@ -219,14 +219,13 @@ function searchUsed(state: GameState, action: GameAction, memory: RunnerMemory |
 }
 
 /**
- * The discard to hand size of an identity that installs a discarded card (CardAI `discardInstall`): a search card without a
- * use isn't discarded, nor installed from among the discarded, while it is the only copy in the hand; further copies are
- * discarded as any card. Its question is the click's, on the Runner's next turn, of a program installed as this one ends.
+ * The discard to hand size of an identity that installs a discarded card (CardAI `discardInstall`): the only copy of a
+ * search card in the hand isn't discarded without a use, and none is installed from among the discarded without one (another
+ * of them is, or nothing). Its question is the click's, on the Runner's next turn, of a program installed as this one ends.
  */
 function idleDiscards(state: GameState, memory: RunnerMemory | undefined): ((a: GameAction) => boolean) | undefined {
   const prompt = activePrompt(state);
   if (!CARDS[state.runner.identity.cardCode]?.discardInstall || !prompt) return undefined;
-  const free = (c: CardInstance): boolean => ['program', 'hardware'].includes(getCardDefinition(c.cardCode).type_code) && !searcher(c);
   const idle = (on: GameState, c: CardInstance): boolean => {
     const open: GameState = { ...nextTurnOf(on), pendingPrompts: [], turnStep: null };
     return !searchUsed(open, { type: 'INSTALL_CARD', player: 'runner', cardInstanceId: c.instanceId }, memory, true);
@@ -243,7 +242,7 @@ function idleDiscards(state: GameState, memory: RunnerMemory | undefined): ((a: 
   if (prompt.kind !== 'effect_cards' || !discardQuestion(state, 'runner')) return undefined;
   const among = prompt.candidateIds.flatMap(id => state.runner.heap.find(c => c.instanceId === id) ?? []);
   const muse = among.find(searcher);
-  if (!muse || state.runner.grip.some(searcher) || !among.some(free)) return undefined;
+  if (!muse) return undefined;
   const back: GameState = { ...state, runner: { ...state.runner, grip: [...state.runner.grip, muse], heap: state.runner.heap.filter(c => c !== muse) } };
   if (!idle(back, muse)) return undefined;
   return a => a.type !== 'RESOLVE_PROMPT' || a.choice.kind !== 'effect_cards' || !a.choice.cardInstanceIds.some(id => among.some(c => c.instanceId === id && searcher(c)));
