@@ -25,7 +25,7 @@ import { MobileServerSheet } from '../src/ui/mobile/MobileServerSheet';
 import { MobileRunSheet } from '../src/ui/mobile/MobileRunSheet';
 import { MobilePromptSheet } from '../src/ui/mobile/MobilePromptSheet';
 import { MobileAccessedBanner } from '../src/ui/mobile/MobileAccessedBanner';
-import { MobileGameShell } from '../src/ui/mobile/MobileGameShell';
+import { MobileGameShell, mobileBoardFlexWeights } from '../src/ui/mobile/MobileGameShell';
 import { installForTest, newGame, newGameAtSetup, startRunnerTurn } from './helpers';
 
 const corpStarter = STARTER_DECKS.find(d => d.side === 'corp')!;
@@ -620,7 +620,7 @@ describe('Phase 2 compact mobile boards & tap-to-act sheets', () => {
     );
     expect(runnerHtml).toContain('data-testid="mobile-corp-board"');
     expect(runnerHtml).toContain('data-testid="mobile-corp-servers"');
-    expect(runnerHtml).toContain('min-h-[26px]');
+    expect(runnerHtml).toContain('min-h-[25px]');
     expect(runnerHtml).toContain('min-w-[82px]');
     expect(runnerHtml).toContain('Unrezzed');
     expect(runnerHtml).toContain('Face-down');
@@ -1415,5 +1415,90 @@ describe('Phase 3 peekable run/prompt sheets & accessed banner', () => {
     );
     expect(corpRunHtml).toContain('corp-glass-panel');
     expect(corpRunHtml).toContain('font-corp');
+  });
+
+  it('mobileBoardFlexWeights, unified horizontal Runner rig seam, and adaptive dense Corp ice work together to prevent vertical scroll', () => {
+    const state = newGame(9797);
+    startRunnerTurn(state);
+
+    // Install a program + hardware + resource so Runner has 2 lanes AND both HW & RES in the shared lane
+    const makeCard = (instanceId: string, cardCode: string) => ({
+      instanceId,
+      cardCode,
+      isRezzed: true,
+      faceUp: true,
+      advancementCounters: 0,
+      tokens: {},
+      hostedCardIds: [],
+    });
+    state.runner.rig.programs.push(makeCard('p1', '30006'));
+    state.runner.rig.hardware.push(makeCard('h1', '30005'));
+    state.runner.rig.resources.push(makeCard('r1', '30008'));
+
+    // Shallow Corp + 2-lane Runner allocates generous room to Runner
+    const shallowWeights = mobileBoardFlexWeights(state);
+    expect(shallowWeights.corpFlex + shallowWeights.runnerFlex).toBe(100);
+    expect(shallowWeights.corpFlex).toBeGreaterThanOrEqual(48);
+    expect(shallowWeights.corpFlex).toBeLessThanOrEqual(68);
+
+    // Tall 5-ice Corp glacier shifts vertical space dynamically toward Corp
+    for (let i = 0; i < 5; i++) {
+      state.corp.servers.hq.ice.push(makeCard(`hq-ice-${i}`, '30072'));
+    }
+    const glacierWeights = mobileBoardFlexWeights(state);
+    expect(glacierWeights.corpFlex).toBeGreaterThan(shallowWeights.corpFlex);
+    expect(glacierWeights.corpFlex).toBeLessThanOrEqual(68);
+
+    // Runner board uses a single unified horizontal scroller and renders the Hardware | Resources seam
+    const bothHtml = renderToStaticMarkup(
+      <MobileRunnerBoard
+        gameState={state}
+        viewer="runner"
+        actionableCardIds={new Set()}
+        mirrored={false}
+        onTapCard={() => {}}
+        onOpenZone={() => {}}
+      />,
+    );
+    expect(bothHtml).toContain('overflow-x-auto');
+    expect(bothHtml).toContain('w-max min-w-full');
+    expect(bothHtml).toContain('data-testid="mobile-rig-seam"');
+    expect(bothHtml.indexOf('mobile-rig-h1')).toBeLessThan(bothHtml.indexOf('data-testid="mobile-rig-seam"'));
+    expect(bothHtml.indexOf('data-testid="mobile-rig-seam"')).toBeLessThan(bothHtml.indexOf('mobile-rig-r1'));
+
+    // Seam disappears when only resources (no hardware) are installed
+    state.runner.rig.hardware = [];
+    const resOnlyHtml = renderToStaticMarkup(
+      <MobileRunnerBoard
+        gameState={state}
+        viewer="runner"
+        actionableCardIds={new Set()}
+        mirrored={false}
+        onTapCard={() => {}}
+        onOpenZone={() => {}}
+      />,
+    );
+    expect(resOnlyHtml).not.toContain('data-testid="mobile-rig-seam"');
+
+    // Corp board switches the 5-ice HQ column to dense ice strips (min-h-[22px]) while shallow R&D stays min-h-[25px]
+    state.corp.servers.rd.ice.push(makeCard('rd-ice-0', '30072'));
+    const corpCtl = ctlFromState(state, 'corp');
+    const corpHtml = renderToStaticMarkup(
+      <GameStateContext.Provider value={corpCtl.gameState}>
+        <MobileCorpBoard
+          gameState={corpCtl.gameState}
+          seat={corpCtl.seat}
+          viewer="corp"
+          runnerCanAct={false}
+          actionableCardIds={new Set()}
+          mirrored={false}
+          onTapCard={() => {}}
+          onTapServer={() => {}}
+          onOpenZone={() => {}}
+        />
+      </GameStateContext.Provider>,
+    );
+    expect(corpHtml).toContain('min-h-[22px]');
+    expect(corpHtml).toContain('min-h-[25px]');
   });
 });

@@ -109,8 +109,9 @@ const MobileIceStrip: React.FC<{
   isActionable: boolean;
   hostedCount: number;
   chosenCount: number;
+  dense?: boolean;
   onTap: () => void;
-}> = ({ ice, state, viewer, isActiveEncounter, isActionable, hostedCount, chosenCount, onTap }) => {
+}> = ({ ice, state, viewer, isActiveEncounter, isActionable, hostedCount, chosenCount, dense = false, onTap }) => {
   const boardTarget = useBoardCardTarget(ice.instanceId);
   const highlight = usePromptHighlight(ice.instanceId);
   const lastActed = useLastActed(ice.instanceId);
@@ -169,7 +170,9 @@ const MobileIceStrip: React.FC<{
         }
         onTap();
       }}
-      className={`relative w-full shrink-0 min-h-[26px] px-1 py-0.5 rounded-[2px] border text-left flex items-center justify-between gap-0.5 text-[9.5px] leading-tight transition-colors ${ringClass} ${actedClass} ${
+      className={`relative w-full shrink-0 ${
+        dense ? 'min-h-[22px] px-1 py-0 text-[9px]' : 'min-h-[25px] px-1 py-0.5 text-[9.5px]'
+      } rounded-[2px] border text-left flex items-center justify-between gap-0.5 leading-tight transition-colors ${ringClass} ${actedClass} ${
         conditionLive && !boardTarget && !highlight.hovered && !highlight.selected ? 'fx-cond-frame-corp' : ''
       } ${
         rezFlashSeq > 0 && !reduced ? 'fx-mobile-tile-snap' : ''
@@ -255,8 +258,9 @@ const MobileRootTile: React.FC<{
   card: CardInstance;
   viewer: Viewer;
   isActionable: boolean;
+  dense?: boolean;
   onTap: () => void;
-}> = ({ card, viewer, isActionable, onTap }) => {
+}> = ({ card, viewer, isActionable, dense = false, onTap }) => {
   const boardTarget = useBoardCardTarget(card.instanceId);
   const highlight = usePromptHighlight(card.instanceId);
   const lastActed = useLastActed(card.instanceId);
@@ -316,7 +320,9 @@ const MobileRootTile: React.FC<{
         }
         onTap();
       }}
-      className={`relative w-full shrink-0 min-h-[36px] px-1.5 py-1 rounded-[3px] border text-left flex flex-col justify-between gap-0.5 text-[10px] leading-tight transition-colors ${ringClass} ${actedClass} ${
+      className={`relative w-full shrink-0 ${
+        dense ? 'min-h-[28px] px-1 py-0.5 text-[9.5px]' : 'min-h-[32px] px-1.5 py-0.5 text-[10px]'
+      } rounded-[3px] border text-left flex flex-col justify-between gap-0.5 leading-tight transition-colors ${ringClass} ${actedClass} ${
         conditionLive && !boardTarget && !highlight.hovered && !highlight.selected ? 'fx-cond-frame-corp' : ''
       } ${
         rezFlashSeq > 0 && !reduced ? 'fx-mobile-tile-snap' : ''
@@ -410,6 +416,8 @@ const MobileServerColumn: React.FC<{
     ? [...server.ice].map((ice, idx) => ({ ice, idx })).reverse()
     : server.ice.map((ice, idx) => ({ ice, idx }));
 
+  const denseServer = server.ice.length + server.root.length >= 5;
+
   const serverHeader = (
     <button
       type="button"
@@ -422,7 +430,7 @@ const MobileServerColumn: React.FC<{
         }
         onTapServer(server.id);
       }}
-      className={`w-full shrink-0 min-h-[26px] px-1.5 py-1 rounded-[2px] border text-[10px] font-bold flex items-center justify-between gap-1 transition-colors ${
+      className={`w-full shrink-0 min-h-[22px] px-1.5 py-0.5 rounded-[2px] border text-[10px] font-bold flex items-center justify-between gap-1 transition-colors ${
         serverTarget
           ? 'border-amber-400 bg-amber-950/60 text-amber-200 ring-1 ring-amber-400'
           : isRunTarget
@@ -454,6 +462,7 @@ const MobileServerColumn: React.FC<{
       card={card}
       viewer={viewer}
       isActionable={actionableCardIds.has(card.instanceId)}
+      dense={denseServer}
       onTap={() => onTapCard(card)}
     />
   ));
@@ -468,6 +477,7 @@ const MobileServerColumn: React.FC<{
       isActionable={actionableCardIds.has(ice.instanceId)}
       hostedCount={hostedByIceId.get(ice.instanceId) ?? 0}
       chosenCount={chosenByIceId.get(ice.instanceId) ?? 0}
+      dense={denseServer}
       onTap={() => onTapCard(ice)}
     />
   ));
@@ -508,7 +518,7 @@ const MobileServerColumn: React.FC<{
       data-server-id={server.id}
       data-scroll-item-id={server.id}
       data-marked-server={isMarked ? 'true' : undefined}
-      className={`relative h-full min-h-0 overflow-hidden flex-1 min-w-[82px] flex flex-col gap-1 p-1 rounded-[3px] border bg-[#080f18]/90 ${
+      className={`relative h-full min-h-0 overflow-hidden flex-1 min-w-[82px] flex flex-col gap-0.5 p-0.5 rounded-[3px] border bg-[#080f18]/90 ${
         isOpeningRemote ? 'fx-remote-open' : ''
       } ${
         serverTarget || serverHovered
@@ -605,7 +615,7 @@ const MobileServerColumn: React.FC<{
         scrollClassName="flex flex-col overflow-x-hidden overflow-y-auto overscroll-y-contain"
         testId={`mobile-server-scroll-${server.id}`}
       >
-        <div className={`flex flex-col gap-1 shrink-0 ${mirrored ? 'mt-auto' : ''}`}>
+        <div className={`flex flex-col ${denseServer ? 'gap-0.5' : 'gap-1'} shrink-0 ${mirrored ? 'mt-auto' : ''}`}>
           {mirrored ? (
             <>
               {iceStrips}
@@ -724,7 +734,7 @@ export const MobileCorpBoard: React.FC<MobileCorpBoardProps> = ({
     <section
       id="corp-board"
       data-testid="mobile-corp-board"
-      className="flex-[54] min-h-0 min-w-0 flex flex-col bg-[#060c14] border border-cyan-950/90 rounded-[3px] overflow-hidden"
+      className="flex-1 min-h-0 min-w-0 flex flex-col bg-[#060c14] border border-cyan-950/90 rounded-[3px] overflow-hidden"
     >
       {!mirrored && statusBar}
       {!mirrored && lockdownBanner}
@@ -733,7 +743,7 @@ export const MobileCorpBoard: React.FC<MobileCorpBoardProps> = ({
         tone="corp"
         itemSignatures={serverItemSigs}
         className="flex-1"
-        scrollClassName="flex items-stretch gap-1 p-1 overflow-x-auto overflow-y-hidden overscroll-x-contain"
+        scrollClassName="flex items-stretch gap-1 p-0.5 overflow-x-auto overflow-y-hidden overscroll-x-contain"
         testId="mobile-corp-servers"
       >
         {servers.map(server => (

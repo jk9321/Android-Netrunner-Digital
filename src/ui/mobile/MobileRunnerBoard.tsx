@@ -121,7 +121,7 @@ const MobileRigTile: React.FC<{
         }
         onTap();
       }}
-      className={`relative min-w-[84px] max-w-[126px] flex-1 basis-[86px] min-h-[42px] px-1.5 py-1 rounded-[3px] border text-left flex flex-col justify-between gap-0.5 text-[10px] leading-tight transition-colors ${ringClass} ${actedClass} ${
+      className={`relative w-[100px] shrink-0 min-h-[40px] px-1.5 py-1 rounded-[3px] border text-left flex flex-col justify-between gap-0.5 text-[10px] leading-tight transition-colors ${ringClass} ${actedClass} ${
         conditionLive && !boardTarget && !highlight.hovered && !highlight.selected ? 'fx-cond-frame-runner' : ''
       } ${
         boostSeq > 0 && !reduced ? 'fx-boost-pulse' : ''
@@ -136,9 +136,9 @@ const MobileRigTile: React.FC<{
         </span>
       )}
       <MobileTileFx cardId={card.instanceId} />
-      <div className="flex items-start justify-between gap-1">
-        <span className="font-bold text-slate-100 line-clamp-2">{def.title}</span>
-        {isActionable && <Play className="w-2.5 h-2.5 text-amber-400 fill-amber-400/30 shrink-0 mt-0.5" />}
+      <div className="flex items-center justify-between gap-1 min-w-0">
+        <span className="font-bold text-slate-100 truncate">{def.title}</span>
+        {isActionable && <Play className="w-2.5 h-2.5 text-amber-400 fill-amber-400/30 shrink-0" />}
       </div>
 
       <div className="flex items-center flex-wrap gap-1 text-[9px] font-bold">
@@ -203,8 +203,9 @@ const MobileRigTile: React.FC<{
 };
 
 /**
- * Compact mobile Runner tabletop half: 1-row status strip + dense Program / Hardware & Resource
- * tile rows (Programs always sit closest to Corp ice; ID/Stack/Heap live in the status bar).
+ * Compact mobile Runner tabletop half: 1-row status strip + 2 unified horizontal rig lanes
+ * (Programs facing Corp ice; Hardware | Resources separated by a visual seam in the shared support lane).
+ * Both lanes scroll horizontally as a single unified rig so vertical scrolling is avoided.
  */
 export const MobileRunnerBoard: React.FC<MobileRunnerBoardProps> = ({
   gameState,
@@ -216,11 +217,9 @@ export const MobileRunnerBoard: React.FC<MobileRunnerBoardProps> = ({
 }) => {
   const { runner } = gameState;
   const { programs, hardware, resources } = runner.rig;
-  const hwAndRes: { card: CardInstance; kind: 'hardware' | 'resource' }[] = [
-    ...hardware.map(card => ({ card, kind: 'hardware' as const })),
-    ...resources.map(card => ({ card, kind: 'resource' as const })),
-  ];
-  const isEmpty = programs.length === 0 && hwAndRes.length === 0;
+  const hasSupport = hardware.length > 0 || resources.length > 0;
+  const hasHwResSeam = hardware.length > 0 && resources.length > 0;
+  const isEmpty = programs.length === 0 && !hasSupport;
 
   const virusPurge = useVirusPurge();
   const reduced = shouldReduceMotion();
@@ -238,7 +237,7 @@ export const MobileRunnerBoard: React.FC<MobileRunnerBoardProps> = ({
   );
 
   const programsBand = programs.length > 0 && (
-    <div className="flex flex-wrap gap-1" data-testid="mobile-rig-programs" data-rig-bucket="programs">
+    <div className="flex flex-nowrap items-stretch gap-1" data-testid="mobile-rig-programs" data-rig-bucket="programs">
       {programs.map(card => (
         <MobileRigTile
           key={card.instanceId}
@@ -253,15 +252,37 @@ export const MobileRunnerBoard: React.FC<MobileRunnerBoardProps> = ({
     </div>
   );
 
-  const hwResBand = hwAndRes.length > 0 && (
-    <div className="flex flex-wrap gap-1" data-testid="mobile-rig-support" data-rig-bucket="hardware">
-      {hwAndRes.map(({ card, kind }) => (
+  const hwResBand = hasSupport && (
+    <div className="flex flex-nowrap items-stretch gap-1" data-testid="mobile-rig-support" data-rig-bucket="hardware">
+      {hardware.map(card => (
         <MobileRigTile
           key={card.instanceId}
           card={card}
           state={gameState}
           viewer={viewer}
-          kind={kind}
+          kind="hardware"
+          isActionable={actionableCardIds.has(card.instanceId)}
+          onTap={() => onTapCard(card)}
+        />
+      ))}
+      {hasHwResSeam && (
+        <div
+          data-testid="mobile-rig-seam"
+          aria-hidden="true"
+          className="shrink-0 self-stretch mx-0.5 flex flex-col items-center justify-center gap-0.5"
+        >
+          <span className="w-[1px] flex-1 bg-gradient-to-b from-transparent via-cyan-400/55 to-slate-400/60" />
+          <span className="w-1.5 h-1.5 rotate-45 border border-slate-400/75 bg-slate-950 shrink-0" />
+          <span className="w-[1px] flex-1 bg-gradient-to-b from-slate-400/60 via-purple-400/55 to-transparent" />
+        </div>
+      )}
+      {resources.map(card => (
+        <MobileRigTile
+          key={card.instanceId}
+          card={card}
+          state={gameState}
+          viewer={viewer}
+          kind="resource"
           isActionable={actionableCardIds.has(card.instanceId)}
           onTap={() => onTapCard(card)}
         />
@@ -281,7 +302,7 @@ export const MobileRunnerBoard: React.FC<MobileRunnerBoardProps> = ({
     <section
       id="runner-board"
       data-testid="mobile-runner-board"
-      className="relative flex-[46] min-h-0 min-w-0 flex flex-col bg-[#0d070c] border border-pink-950/90 rounded-[3px] overflow-hidden"
+      className="relative flex-1 min-h-0 min-w-0 flex flex-col bg-[#0d070c] border border-pink-950/90 rounded-[3px] overflow-hidden"
     >
       {virusPurge && !reduced && (
         <div
@@ -295,27 +316,31 @@ export const MobileRunnerBoard: React.FC<MobileRunnerBoardProps> = ({
       )}
       {mirrored && statusBar}
       <ScrollEdgeContainer
-        axis="y"
+        axis="x"
         tone="runner"
         itemSignatures={rigItemSigs}
         className="flex-1"
-        scrollClassName="overflow-x-hidden overflow-y-auto overscroll-y-contain p-1.5 flex flex-col gap-1.5"
+        scrollClassName="overflow-x-auto overflow-y-auto overscroll-x-contain p-1 flex flex-col justify-center"
         testId="mobile-runner-rig"
       >
         {isEmpty ? (
           <div className="flex-1 flex items-center justify-center text-[11px] text-slate-500 italic">
             No rig cards installed
           </div>
-        ) : mirrored ? (
-          <>
-            {hwResBand}
-            {programsBand}
-          </>
         ) : (
-          <>
-            {programsBand}
-            {hwResBand}
-          </>
+          <div className="w-max min-w-full flex flex-col gap-1">
+            {mirrored ? (
+              <>
+                {hwResBand}
+                {programsBand}
+              </>
+            ) : (
+              <>
+                {programsBand}
+                {hwResBand}
+              </>
+            )}
+          </div>
         )}
       </ScrollEdgeContainer>
       {!mirrored && statusBar}

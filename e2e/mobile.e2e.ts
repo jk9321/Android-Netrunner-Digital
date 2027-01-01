@@ -173,7 +173,7 @@ test('mobile Corp mirrored board: tall ice stack scrolls cleanly and new off-scr
   await page.getByRole('button', { name: 'Keep hand' }).click();
   await expect(page.getByTestId('end-turn')).toBeVisible({ timeout: 30_000 });
 
-  // Seed 8 pieces of ice on HQ plus 1 existing remote (Remote 1) and an installable asset in HQ
+  // Seed 14 pieces of ice on HQ (extreme glacier tower that overflows even with dynamic split + dense ice) plus Remote 1
   await page.evaluate(() => {
     const key = 'netrunner.savedGame.v1';
     const saved = JSON.parse(window.localStorage.getItem(key)!);
@@ -182,7 +182,7 @@ test('mobile Corp mirrored board: tall ice stack scrolls cleanly and new off-scr
       if (corp.servers[id].isRemote) delete corp.servers[id];
     }
     const hqIce = [];
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i < 14; i++) {
       const c = corp.rd.pop();
       if (c) {
         Object.assign(c, { cardCode: '30072', isRezzed: true, faceUp: true });
@@ -228,7 +228,7 @@ test('mobile Corp mirrored board: tall ice stack scrolls cleanly and new off-scr
     };
   });
   expect(hqScrollInfo).toEqual({
-    count: 8,
+    count: 14,
     canScroll: true,
     scrolled: true,
     outermostVisibleAtTop: true,

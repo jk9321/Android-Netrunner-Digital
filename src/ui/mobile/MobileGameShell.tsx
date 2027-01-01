@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { WifiOff } from 'lucide-react';
-import { CardInstance, SideCode, activePrompt, cardDef, getCardScript, installedIce, trashableFirst, virusCountersInPlay } from '../../core';
+import { CardInstance, GameState, SideCode, activePrompt, cardDef, getCardScript, installedIce, trashableFirst, virusCountersInPlay } from '../../core';
 import { playableHostZones } from '../../core/engine/actions/install';
 import type { GameController } from '../useGameController';
 import type { GameConfig } from '../savedGame';
@@ -53,10 +53,27 @@ interface MobileGameShellProps {
 }
 
 /**
+ * Computes dynamic vertical flex weights for Corp vs Runner halves in phone portrait mode
+ * based on deepest Corp server column and active Runner horizontal rig lanes (clamped 48–68% Corp).
+ */
+export function mobileBoardFlexWeights(state: GameState): { corpFlex: number; runnerFlex: number } {
+  const servers = Object.values(state.corp.servers);
+  const maxDepth = servers.reduce((max, s) => Math.max(max, s.ice.length + s.root.length * 1.4), 0);
+  const { programs, hardware, resources } = state.runner.rig;
+  const runnerLanes = (programs.length > 0 ? 1 : 0) + (hardware.length + resources.length > 0 ? 1 : 0);
+
+  const corpNeed = 28 + 22 + Math.max(2.5, maxDepth) * 26 + (state.corp.lockdown ? 30 : 0) + 12;
+  const runnerNeed = 28 + Math.max(1, runnerLanes) * 48 + (runnerLanes > 1 ? 6 : 0) + 14;
+
+  const total = corpNeed + runnerNeed;
+  const corpFlex = Math.max(48, Math.min(68, Math.round((corpNeed / total) * 100)));
+  return { corpFlex, runnerFlex: 100 - corpFlex };
+}
+
+/**
  * Isolated phone shell (`< 768px` or short phone landscape): zero-vertical-scroll 100dvh viewport,
- * compact top HUD, mirrored dual-half mobile board stage (28px ice strips + tight rig tiles),
- * tap-to-act card and server sheets, fixed bottom thumb cockpit with Peeking Hand Tray, and
- * peekable Run/Prompt/Log/Abilities sheets.
+ * compact top HUD, dynamically split mirrored dual-half mobile board stage, tap-to-act card and
+ * server sheets, fixed bottom thumb cockpit (Option A3), and peekable Run/Prompt/Log/Abilities sheets.
  */
 export const MobileGameShell: React.FC<MobileGameShellProps> = ({
   ctl,
@@ -306,8 +323,13 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
     setZone(curr => (curr === next ? null : next));
   };
 
+  const { corpFlex, runnerFlex } = landscape ? { corpFlex: 54, runnerFlex: 46 } : mobileBoardFlexWeights(gameState);
+
   const corpBoardEl = (
-    <div className={`flex-[54] min-h-0 min-w-0 flex flex-col rounded-[3px] transition-shadow ${shiftSide === 'corp' ? 'ring-1 ring-cyan-400/80' : ''}`}>
+    <div
+      style={{ flex: `${corpFlex} 1 0%` }}
+      className={`min-h-0 min-w-0 flex flex-col rounded-[3px] transition-shadow ${shiftSide === 'corp' ? 'ring-1 ring-cyan-400/80' : ''}`}
+    >
       <MobileCorpBoard
         gameState={gameState}
         seat={seat}
@@ -323,7 +345,10 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
   );
 
   const runnerBoardEl = (
-    <div className={`flex-[46] min-h-0 min-w-0 flex flex-col rounded-[3px] transition-shadow ${shiftSide === 'runner' ? 'ring-1 ring-pink-400/80' : ''}`}>
+    <div
+      style={{ flex: `${runnerFlex} 1 0%` }}
+      className={`min-h-0 min-w-0 flex flex-col rounded-[3px] transition-shadow ${shiftSide === 'runner' ? 'ring-1 ring-pink-400/80' : ''}`}
+    >
       <MobileRunnerBoard
         gameState={gameState}
         viewer={viewer}
@@ -427,7 +452,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
             if (handExpanded) setHandExpanded(false);
             if (logPeekOpen) setLogPeekOpen(false);
           }}
-          className={`flex-1 min-h-0 min-w-0 flex ${landscape ? 'flex-row' : 'flex-col'} gap-1 p-1 overflow-hidden`}
+          className={`flex-1 min-h-0 min-w-0 flex ${landscape ? 'flex-row gap-1 p-1' : 'flex-col gap-0.5 p-0.5'} overflow-hidden`}
         >
           {corpOnBottom && !landscape ? (
             <>
