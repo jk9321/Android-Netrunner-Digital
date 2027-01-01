@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createAgent } from '../src/ai';
+import { createAgent, GameRunner } from '../src/ai';
 import { type GuessMemory, guessedIceBoard, guessIce, iceGuessCounts } from '../src/ai/iceGuess';
 import { iceMayFlatline } from '../src/ai/iceCosts';
 import { inDecision } from '../src/ai/handValues';
 import { agentDecision } from '../src/ai/pricing';
 import { runWorth } from '../src/ai/runner/read';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
-import { createCardInstance, GameAction, GameState } from '../src/core';
+import { CardInstance, createCardInstance, GameAction, GameState } from '../src/core';
+import { updateKnowledge } from '../src/core/engine/rdKnowledge';
 import { revealInHand } from '../src/core/engine/helpers';
 import { codesOf, permuteUnseen } from './helpers/runnerHidden';
 import { giveCard, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
@@ -17,6 +18,12 @@ const KARUNA = '30047'; // sentry, rez 4: 2 net damage, twice
 const PALISADE = '30072'; // barrier, rez 3: ends the run
 const ANEMONE = '33043'; // sentry, rez 3: its rez may do 2 net damage
 const CARMEN = '30015'; // killer
+const TITHE = '30073';
+const STAVKA = '33062';
+const ANSEL = '30038';
+const SERAPH = '34118';
+const JOY_RIDE = '34021';
+const CLEAVER = '30006'; // fracter
 const UNITY = '30026'; // decoder
 const AGENDA = '30070';
 const FILLER = '30075'; // an operation
@@ -30,7 +37,7 @@ function board(real: string[], record: Partial<Record<number, { unknown: number;
   s.corp.hq = [];
   s.corp.rd = [WHITESPACE, KARUNA, ANEMONE, AGENDA, AGENDA, ...Array<string>(12).fill(FILLER)].map(c => createCardInstance(s, c));
   for (let i = 0; i < 5; i++) giveCard(s, 'corp', FILLER);
-  s.runner.grip = s.runner.stack.splice(0, grip);
+  s.runner.grip = Array.from({ length: grip }, () => createCardInstance(s, UNITY)); // no run event among them
   const ids = real.map((c, i) => installIceForTest(s, c, i === 0 ? 'hq' : 'rd', false));
   s.corp.iceFromHq = Object.fromEntries(Object.entries(record).map(([i, e]) => [ids[Number(i)], e!]));
   return { s, ids };
@@ -114,6 +121,56 @@ describe('R-550: the guessed board', () => {
     expect(asRunner(poor, () => iceMayFlatline(poor, 'hq'))).toBe(false);
   });
 
+  it('before a run, a run event that could begin it is out of the grip and paid for (8.6.5, 8.6.7a)', () => {
+    const { s } = board([ANEMONE], { 0: { unknown: 0, sure: [[WHITESPACE, 1]] } }, 3);
+    s.corp.credits = 3; // Anemone: 2 as it is rezzed, 1 from its subroutine
+    const may = (x: GameState) => asRunner(x, () => iceMayFlatline(x, 'hq'));
+    expect(may(structuredClone(s))).toBe(false);
+    const held = structuredClone(s);
+    held.runner.grip[0].cardCode = JOY_RIDE;
+    expect(may(held)).toBe(true);
+    // Not one it can't play now
+    const late = structuredClone(held);
+    late.runner.clicks = 0;
+    expect(may(late)).toBe(false);
+  });
+
+  it('an ice outside takes the credits: one broken for no damage, one that can take the breaker, one broken in part, one that bites as it is met (6.9.3a)', () => {
+    for (const [outer, credits, grip] of [[STAVKA, 2, 2], [STAVKA, 12, 2], [ANSEL, 4, 2], [SERAPH, 5, 3]] as const) {
+      const { s } = board([TITHE], {}, grip);
+      s.corp.credits = 3;
+      s.corp.rd = s.corp.rd.filter(c => c.cardCode !== KARUNA);
+      s.corp.hq = [];
+      s.runner.credits = credits;
+      installProgramForTest(s, CARMEN);
+      const may = (x: GameState) => asRunner(x, () => iceMayFlatline(x, 'hq'));
+      const alone = structuredClone(s);
+      giveCard(alone, 'corp', FILLER);
+      const behind = structuredClone(alone);
+      installIceForTest(behind, outer, 'hq', true);
+      expect(may(behind), outer).toBe(true);
+    }
+    // Broken in full with enough left for the rest
+    const { s } = board([TITHE], {}, 2);
+    s.corp.credits = 3;
+    s.runner.credits = 20;
+    for (const p of [UNITY, CARMEN]) installProgramForTest(s, p);
+    installIceForTest(s, WHITESPACE, 'hq', true);
+    const short = structuredClone(s);
+    short.runner.credits = 2; // the Whitespace takes them all
+    expect(asRunner(s, () => iceMayFlatline(s, 'hq'))).toBe(false);
+    expect(asRunner(short, () => iceMayFlatline(short, 'hq'))).toBe(true);
+    // Seraph's 2 net damage comes before any breaking
+    const met = board([], {}, 1).s;
+    met.runner.credits = 40;
+    installProgramForTest(met, CARMEN);
+    installIceForTest(met, SERAPH, 'hq', true);
+    expect(asRunner(met, () => iceMayFlatline(met, 'hq'))).toBe(true);
+    const two = structuredClone(met);
+    two.runner.grip.push(createCardInstance(two, UNITY));
+    expect(asRunner(two, () => iceMayFlatline(two, 'hq'))).toBe(false);
+  });
+
   it('the credits to break run down along the route, and known ice counts (10.4.4)', () => {
     const { s } = board([KARUNA], {}, 3);
     for (let i = 0; i < 2; i++) installIceForTest(s, KARUNA, 'hq', false);
@@ -134,6 +191,39 @@ describe('R-550: the guessed board', () => {
     const shown = structuredClone(broke);
     shown.corp.servers.hq.ice[0].isRezzed = true;
     expect(may(shown)).toBe(true);
+  });
+});
+
+describe('R-550: two ice seen in HQ', () => {
+  /** HQ of Whitespace, Palisade, an agenda and an operation, all seen, the ice in `order`; then `put` goes down. */
+  const after = (order: [number, number], put: number): GameState => {
+    const { s } = board([], {});
+    s.corp.clicks = 3;
+    s.activePlayer = 'corp';
+    s.corp.hq = [];
+    const ids = [WHITESPACE, PALISADE, AGENDA, FILLER].map(c => giveCard(s, 'corp', c));
+    let at = s;
+    for (const i of [...order, 2, 3]) {
+      const next = structuredClone(at);
+      revealInHand(next, 'corp', next.corp.hq.filter(c => c.instanceId === ids[i]));
+      updateKnowledge(at, next);
+      at = next;
+    }
+    const down = structuredClone(at);
+    const [ice] = down.corp.hq.splice(down.corp.hq.findIndex(c => c.instanceId === ids[put]), 1);
+    down.corp.servers.hq.ice.push(ice);
+    updateKnowledge(at, down);
+    expect(down.corp.iceFromHq![ids[put]].sure).toHaveLength(2);
+    return down;
+  };
+  it('no guess, whichever was seen last and whichever goes down (10.2.2a)', () => {
+    for (const order of [[0, 1], [1, 0]] as [number, number][]) for (const put of [0, 1]) expect(guessIce(after(order, put)).size).toBe(0);
+  });
+
+  it('never an ice the record does not name', () => {
+    const { s } = board([KARUNA], { 0: { unknown: 5, sure: [[PALISADE, 1]] } }); // no Palisade is unseen any more
+    s.corp.rd = s.corp.rd.filter(c => c.cardCode !== ANEMONE && c.cardCode !== WHITESPACE);
+    expect(guessIce(s).size).toBe(0);
   });
 });
 
@@ -164,6 +254,34 @@ describe('R-550: the deciding Runner', () => {
     new HeuristicRunnerAI({ planner: false }).chooseAction(s);
     agentDecision('corp', () => new HeuristicRunnerAI({}).chooseAction(s));
     expect(iceGuessCounts).toEqual(was);
+  });
+
+  it('a run begun without the guess is not given up for it: the outer ice turns up, the inner one is guessed right', () => {
+    const play = (record: boolean) => {
+      const s = newGame(7);
+      startRunnerTurn(s);
+      s.runner.clicks = 2;
+      s.corp.credits = 12;
+      s.runner.credits = 6;
+      s.corp.hq = [];
+      s.corp.knownToRunner = [];
+      s.corp.rd = [KARUNA, KARUNA, ...Array<string>(9).fill(AGENDA), ...Array<string>(6).fill(FILLER)].map(c => createCardInstance(s, c));
+      for (let i = 0; i < 5; i++) giveCard(s, 'corp', i < 3 ? AGENDA : FILLER);
+      s.runner.grip = [UNITY, UNITY].map(c => createCardInstance(s, c));
+      const inner = installIceForTest(s, TITHE, 'remote-1', false);
+      s.corp.servers['remote-1'].root.push(createCardInstance(s, AGENDA));
+      installIceForTest(s, PALISADE, 'remote-1', false);
+      for (const sv of ['hq', 'rd']) installIceForTest(s, PALISADE, sv, true);
+      for (const p of [CLEAVER, CARMEN]) installProgramForTest(s, p);
+      if (record) s.corp.iceFromHq = { [inner]: { unknown: 0, sure: [[TITHE, 1]] } };
+      const corp = createAgent('corp');
+      const rezAll = { side: 'corp' as const, chooseAction: (x: GameState) => corp.chooseAction(x), chooseRez: (_: GameState, c: CardInstance[]): GameAction | null => (c.length ? { type: 'REZ_CARD', player: 'corp', cardInstanceId: c[0].instanceId } : null) };
+      const game = new GameRunner({ ...s, stops: { corp: 'ai', runner: 'ai' } } as GameState, { corp: rezAll, runner: createAgent('runner') });
+      for (let n = 0; n < 80 && game.state.activePlayer === 'runner' && !game.state.winner && game.step(); n++);
+      return game.state.runner.score;
+    };
+    expect(play(false)).toBeGreaterThan(0);
+    expect(play(true)).toBe(play(false));
   });
 
   it('on the Corp\'s turn too, and an answer the real board refuses is asked again there', () => {

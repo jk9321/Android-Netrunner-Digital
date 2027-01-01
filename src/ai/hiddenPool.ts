@@ -1,5 +1,5 @@
 import { CardInstance, GameState, SideCode, getCardDefinition } from '../core';
-import { certainInArchives, findInstalledCorpCard, hiddenFromRunner, isAdvanceableCode, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
+import { certainInArchives, certainInHand, findInstalledCorpCard, hiddenFromRunner, isAdvanceableCode, runnerRootKinds, seenInHand, sureInHand } from '../core/engine/helpers';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { memo, stateEntries } from './valueModel';
 import { corpSeenGrip } from './oracle';
@@ -55,6 +55,19 @@ export function onePool(state: GameState, viewer: SideCode): HiddenPool {
 }
 
 /**
+ * The Runner's pool with HQ's sure cards taken out by name (certainInHand) instead of by class (sureHqCodes): a code stays
+ * in while one copy of it may have left HQ. For a reader that asks which card one installed card is (iceGuess.ts, and the
+ * worst case behind it, iceCosts.ts iceMayFlatline): the class count takes the first seen out, so there it would always
+ * answer with the last one seen.
+ */
+export function unseenByName(state: GameState): readonly string[] {
+  const entries = stateEntries(pools, state);
+  let p = entries.get('name');
+  if (!p) entries.set('name', (p = build(state, 'runner', certainInHand(state, 'corp').flatMap(([code, n]) => Array<string>(n).fill(code)))));
+  return p.codes;
+}
+
+/**
  * The HQ cards the Runner surely knows are there, by code: the agendas and the rest, each class by its sure count
  * (sureInHand), as hqKnown below counts them. Known approximation (step 0's note 2, kept): the count is by class,
  * so the code taken out can be a copy that left; it only removes a code present in a hidden zone, so it never adds a card.
@@ -95,7 +108,7 @@ export function hqMix(state: GameState, sure: (k: ReturnType<typeof hqKnown>) =>
   return k.size === 0 ? empty : (sure(k) + rest(k.unseen)) / k.size;
 }
 
-function build(state: GameState, viewer: SideCode): HiddenPool {
+function build(state: GameState, viewer: SideCode, inHq: readonly string[] = viewer === 'runner' ? sureHqCodes(state) : []): HiddenPool {
   const corp = state.corp;
   if (viewer === 'corp') return { codes: corp.rd.map(c => c.cardCode), hiddenIce: 0, removed: [], viewer };
   const servers = Object.values(corp.servers);
@@ -107,7 +120,7 @@ function build(state: GameState, viewer: SideCode): HiddenPool {
     if (at >= 0) removed.push(...codes.splice(at, 1));
   };
   for (const [code, n] of certainInArchives(state)) for (let i = 0; i < n; i++) out(code);
-  for (const code of sureHqCodes(state)) out(code);
+  for (const code of inHq) out(code);
   for (const e of certainRdMarks(state)) out(e.code);
   return { codes, hiddenIce: ice.length, removed, viewer };
 }

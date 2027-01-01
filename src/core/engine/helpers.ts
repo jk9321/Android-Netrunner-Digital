@@ -840,7 +840,9 @@ function updateIceFromHq(prev: GameState, state: GameState, walk: RdWalk): void 
     for (const [code, n] of certainInHand(state, 'corp')) {
       const stayed = n - (sureThen.get(code) ?? 0) - came;
       if (stayed <= 0) continue;
-      kept = kept.map(([id, e]) => [id, { ...e, sure: e.sure.map(([c, k]): [string, number] => [c, c === code ? k - stayed : k]).filter(([, k]) => k > 0) }]);
+      // As many surely there as the entry names, none of them come now: no copy of it left
+      const left = (k: number) => (n - came >= k ? 0 : k - stayed);
+      kept = kept.map(([id, e]) => [id, { ...e, sure: e.sure.map(([c, k]): [string, number] => [c, c === code ? left(k) : k]).filter(([, k]) => k > 0) }]);
     }
     kept = kept.filter(([, e]) => e.sure.length > 0);
   }

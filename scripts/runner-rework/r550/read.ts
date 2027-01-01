@@ -30,7 +30,6 @@ const C: any = await import(`${R}/core/index.ts`);
 const D: any = await import(`${R}/data/decks.ts`);
 const SP: any = await import(`${R}/data/testDecks/standardPool.ts`);
 const H: any = await import(`${R}/core/engine/helpers.ts`);
-const HP: any = await import(`${R}/ai/hiddenPool.ts`);
 const CD: any = await import(`${R}/ai/cards/index.ts`);
 const SC: any = await import(`${R}/ai/subroutineCosts.ts`);
 const BP: any = await import(`${R}/ai/breakPlans.ts`);
@@ -90,7 +89,7 @@ function track(s: any, n: any, K: Recs): void {
     for (const [code, c] of sureOf(n)) {
       const up = c - (was.get(code) ?? 0) - came;
       // that card is surely in HQ again and did not come there now: so many copies did not leave
-      if (up > 0) for (const q of K.values()) if (q.sure.has(code)) q.sure.set(code, Math.max(0, q.sure.get(code)! - up));
+      if (up > 0) for (const q of K.values()) if (q.sure.has(code)) q.sure.set(code, c - came >= q.sure.get(code)! ? 0 : Math.max(0, q.sure.get(code)! - up));
     }
     const a = s.activeRun;
     if (a && a.icePosition !== null && a.phase === 'approach_ice') {
@@ -111,7 +110,16 @@ function track(s: any, n: any, K: Recs): void {
   }
 }
 const copyRecs = (K: Recs): Recs => new Map([...K].map(([id, q]) => [id, { ...q, sure: new Map(q.sure) }]));
-const pool = (s: any) => { const codes = HP.onePool(s, 'runner').codes as string[]; return { m: tally(codes), size: codes.length }; };
+/** the unseen cards, HQ's sure ones taken out by name */
+const pool = (s: any) => {
+  const m = tally([...s.corp.hq, ...s.corp.rd, ...s.corp.archives.faceDown, ...Object.values(s.corp.servers).flatMap((v: any) => [...v.ice, ...v.root].filter((c: any) => H.hiddenFromRunner(c)))].map((c: any) => c.cardCode));
+  const out = (code: string, n: number) => m.set(code, Math.max(0, (m.get(code) ?? 0) - n));
+  for (const [c, n] of [...H.certainInArchives(s), ...H.certainInHand(s, 'corp')]) out(c, n);
+  for (const e of RK.certainRdMarks(s)) out(e.code, 1);
+  let size = 0;
+  for (const n of m.values()) size += n;
+  return { m, size };
+};
 type Guess = Map<string, string>;
 /** an ice's likeliest card at more than .5, surest first, never more copies than are unseen; not the ice being approached */
 function guess(s: any, K: Recs, passedOut = false): Guess {
@@ -126,12 +134,12 @@ function guess(s: any, K: Recs, passedOut = false): Guess {
     if (!q || c.instanceId === at || !H.hiddenFromRunner(c) || ![...q.sure.values()].some(v => v > 0)) continue;
     let sum = 0, code = '', top = 0;
     for (const [x, n] of m) {
-      if (!isIce(x)) continue;
+      if (!isIce(x) || n === 0) continue;
       const v = Math.min(n, q.sure.get(x) ?? 0) + (q.unknown * n) / size;
       sum += v;
       if (v > top) { top = v; code = x; }
     }
-    if (sum > 0 && top / sum > 0.5 + 1e-9 && !(passedOut && q.passed >= cost(code))) best.push({ id: c.instanceId, code, p: top / sum });
+    if (sum > 0 && (q.sure.get(code) ?? 0) > 0 && top / sum > 0.5 + 1e-9 && !(passedOut && q.passed >= cost(code))) best.push({ id: c.instanceId, code, p: top / sum });
   }
   const left = new Map(m);
   for (const { id, code } of best.sort((x, y) => y.p - x.p)) if (left.get(code)! > 0) { left.set(code, left.get(code)! - 1); g.set(id, code); }
@@ -143,7 +151,7 @@ function guess(s: any, K: Recs, passedOut = false): Guess {
 function place(n: any, g: Guess): boolean {
   const marks = new Set(RK.certainRdMarks(n).map((e: any) => e.id));
   const spare = tally(n.corp.hq.map((c: any) => c.cardCode));
-  for (const c of HP.sureHqCodes(n)) spare.set(c, (spare.get(c) ?? 0) - 1);
+  for (const [c, k] of H.certainInHand(n, 'corp')) spare.set(c, (spare.get(c) ?? 0) - k);
   const ices = iceOf(n).map(x => x.c).filter(c => H.hiddenFromRunner(c));
   for (const [id, code] of g) {
     const c = ices.find(x => x.instanceId === id);
@@ -214,7 +222,7 @@ function routeWorst(s: any, k: string): number {
 const guard = (s: any, g: Guess): Guess => {
   const at = new Map(iceOf(s).map(x => [x.c.instanceId, x.k]));
   const safe = new Map<string, boolean>();
-  return new Map([...g].filter(([id]) => { const k = at.get(id)!; if (!safe.has(k)) safe.set(k, routeWorst(s, k) <= s.runner.grip.length); return safe.get(k); }));
+  return new Map([...g].filter(([id]) => { const k = at.get(id)!; if (!safe.has(k)) safe.set(k, IC ? !PR.agentDecision('runner', () => HV.inDecision(s, 'runner', () => IC.iceMayFlatline(s, k))) : routeWorst(s, k) <= s.runner.grip.length); return safe.get(k); }));
 };
 const worth = (s: any, k: string): number => { clear(); return PR.agentDecision('runner', () => HV.inDecision(s, 'runner', () => RD.runWorth(s, k))); };
 
@@ -372,7 +380,7 @@ function match(s: any, K: Recs, at: string): void {
   if (!g.size) return;
   for (const k of new Set(iceOf(s).filter(x => g.has(x.c.instanceId)).map(x => x.k))) {
     const t = performance.now();
-    const b = PR.agentDecision('runner', () => IC.iceMayFlatline(s, k));
+    const b = PR.agentDecision('runner', () => HV.inDecision(s, 'runner', () => IC.iceMayFlatline(s, k)));
     same.guardMs = Math.max(same.guardMs, performance.now() - t);
     same.guards++;
     const a = routeWorst(s, k) > s.runner.grip.length;

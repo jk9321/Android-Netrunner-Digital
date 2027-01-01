@@ -50,6 +50,16 @@ describe('R-550: corp.iceFromHq', () => {
     expect(t.corp.iceFromHq).toBeUndefined();
   });
 
+  it('two copies seen, both seen again after the install: neither left (1.12.3)', () => {
+    const [s, [, , tower]] = board([WALL, WALL, TOWER, AGENDA], [0, 1]);
+    const down = install(s, tower);
+    expect(down.corp.iceFromHq![tower].sure).toEqual([[WALL, 2]]);
+    const t = structuredClone(down);
+    revealInHand(t, 'corp', t.corp.hq.filter(c => c.cardCode === WALL));
+    updateKnowledge(down, t);
+    expect(t.corp.iceFromHq).toBeUndefined();
+  });
+
   it('a copy that comes back to HQ in the open says nothing of the one that left (1.12.3)', () => {
     const [s, [, tower]] = board([WALL, TOWER, AGENDA], [0, 1]);
     const down = install(s, tower);

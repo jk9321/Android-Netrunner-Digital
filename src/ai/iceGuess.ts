@@ -1,8 +1,8 @@
 import { CardInstance, GameState, getCardDefinition, getCardScript } from '../core';
-import { certainInArchives, hiddenFromRunner, iceAtPosition } from '../core/engine/helpers';
+import { certainInArchives, certainInHand, hiddenFromRunner, iceAtPosition } from '../core/engine/helpers';
 import { certainRdMarks } from '../core/engine/rdKnowledge';
 import { CARDS } from './cards';
-import { onePool, sureHqCodes } from './hiddenPool';
+import { unseenByName } from './hiddenPool';
 import { corpRezzes, iceMayFlatline } from './iceCosts';
 import { NOTHING, type RunOptions } from './runs';
 import { runWorth } from './runner/read';
@@ -20,7 +20,7 @@ import { asRezzed } from './subroutineCosts';
 
 /** The guessed code by the ice's instance id. */
 export type IceGuesses = ReadonlyMap<string, string>;
-/** The guesses that last counted, by server: kept by the agent for the steps of a run that the walk can't price. */
+/** The guesses that counted at the last decision outside a run, by server (empty: none there did); what a run goes on with. */
 export type GuessMemory = Map<string, IceGuesses>;
 
 const isIce = (code: string) => getCardDefinition(code).type_code === 'ice';
@@ -34,7 +34,8 @@ const facedownIce = (state: GameState): CardInstance[] => Object.values(state.co
 
 /**
  * The likeliest card of each recorded ice, where it is likelier than every other ice together. An unseen code weighs the
- * copies the Runner surely saw in HQ (no more than are still unseen), and its share of the HQ cards it could not name.
+ * copies the Runner surely saw in HQ (no more than are still unseen), and its share of the HQ cards it could not name; only
+ * a code the record names is ever the guess.
  * The surest guess first, never more copies of a code than are unseen; none for the ice being approached, which the Corp
  * is about to rez or not.
  */
@@ -42,7 +43,7 @@ export function guessIce(state: GameState): IceGuesses {
   const guesses = new Map<string, string>();
   const records = state.corp.iceFromHq;
   if (!records) return guesses;
-  const unseen = onePool(state, 'runner').codes;
+  const unseen = unseenByName(state);
   const copies = tally(unseen);
   const met = state.activeRun?.isSuccessful ? undefined : iceAtPosition(state)?.instanceId;
   const best: { id: string; code: string; chance: number }[] = [];
@@ -59,7 +60,7 @@ export function guessIce(state: GameState): IceGuesses {
       if (weight > top.weight) top = { code, weight };
     }
     // More than half: at exactly half two codes would tie, and the pool's own order, which is hidden, would pick
-    if (2 * top.weight > all + NOTHING) best.push({ id, code: top.code, chance: top.weight / all });
+    if (sure.has(top.code) && 2 * top.weight > all + NOTHING) best.push({ id, code: top.code, chance: top.weight / all });
   }
   for (const { id, code } of best.sort((a, b) => b.chance - a.chance)) {
     const left = copies.get(code)!;
@@ -83,7 +84,7 @@ function place(state: GameState, board: GameState, guesses: IceGuesses): boolean
   const none = new Map<string, number>();
   const zones = [
     { cards: corp.rd.filter(c => !marked.has(c.instanceId)), sure: none },
-    { cards: corp.hq, sure: tally(sureHqCodes(state)) },
+    { cards: corp.hq, sure: new Map(certainInHand(state, 'corp')) },
     { cards: corp.archives.faceDown, sure: new Map(certainInArchives(state)) },
     { cards: ice, sure: none },
   ];
@@ -128,28 +129,28 @@ function withGuesses(state: GameState, guesses: IceGuesses): GameState | null {
 /**
  * The board the deciding Runner decides on: `state` itself where no guess counts. A server's guesses are dropped together
  * where the ice ahead there could flatline the Runner at its worst (iceMayFlatline), and count only where a run there is
- * worth more with them; where the walk can't price the run either way (inside one),
- * as last time, for the same guesses.
+ * worth more with them. That is settled as the run begins and kept until it ends (`memory`), the same guesses only: a guess
+ * that turned on inside a run would change what stopping is worth, not the run. A run found under way is settled at its first
+ * decision.
  */
 export function guessedIceBoard(state: GameState, options: RunOptions, memory: GuessMemory): GameState {
   const guesses = guessIce(state);
-  if (guesses.size === 0) return state;
   const counted = new Map<string, string>();
   for (const server of Object.values(state.corp.servers)) {
     const here = new Map(server.ice.flatMap(c => (guesses.has(c.instanceId) ? [[c.instanceId, guesses.get(c.instanceId)!] as const] : [])));
-    if (here.size === 0 || iceMayFlatline(state, server.id)) continue;
-    const board = withGuesses(state, here);
-    if (!board) continue;
-    const plain = runWorth(state, server.id, options);
-    const guessed = runWorth(board, server.id, options);
-    if (plain > -Infinity || guessed > -Infinity) {
-      if (guessed > plain + NOTHING) memory.set(server.id, here);
-      else memory.delete(server.id);
-    }
-    const good = memory.get(server.id);
-    if (good && [...here].every(([id, code]) => good.get(id) === code)) for (const [id, code] of here) counted.set(id, code);
+    const settled = state.activeRun ? memory.get(server.id) : undefined;
+    const safe = here.size > 0 && !iceMayFlatline(state, server.id);
+    if (!settled) memory.set(server.id, safe && worthMore(state, server.id, here, options) ? here : NO_GUESS);
+    const good = memory.get(server.id)!;
+    if (safe && [...here].every(([id, code]) => good.get(id) === code)) for (const [id, code] of here) counted.set(id, code);
   }
   return (counted.size > 0 && withGuesses(state, counted)) || state;
+}
+const NO_GUESS: IceGuesses = new Map();
+/** Whether a run on `server` is worth more with its guesses than without. */
+function worthMore(state: GameState, server: string, guesses: IceGuesses, options: RunOptions): boolean {
+  const board = withGuesses(state, guesses);
+  return !!board && runWorth(board, server, options) > runWorth(state, server, options) + NOTHING;
 }
 
 /** Decisions asked on a guessed board, and those whose answer the real board refused (asked again there), for the scripts. */

@@ -86,21 +86,47 @@ describe('R-550: how a guessed ice stands', () => {
   });
 });
 
-describe('R-550: where the walk refuses the run with and without the guess', () => {
-  it('the last answer stands for the same guesses, and not for another ice there', () => {
+describe('R-550: settled as the run begins, kept until it ends', () => {
+  const inRun = (s: GameState): GameState => ({ ...structuredClone(s), activeRun: { server: 'hq', icePosition: null, phase: 'movement' } as unknown as GameState['activeRun'] });
+  const TWO = [[KARUNA, ONE]] as [string, Entry?][];
+  const rd = { rd: [WHITESPACE, FILLER] };
+  it('a yes stays whatever the run is worth, for the same guesses only', () => {
     const memory: GuessMemory = new Map();
-    const s = board([[KARUNA, ONE]], { rd: [WHITESPACE, FILLER] });
+    const s = board(TWO, rd);
     expect(guessed(s, memory)).not.toBe(s);
-    Object.assign(worth, { plain: -Infinity, guessed: -Infinity });
-    const later = structuredClone(s);
+    Object.assign(worth, { plain: 1, guessed: 0 });
+    const later = inRun(s);
     expect(guessed(later, memory)).not.toBe(later);
-    const other = board([[WHITESPACE], [KARUNA, ONE]], { rd: [WHITESPACE, FILLER] });
+    const other = inRun(board([[WHITESPACE], [KARUNA, ONE]], rd));
     expect(guessIce(other).size).toBe(1);
     expect(guessed(other, memory)).toBe(other);
-    // And a no is forgotten with its run
-    Object.assign(worth, { plain: 1, guessed: 0 });
     const worse = structuredClone(s);
-    expect(guessed(worse, memory)).toBe(worse);
-    expect(memory.size).toBe(0);
+    expect(guessed(worse, memory)).toBe(worse); // the run over, it is asked again
+  });
+
+  it('a no stays too, and a run found under way is settled at its first decision', () => {
+    const memory: GuessMemory = new Map();
+    Object.assign(worth, { plain: 1, guessed: 0 });
+    const s = board(TWO, rd);
+    expect(guessed(s, memory)).toBe(s);
+    Object.assign(worth, { plain: 0, guessed: 1 });
+    const later = inRun(s);
+    expect(guessed(later, memory)).toBe(later);
+    const fresh: GuessMemory = new Map();
+    const found = inRun(s);
+    expect(guessed(found, fresh)).not.toBe(found);
+    Object.assign(worth, { plain: 1, guessed: 0 });
+    const next = inRun(s);
+    expect(guessed(next, fresh)).not.toBe(next);
+  });
+
+  it('the guard still drops it inside the run (10.4.4)', () => {
+    const memory: GuessMemory = new Map();
+    const s = board(TWO, { rd: [WHITESPACE, KARUNA, FILLER] });
+    expect(guessed(s, memory)).not.toBe(s);
+    const later = inRun(s);
+    later.corp.credits = 9; // pays for a Karunā
+    later.runner.grip = later.runner.grip.slice(0, 2);
+    expect(guessed(later, memory)).toBe(later);
   });
 });
