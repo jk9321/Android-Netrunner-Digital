@@ -19,7 +19,7 @@ import { serverApproachTolls } from './walk/tolls';
 import { smallestMixes } from './walk/trashMix';
 import { K } from './params';
 import { approachFacts, BLOCK, BLOCKED, botulusBreaks, cheaper, clickBreaks, encounterSubs, fitsIce, type IcePrice, meets, onceFree, ownRun, plannedSubroutines, runClick, runFactsOf, selfBreakCredits, spendCost, subroutineBlocks, subroutineFacts, tagCost, tankDamage, tankOf, total } from './subroutineCosts';
-import { bestBreakPlan, breakPlans, breakRoom, runBudget } from './breakPlans';
+import { bestBreakPlan, breakPlans, breakRoom, faceupCopies, planCost, type PlanSpends, runBudget, runStealthCredits } from './breakPlans';
 import type { RunOptions } from './runs';
 
 /**
@@ -84,19 +84,21 @@ function poolDamages(state: GameState, ice: CardInstance): number[] {
   });
 }
 const rezCost = (code: string): number => getCardDefinition(code).cost ?? 0;
-/** `ice` read as a `code` the Corp rezzed: the credits that break it (null: none do), its rez's damage while still to be rezzed, and its subroutines. */
-function rezzedAs(state: GameState, ice: CardInstance, code: string): { breaks: number | null; onRez: number; subs: { label: string; i: number }[] } {
+interface Way { credits: number; spends: PlanSpends }
+/** `ice` read as a `code` the Corp rezzed: the plans that break it, the cheapest first (bestBreakPlan's order), its rez's damage while still to be rezzed, and its subroutines. */
+function rezzedAs(state: GameState, ice: CardInstance, code: string): { ways: Way[]; onRez: number; subs: { label: string; i: number }[] } {
   // its own id: the subroutine and strength caches are keyed by instance, and this card is not the installed one
   const as: CardInstance = { ...ice, instanceId: `${ice.instanceId}~${code}`, cardCode: code, isRezzed: true };
   const subs = plannedSubroutines(state, as).map((sub, i) => ({ label: sub.label, i }));
   const onRez = !ice.isRezzed && state.corp.hq.length > 0 ? (CARDS[code]?.holdFacts?.rezDuringRun?.netDamage ?? 0) : 0;
-  return { breaks: bestBreakPlan(state, as, subs.length)?.credits ?? null, onRez, subs };
+  const ways = breakPlans(state, as, subs.length).sort((a, b) => planCost(a.plan) - planCost(b.plan)).map(({ plan, spends }) => ({ credits: plan.credits, spends }));
+  return { ways, onRez, subs };
 }
 const through = (state: GameState, code: string, subs: { label: string; i: number }[]): number => tankDamage(resolvingBoard(state, code), subs).damage;
 /** The damage `ice` does where it is a `code` the Corp rezzed, met alone with the whole pool: its subroutines' (poolDamages) and its rez's. */
 function damageAs(state: GameState, ice: CardInstance, code: string): number {
-  const { breaks, onRez, subs } = rezzedAs(state, ice, code);
-  return onRez + (breaks !== null && breaks <= state.runner.credits ? 0 : through(state, code, subs));
+  const { ways, onRez, subs } = rezzedAs(state, ice, code);
+  return onRez + (ways.length > 0 && ways[0].credits <= state.runner.credits ? 0 : through(state, code, subs));
 }
 /** What an ice does as it is met (HoldFacts.encounter, 6.9.3a), each part at its worst: the cards and the credits it takes. */
 function metAtWorst(state: GameState, ice: CardInstance, code: string): { damage: number; credits: number } {
@@ -115,28 +117,31 @@ const runEventsNow = (state: GameState): CardInstance[] => {
  * Whether the ice still to meet on `server` could take more cards than the grip holds (10.4.4), at its worst: the known
  * ice, and under each facedown ice any card of the unseen list, as far as the Corp's credits pay for them all together. The
  * Runner's credits run down the same way, the outermost ice first: an ice with subroutines is broken while what is left pays
- * for all of them, else its damage counts and nothing is left (part of it may be broken). Behind an ice that can trash a program nothing is
- * left either: the breaker may be gone, or the credits be spent to keep it. What an ice does as it is met comes
+ * for all of them (its breakers' counters and the cards discarded to them too: PlanSpends), else its damage counts and nothing
+ * breaks after it (part of it may be broken, with what was left). Behind an ice that can trash a program nothing
+ * breaks either: the breaker may be gone, or the credits be spent to keep it. What an ice does as it is met comes
  * first (metAtWorst). Before a run, a run event that could begin it is out of the grip and paid for. Not a chance: the
  * worst case, asked before a guess at one of the ice is trusted (iceGuess.ts), since a wrong guess there could cost the game.
  */
 export function iceMayFlatline(state: GameState, server: string): boolean {
   const run = state.activeRun;
   const at = run?.server === server ? run.icePosition : null;
-  const ahead = state.corp.servers[server].ice.filter((_, i) => at === null || i <= at).reverse();
+  // In the movement step the ice at the position is passed (6.9.4); in an empty position it is the one just outward (6.2.4)
+  const passed = run?.phase === 'movement' || !!run?.positionEmpty;
+  const ahead = state.corp.servers[server].ice.filter((_, i) => at === null || i < at || (i === at && !passed)).reverse();
   const counts = new Map<string, number>();
   for (const code of unseenByName(state)) if (getCardDefinition(code).type_code === 'ice') counts.set(code, (counts.get(code) ?? 0) + 1);
-  interface Hit { codes: string[]; rez: number; damage: number; drain: number; through: number; breaks: number | null; spoils: boolean }
+  interface Hit { codes: string[]; rez: number; damage: number; drain: number; through: number; ways: Way[]; spoils: boolean }
   const hit = (ice: CardInstance, code: string): Hit => {
-    const { breaks, onRez, subs } = rezzedAs(state, ice, code);
+    const { ways, onRez, subs } = rezzedAs(state, ice, code);
     const met = metAtWorst(state, ice, code);
-    return { codes: [code], rez: ice.isRezzed ? 0 : rezCost(code), damage: onRez + met.damage, drain: met.credits, through: through(state, code, subs), breaks: subs.length > 0 ? breaks : 0, spoils: subs.some(s => takesPrograms(s.label)) };
+    return { codes: [code], rez: ice.isRezzed ? 0 : rezCost(code), damage: onRez + met.damage, drain: met.credits, through: through(state, code, subs), ways: subs.length > 0 ? ways : [{ credits: 0, spends: {} }], spoils: subs.some(s => takesPrograms(s.label)) };
   };
   // Cards that do and cost the same are one choice
   const alike = (hits: Hit[]): Hit[] => {
     const by = new Map<string, Hit>();
     for (const h of hits) {
-      const key = [h.rez, h.damage, h.drain, h.through, h.breaks, h.spoils].join();
+      const key = [h.rez, h.damage, h.drain, h.through, h.spoils, JSON.stringify(h.ways)].join();
       const same = by.get(key);
       if (same) same.codes.push(...h.codes);
       else by.set(key, h);
@@ -144,12 +149,24 @@ export function iceMayFlatline(state: GameState, server: string): boolean {
     return [...by.values()];
   };
   const hits = ahead.map(ice => alike((hiddenFromRunner(ice) ? [...counts.keys()] : [ice.cardCode]).filter(code => ice.isRezzed || corpRezzes(state, rezCost(code))).map(code => hit(ice, code))));
-  const most = hits.map(h => Math.max(0, ...h.map(x => x.damage + x.through)));
+  const most = hits.map(h => Math.max(0, ...h.map(x => x.damage + Math.max(x.through, ...x.ways.map(w => w.spends.gripCards ?? 0)))));
   const tried = new Set<string>();
-  const over = (i: number, left: number, corp: number, purse: number): boolean => {
+  // What the plans before spent besides credits (PlanSpends): each card's counters, stealth credits, once per run uses.
+  // Null behind an ice not broken in full, or that can trash a program: nothing breaks any more
+  type Spent = Record<string, number> | null;
+  const rig = installedRunnerCards(state);
+  const fits = ({ counters: used, oncePerRun, stealthCredits = 0, gripCards = 0 }: PlanSpends, spent: Spent, left: number): Spent => {
+    if (!spent || gripCards > left) return null;
+    const now = { ...spent };
+    const take = (key: string, n: number, of: number): boolean => n === 0 || (now[key] = (now[key] ?? 0) + n) <= of;
+    const card = used && rig.find(c => c.instanceId === used.cardId);
+    const held = !used || !card ? 0 : runFactsOf(card.cardCode)?.breaker?.breakByHostedCopy ? faceupCopies(card) : counters(card, used.kind);
+    return take(used?.cardId ?? '', used?.n ?? 0, held) && take('stealth', stealthCredits, runStealthCredits(state)) && take(oncePerRun ?? '', oncePerRun ? 1 : 0, 1) ? now : null;
+  };
+  const over = (i: number, left: number, corp: number, purse: number, spent: Spent): boolean => {
     if (left < 0) return true;
     if (most.slice(i).reduce((a, b) => a + b, 0) <= left) return false;
-    const key = `${i}|${left}|${corp}|${purse}|${[...counts.values()].join()}`;
+    const key = `${i}|${left}|${corp}|${purse}|${JSON.stringify(spent)}|${[...counts.values()].join()}`;
     if (tried.has(key)) return false; // the same place reached another way, with no way over from it
     tried.add(key);
     const unseen = hiddenFromRunner(ahead[i]);
@@ -157,18 +174,22 @@ export function iceMayFlatline(state: GameState, server: string): boolean {
       const code = unseen ? h.codes.find(c => counts.get(c)! > 0) : undefined;
       if ((unseen && !code) || h.rez > corp) continue;
       const held = Math.max(0, purse - h.drain);
-      const broken = h.breaks !== null && h.breaks <= held;
+      // The cheapest plan that what is left still pays for besides credits
+      const grip = left - h.damage;
+      const way = h.ways.find(w => fits(w.spends, spent, grip));
+      const broken = !!way && way.credits <= held;
       if (code) counts.set(code, counts.get(code)! - 1);
-      const dead = over(i + 1, left - h.damage - (broken ? 0 : h.through), corp - h.rez, broken && !h.spoils ? held - h.breaks! : 0);
+      const after = grip - (broken ? way.spends.gripCards ?? 0 : h.through);
+      const dead = broken && !h.spoils ? over(i + 1, after, corp - h.rez, held - way.credits, fits(way.spends, spent, grip)) : over(i + 1, after, corp - h.rez, 0, null);
       if (code) counts.set(code, counts.get(code)! + 1);
       if (dead) return true;
     }
     // Left facedown; a rezzed ice is met whatever the Corp does
-    return !ahead[i].isRezzed && over(i + 1, left, corp, purse);
+    return !ahead[i].isRezzed && over(i + 1, left, corp, purse, spent);
   };
   const events = run ? [] : runEventsNow(state);
   const paid = Math.max(0, ...events.map(c => getCardDefinition(c.cardCode).cost ?? 0));
-  return over(0, state.runner.grip.length - Math.min(1, events.length), state.corp.credits, Math.max(0, state.runner.credits - paid));
+  return over(0, state.runner.grip.length - Math.min(1, events.length), state.corp.credits, Math.max(0, state.runner.credits - paid), {});
 }
 /**
  * The damage risk of the unknown unrezzed ice on one route, together: each is an independent draw from the unseen pool

@@ -266,8 +266,7 @@ class Guesser {
       for (const k of new Set([...g.keys()].map(id => at.get(id)!))) {
         const b = show(s, new Map([...g].filter(([id]) => at.get(id) === k)));
         if (!b) continue;
-        const was = worth(s, k), now = worth(b, k);
-        const good = was === -Infinity && now === -Infinity ? this.good.get(k) ?? false : now > was + 1e-9;
+        const good = s.activeRun ? this.good.get(k) ?? false : worth(b, k) > worth(s, k) + 1e-9;
         this.good.set(k, good);
         if (good) keep.add(k);
       }
@@ -388,7 +387,7 @@ function liar(set: string, s: any, at: any, code: string, real: string): any {
 // ---------------------------------------------------------------- the recorded games
 const files = (readdirSync(DIR, { recursive: true }) as string[]).filter(f => /games-.*jsonl$/.test(f)).sort();
 const count = { games: 0, bad: 0, turns: 0, looks: 0, guesses: 0, right: 0, afterGuard: 0, turnsWith: 0, picksGames: 0, picksAsked: 0, G: 0, A: 0, GRuns: 0, ARuns: 0, askedInRun: 0, GInRun: 0, AInRun: 0 };
-const same = { asked: 0, rec: 0, guess: 0, guards: 0, guard: 0, guardMore: 0, guardMs: 0, today: 0, picks: 0, changed: 0, changedReal: 0, ms: 0, msToday: 0 };
+const same = { asked: 0, rec: 0, guess: 0, guards: 0, guard: 0, guardMore: 0, guardMs: 0, fed: 0, today: 0, picks: 0, changed: 0, changedReal: 0, ms: 0, msToday: 0 };
 const flat = (m: Iterable<readonly [string, any]>) => JSON.stringify([...m].map(([k, v]) => [k, v]).sort());
 /** The game's own code beside this script's at one decision */
 function match(s: any, K: Recs, at: string): void {
@@ -406,6 +405,10 @@ function match(s: any, K: Recs, at: string): void {
     const b = PR.agentDecision('runner', () => HV.inDecision(s, 'runner', () => IC.iceMayFlatline(s, k)));
     same.guardMs = Math.max(same.guardMs, performance.now() - t);
     same.guards++;
+    // a breaker that lives on counters, and two ice or more to meet: the guard runs down credits only
+    const r = s.activeRun?.server === k ? s.activeRun : null;
+    const ahead = s.corp.servers[k].ice.filter((_: any, i: number) => !r || r.icePosition === null || i < r.icePosition || (i === r.icePosition && r.phase !== 'movement')).length;
+    same.fed += +(ahead >= 2 && s.runner.rig.programs.some((c: any) => { const f = CD.CARDS[c.cardCode]?.runFacts?.breaker; return f?.breakByCounter || f?.boostPerCounter || f?.breakByHostedCopy; }));
     const a = routeWorst(s, k) > s.runner.grip.length;
     if (a !== b) { same.guard++; same.guardMore += +b; console.log('GUARD', at, k, routeWorst(s, k), s.runner.grip.length, b); }
   }

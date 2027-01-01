@@ -130,19 +130,18 @@ function withGuesses(state: GameState, guesses: IceGuesses): GameState | null {
  * The board the deciding Runner decides on: `state` itself where no guess counts. A server's guesses are dropped together
  * where the ice ahead there could flatline the Runner at its worst (iceMayFlatline), and count only where a run there is
  * worth more with them. That is settled as the run begins and kept until it ends (`memory`), the same guesses only: a guess
- * that turned on inside a run would change what stopping is worth, not the run. A run found under way is settled at its first
- * decision.
+ * that turned on inside a run would change what stopping is worth, not the run. A run found under way, such as after a
+ * reload, gets no guess until it ends.
  */
 export function guessedIceBoard(state: GameState, options: RunOptions, memory: GuessMemory): GameState {
   const guesses = guessIce(state);
   const counted = new Map<string, string>();
   for (const server of Object.values(state.corp.servers)) {
     const here = new Map(server.ice.flatMap(c => (guesses.has(c.instanceId) ? [[c.instanceId, guesses.get(c.instanceId)!] as const] : [])));
-    const settled = state.activeRun ? memory.get(server.id) : undefined;
     const safe = here.size > 0 && !iceMayFlatline(state, server.id);
-    if (!settled) memory.set(server.id, safe && worthMore(state, server.id, here, options) ? here : new Map());
-    const good = memory.get(server.id)!;
-    if (safe && [...here].every(([id, code]) => good.get(id) === code)) for (const [id, code] of here) counted.set(id, code);
+    if (!state.activeRun) memory.set(server.id, safe && worthMore(state, server.id, here, options) ? here : new Map());
+    const good = memory.get(server.id);
+    if (safe && [...here].every(([id, code]) => good?.get(id) === code)) for (const [id, code] of here) counted.set(id, code);
   }
   return (counted.size > 0 && withGuesses(state, counted)) || state;
 }

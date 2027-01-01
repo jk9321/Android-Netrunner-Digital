@@ -177,7 +177,7 @@ export function breakRoom(state: GameState, ice: CardInstance, breaker: CardInst
   return room < open ? room : Infinity;
 }
 /** A copy-breaker's faceup hosted copies on the board (the engine turns a used one facedown, its `facedown` token). */
-const faceupCopies = (breaker: CardInstance): number => (breaker.hostedCards ?? []).filter(h => h.cardCode === breaker.cardCode && !h.tokens?.facedown).length;
+export const faceupCopies = (breaker: CardInstance): number => (breaker.hostedCards ?? []).filter(h => h.cardCode === breaker.cardCode && !h.tokens?.facedown).length;
 /**
  * PlanView.lowers for a rig (in the walk's order: programs, hardware, resources) with each card's virus counters
  * as the asker counts them (the walk's start, or the board as it stands): the cards whose entry has

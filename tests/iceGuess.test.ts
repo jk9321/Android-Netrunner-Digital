@@ -24,6 +24,8 @@ const ANSEL = '30038';
 const SERAPH = '34118';
 const JOY_RIDE = '34021';
 const CLEAVER = '30006'; // fracter
+const REVOLVER = '33018'; // killer: a power counter a subroutine
+const AUDREY = '34004'; // a virus counter breaks 2, a discard is +3 strength
 const UNITY = '30026'; // decoder
 const AGENDA = '30070';
 const FILLER = '30075'; // an operation
@@ -169,6 +171,35 @@ describe('R-550: the guessed board', () => {
     const two = structuredClone(met);
     two.runner.grip.push(createCardInstance(two, UNITY));
     expect(asRunner(two, () => iceMayFlatline(two, 'hq'))).toBe(false);
+  });
+
+  it('a breaker that lives on counters, or on discards, has them once for the whole route (Revolver, Audrey v2)', () => {
+    const route = (breaker: string, kind: 'power' | 'virus', n: number, grip: number, ice = [KARUNA, KARUNA]) => {
+      const { s } = board([], {}, grip);
+      s.runner.credits = 40;
+      for (const code of ice) installIceForTest(s, code, 'hq', true);
+      installProgramForTest(s, breaker);
+      s.runner.rig.programs[0].tokens = { ...s.runner.rig.programs[0].tokens, [kind]: n };
+      return asRunner(s, () => iceMayFlatline(s, 'hq'));
+    };
+    expect([4, 3, 2].map(n => route(REVOLVER, 'power', n, 3))).toEqual([false, true, true]);
+    expect([2, 1].map(n => route(AUDREY, 'virus', n, 3))).toEqual([false, true]);
+    expect([2, 1].map(grip => route(AUDREY, 'virus', 9, grip))).toEqual([false, true]);
+    // The Palisade does no damage, but breaking it takes a card, then the Tithe the last one
+    expect([2, 1].map(grip => route(AUDREY, 'virus', 1, grip, [TITHE, PALISADE]))).toEqual([false, true]);
+  });
+
+  it('an ice passed is not met again: in the movement step, or outside an emptied position (6.9.4, 6.2.4)', () => {
+    const { s } = board([], {}, 2);
+    installIceForTest(s, TITHE, 'hq', true);
+    installIceForTest(s, SERAPH, 'hq', true); // outermost: 2 as it is met, then the Tithe's 1
+    const at = (icePosition: number, phase: string, positionEmpty = false) => {
+      const x = { ...structuredClone(s), activeRun: { server: 'hq', icePosition, phase, positionEmpty } as unknown as GameState['activeRun'] };
+      return asRunner(x, () => iceMayFlatline(x, 'hq'));
+    };
+    expect(s.corp.servers.hq.ice.map(c => c.cardCode)).toEqual([TITHE, SERAPH]);
+    expect([at(1, 'approach_ice'), at(1, 'encounter_ice')]).toEqual([true, true]);
+    expect([at(1, 'movement'), at(1, 'encounter_ice', true)]).toEqual([false, false]);
   });
 
   it('the credits to break run down along the route, and known ice counts (10.4.4)', () => {

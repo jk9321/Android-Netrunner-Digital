@@ -104,7 +104,7 @@ describe('R-550: settled as the run begins, kept until it ends', () => {
     expect(guessed(worse, memory)).toBe(worse); // the run over, it is asked again
   });
 
-  it('a no stays too, and a run found under way is settled at its first decision', () => {
+  it('a no stays too, and a run found under way gets no guess until it ends', () => {
     const memory: GuessMemory = new Map();
     Object.assign(worth, { plain: 1, guessed: 0 });
     const s = board(TWO, rd);
@@ -114,10 +114,9 @@ describe('R-550: settled as the run begins, kept until it ends', () => {
     expect(guessed(later, memory)).toBe(later);
     const fresh: GuessMemory = new Map();
     const found = inRun(s);
-    expect(guessed(found, fresh)).not.toBe(found);
-    Object.assign(worth, { plain: 1, guessed: 0 });
-    const next = inRun(s);
-    expect(guessed(next, fresh)).not.toBe(next);
+    expect(guessed(found, fresh)).toBe(found);
+    const over = structuredClone(s);
+    expect(guessed(over, fresh)).not.toBe(over);
   });
 
   it('the guard still drops it inside the run (10.4.4)', () => {
