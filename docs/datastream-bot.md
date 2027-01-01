@@ -6,7 +6,7 @@ Our AI as a player on datastream.cone.be: `src/datastream/bot/` signs in, takes 
 - `bot.ts`: one look at a time. Declines bots, time travel, games played on from another, and formats with cards we lack (Casual, their default). Answers `busy` past `maxGames`. Finishes every game; never concedes or claims time.
 - `api.ts`: requests, pace, renewing the sign-in. A refresh token works once, so the new one is on disk before anything else happens. Never run two copies on one data folder.
 - `store.ts`: the data folder. The sign-in is readable by the bot's user alone; each game has a file, so a restart carries on. A question the program died on twice is answered without the AI. Who the opponent is, is kept nowhere.
-- `../standIn.ts`: a guess at a decklist the opponent keeps hidden.
+- `../standIn.ts`: a guess at a decklist the opponent keeps hidden: our lists for their faction blended, those that hold the cards already shown counting more.
 
 Pace: about 90 calls an hour when nothing moves (the site asks bots for under 120), one move a second at most.
 

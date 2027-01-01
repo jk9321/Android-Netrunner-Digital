@@ -2,6 +2,7 @@
  * Our AI against itself in Datastream's own rules engine, on this machine (table.py): both sides play through the bridge,
  * each on the pages the site would show it. Counts the safe answers and why each was needed, and lists what the two
  * engines see differently.
+ * GUESS=1 keeps both decklists hidden, so each side plays on its guess (standIn.ts).
  *   DATASTREAM_CLI=<unpacked wheel> CORP=std-... RUNNER=std-... SEED=1 [OUT=x.json] npx vite-node scripts/datastream/local.ts
  */
 import { spawn } from 'node:child_process';
@@ -13,7 +14,8 @@ import { STARTER_DECKS } from '../../src/data/decks';
 import { Bridge, titleOf } from '../../src/datastream/bridge';
 import { CannotTranslate } from '../../src/datastream/board';
 import { optionFor } from '../../src/datastream/moves';
-import { type DsPage } from '../../src/datastream/page';
+import type { DsDecks, DsPage } from '../../src/datastream/page';
+import { standIn, type StandIn } from '../../src/datastream/standIn';
 import { dsDeck } from '../../src/datastream/cards';
 
 const { CORP, RUNNER, SEED = '1', OUT, SAVE } = process.env;
@@ -24,10 +26,12 @@ const deck = (id: string, more = '{}') => {
   return { ...list, cards: { ...list.cards, ...(JSON.parse(more) as Record<string, number>) } };
 };
 const decks = { corp: deck(CORP!, process.env.CORP_MORE), runner: deck(RUNNER!, process.env.RUNNER_MORE) };
-const bridges: Record<SideCode, Bridge> = {
-  corp: new Bridge('corp', { own: dsDeck(decks.corp), opponent: dsDeck(decks.runner) }),
-  runner: new Bridge('runner', { own: dsDeck(decks.runner), opponent: dsDeck(decks.corp) }),
+const lists: Record<SideCode, DsDecks> = {
+  corp: { own: dsDeck(decks.corp), opponent: dsDeck(decks.runner) },
+  runner: { own: dsDeck(decks.runner), opponent: dsDeck(decks.corp) },
 };
+const bridges: Record<SideCode, Bridge> = { corp: new Bridge('corp', lists.corp), runner: new Bridge('runner', lists.runner) };
+const guesses: Record<SideCode, StandIn | null> = { corp: null, runner: null };
 
 const table = spawn('python3', [new URL('./table.py', import.meta.url).pathname], { stdio: ['pipe', 'pipe', 'inherit'] });
 const lines = createInterface({ input: table.stdout })[Symbol.asyncIterator]();
@@ -50,6 +54,10 @@ while (!page.over) {
   const prompt = view.prompt!;
   const before = performance.now();
   const bridge = bridges[player];
+  if (process.env.GUESS) {
+    guesses[player] = standIn(view, guesses[player]);
+    lists[player].opponent = guesses[player]!.deck;
+  }
   let answer: ReturnType<Bridge['answer']> = null;
   let crashed: string | undefined;
   const memory = SAVE ? structuredClone(bridge.memory) : null;

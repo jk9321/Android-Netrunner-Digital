@@ -130,6 +130,21 @@ describe('a hidden decklist', () => {
     expect(next.deck.cards.filter(c => c.card_id === 'boomerang').length).toBeGreaterThanOrEqual(2);
     expect(standIn(view, next).deck).toEqual(next.deck);
   });
+
+  it('leans on the lists that hold the cards shown, and a facedown card keeps its type', () => {
+    const { view } = firstPage();
+    const first = standIn(view, null);
+    const list = dsDeck(ourDeck('std-i-love-hate'));
+    const held = new Set(list.cards.map(c => c.card_id));
+    const right = (d: DsDeck) => d.cards.filter(c => held.has(c.card_id)).length;
+    const shown = list.cards.slice(0, 8);
+    const heap = shown.map(({ card_id }, i) => ({ oid: `h${i}`, faceup: true, card_id }));
+    const next = standIn({ ...view, runner: { ...view.runner, heap } }, first);
+    expect(right(next.deck)).toBeGreaterThan(right(first.deck) + shown.length);
+    const types = (d: DsDeck) => d.cards.map(c => ourCard(c)?.type_code);
+    const moved = types(next.deck).filter((t, i) => t !== types(first.deck)[i] && !next.seen.includes(i));
+    expect(moved).toEqual([]);
+  });
 });
 
 describe('the sign-in', () => {
