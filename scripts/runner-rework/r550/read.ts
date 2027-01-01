@@ -113,13 +113,13 @@ function track(s: any, n: any, K: Recs): void {
 const copyRecs = (K: Recs): Recs => new Map([...K].map(([id, q]) => [id, { ...q, sure: new Map(q.sure) }]));
 const pool = (s: any) => { const codes = HP.onePool(s, 'runner').codes as string[]; return { m: tally(codes), size: codes.length }; };
 type Guess = Map<string, string>;
-/** an ice's likeliest card at .5 or more, surest first, never more copies than are unseen; not the ice being approached */
+/** an ice's likeliest card at more than .5, surest first, never more copies than are unseen; not the ice being approached */
 function guess(s: any, K: Recs, passedOut = false): Guess {
   const g: Guess = new Map();
   if (!K.size) return g;
   const { m, size } = pool(s);
   const a = s.activeRun;
-  const at = a && a.icePosition !== null && !a.isSuccessful ? s.corp.servers[a.server]?.ice[a.icePosition]?.instanceId : undefined;
+  const at = a && a.icePosition !== null && !a.positionEmpty && !a.isSuccessful ? s.corp.servers[a.server]?.ice[a.icePosition]?.instanceId : undefined;
   const best: { id: string; code: string; p: number }[] = [];
   for (const { c } of iceOf(s)) {
     const q = K.get(c.instanceId);
@@ -131,7 +131,7 @@ function guess(s: any, K: Recs, passedOut = false): Guess {
       sum += v;
       if (v > top) { top = v; code = x; }
     }
-    if (sum > 0 && top / sum >= 0.5 && !(passedOut && q.passed >= cost(code))) best.push({ id: c.instanceId, code, p: top / sum });
+    if (sum > 0 && top / sum > 0.5 + 1e-9 && !(passedOut && q.passed >= cost(code))) best.push({ id: c.instanceId, code, p: top / sum });
   }
   const left = new Map(m);
   for (const { id, code } of best.sort((x, y) => y.p - x.p)) if (left.get(code)! > 0) { left.set(code, left.get(code)! - 1); g.set(id, code); }
