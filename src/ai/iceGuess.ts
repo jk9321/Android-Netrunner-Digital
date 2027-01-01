@@ -140,13 +140,12 @@ export function guessedIceBoard(state: GameState, options: RunOptions, memory: G
     const here = new Map(server.ice.flatMap(c => (guesses.has(c.instanceId) ? [[c.instanceId, guesses.get(c.instanceId)!] as const] : [])));
     const settled = state.activeRun ? memory.get(server.id) : undefined;
     const safe = here.size > 0 && !iceMayFlatline(state, server.id);
-    if (!settled) memory.set(server.id, safe && worthMore(state, server.id, here, options) ? here : NO_GUESS);
+    if (!settled) memory.set(server.id, safe && worthMore(state, server.id, here, options) ? here : new Map());
     const good = memory.get(server.id)!;
     if (safe && [...here].every(([id, code]) => good.get(id) === code)) for (const [id, code] of here) counted.set(id, code);
   }
   return (counted.size > 0 && withGuesses(state, counted)) || state;
 }
-const NO_GUESS: IceGuesses = new Map();
 /** Whether a run on `server` is worth more with its guesses than without. */
 function worthMore(state: GameState, server: string, guesses: IceGuesses, options: RunOptions): boolean {
   const board = withGuesses(state, guesses);
