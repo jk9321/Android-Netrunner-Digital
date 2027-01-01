@@ -3,11 +3,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { GameState, executeAction, getLegalActions } from '../src/core';
 import { createAgent } from '../src/ai';
 import { GameRunner } from '../src/ai/playout';
-import { PRICES_FIRST, UNREAD, priceAudit } from '../src/ai/boards';
+import { PRICES_FIRST, UNREAD, priceAudit, priceOnce } from '../src/ai/boards';
 import { evaluate } from '../src/ai/evaluate';
 import { asSide, frameChecks, pricing } from '../src/ai/pricing';
 import { inDecision, withKnownCards } from '../src/ai/handValues';
-import { askedFreeze } from '../src/ai/valueModel';
+import { askedFreeze, memo } from '../src/ai/valueModel';
+import { walkWork } from '../src/ai/walk/traversal';
 import { evalCalls } from '../src/ai/workMeter';
 import { PLANNER, decisionWork } from '../src/ai/turnPlanner';
 import { dealState } from '../scripts/stage-a/harness';
@@ -109,6 +110,36 @@ describe('a remembered price', () => {
       evaluate(copy(), 'runner');
       withKnownCards('runner', [s.runner.stack[0].instanceId], () => evaluate(copy(), 'runner'));
       expect(prices.size).toBe(2);
+    });
+  });
+
+  it("is not kept when it walked, or read an answer already in the board's memo that had walked", () => {
+    runnerDecides(s, () => {
+      const prices = past();
+      // Prices of one evaluate entry each: one that walks nothing, one that reads a walking answer, one that reads it through another answer
+      const walked = (b: GameState) => memo(b, 'test-walked', () => ++walkWork.q);
+      const price = (read: (b: GameState) => unknown) => (b: GameState) => {
+        evalCalls.n++;
+        read(b);
+        return 1;
+      };
+      for (const read of [walked, (b: GameState) => memo(b, 'test-through', () => walked(b))]) {
+        const b = copy();
+        // The answer walks on the first ask; then it is there, and the price's own work reads as one evaluate entry
+        for (const walks of [1, 0, 0]) {
+          const from = walkWork.q;
+          priceOnce(b, 'runner', price(read));
+          expect(walkWork.q - from).toBe(walks);
+          expect(prices.size).toBe(0);
+        }
+      }
+      // The first read of an answer that reads one already there
+      const b = copy();
+      walked(b);
+      for (let i = 0; i < 2; i++) priceOnce(b, 'runner', price(x => memo(x, 'test-through', () => walked(x))));
+      expect(prices.size).toBe(0);
+      priceOnce(b, 'runner', price(() => memo(b, 'test-plain', () => 1)));
+      expect(prices.size).toBe(1);
     });
   });
 
