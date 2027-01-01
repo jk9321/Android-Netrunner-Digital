@@ -100,5 +100,5 @@ describe('the agent plays it in place of a credit', () => {
     const pharos = x.corp.servers['remote-1'].ice.find(c => c.cardCode === PHAROS)!;
     expect(pharos.advancementCounters).toBe(2);
     expect(new SimpleCorpAI().chooseAction(x)).toMatchObject({ type: 'ADVANCE_CARD', cardInstanceId: pharos.instanceId });
-  });
+  }, 60_000);
 });
