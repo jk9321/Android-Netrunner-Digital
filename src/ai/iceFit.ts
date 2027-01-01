@@ -84,11 +84,15 @@ export function remoteLocked(s: GameState, serverId: string, cost = 0): boolean 
   }
 }
 
-/** The cheapest rez set that holds the server over the Runner's next turn (the hold walk's rezCost); Infinity when none holds. */
+/**
+ * The cheapest rez set that holds the server over the Runner's next turn (the hold walk's rezCost), whatever the Corp has
+ * now: what it should save, as corp/rezMoney.ts byServer asks it of the staked servers, here of any one server with its
+ * root defences. Infinity when no money buys one.
+ */
 export function lockRezCost(s: GameState, serverId: string): number {
   if (!s.corp.servers[serverId]?.ice.length) return Infinity;
   try {
-    return runnerTurnHold(s, serverId).rezCost;
+    return serverHold(s, serverId, { when: 'runnerTurn', corpCredits: Infinity, rootDefences: true }).rezCost;
   } catch (err) {
     // Counted (stepCounts.ts noteSwallowed) and thrown under vitest, so a walk that fails on a real board shows in tests
     noteSwallowed(err, 'lockRezCost');

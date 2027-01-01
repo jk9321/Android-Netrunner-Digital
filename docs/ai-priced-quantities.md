@@ -9,7 +9,7 @@ Learned settings (learned round 1 part 1): a hand-set number ruled learnable in 
 ## Corp
 | Quantity | Owner (target) | Known duplicates 2026-11-13 | Audit finding | Fixed in |
 |---|---|---|---|---|
-| Rez money the Corp must keep | `rezMoney` (src/ai/corp/rezMoney.ts: `keep`, `byServer`, `rezIds`, `unholdable`) | **0 after Stage C: single.** The ranking's four (`rezReserve`/`reservePenalty` …) | AI-REZMONEY | Step 4 Stage A (owner), B (B3, B5), C (the ranking's four deleted; C6 one floor) |
+| Rez money the Corp must keep | `rezMoney` (src/ai/corp/rezMoney.ts: `keep`, `byServer`, `rezIds`, `unholdable`); one server with its root defences, for the Simple Corp: `lockRezCost` (src/ai/iceFit.ts) | **0 after Stage C: single.** The ranking's four (`rezReserve`/`reservePenalty` …) | AI-REZMONEY | Step 4 Stage A (owner), B (B3, B5), C (the ranking's four deleted; C6 one floor) |
 | Corp credits on the Runner's next turn | `corpCreditsOnRunnerTurn` (`src/ai/corp/rezMoney.ts:163`): the Corp's credits now plus one a click … | **0** (scoringShort's inline `credits + max(0, clicks - 1)` folded in) | AI-CORP-RUNNER-TURN-CREDITS | Corp gameplan part B |
 | Does this server keep the Runner out (hold count) | `serverHold` (src/ai/corp/hold.ts: `holds`, `rez`, `rezCost`, `need`, `budget`, `margin`, `entries`) [names `icePrice`] | **0** (the rez model's copy went with the old Corp) [names `iceStop`, `countRezBudget`, `breakerTypeWorth`] | AI-HOLD-COUNT | Step 4 Stage A (owner), B2, C (the ranking's copies deleted) |
 | What a rez takes from the Corp (the ways to pay) | `rezPayments`, `rezSetCost` / `rezSetPricer`, `paidBoard`, `forfeits`, `forfeitTaken` … [names `corpPointScale`, `countRezBudget`] | **0** | AI-REZ-PAYMENT | ai-corp-rez-pay |
@@ -235,7 +235,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - DEBT (V-C item 4, counted 2026-11-20, nothing built; ruling …) [at `followChain` (`src/ai/promptChain.ts:183`), `CHAIN_BUDGET` (`src/ai/promptChain.ts:58`)]
 
 ### V4. A card drawn from a deck
-- **Owner:** `cardRate` (`src/ai/valueModel.ts:252`), through the hook `setDeckCard` … [at `setDeckCard` (`src/ai/handValues.ts:480`), `drawWorth` (`src/ai/handValues.ts:365`), `drawMoney` (`src/ai/handValues.ts:357`), `DrawWhen` (`src/ai/valueModel.ts:257`), `runnerEarnings` (`src/ai/nextTurnMoney.ts:60`), `rootDeckAverage` (`src/ai/handValues.ts:415`), `deckPlayedWorth` (`src/ai/handValues.ts:204`), `placedIce` (`src/ai/handValues.ts:123`), `rulesIceServers` (`src/ai/simpleCorp.ts:1236`), `placedIceWorth` (`src/ai/iceValues.ts:460`); names `playedWorth`]
+- **Owner:** `cardRate` (`src/ai/valueModel.ts:252`), through the hook `setDeckCard` … [at `setDeckCard` (`src/ai/handValues.ts:480`), `drawWorth` (`src/ai/handValues.ts:365`), `drawMoney` (`src/ai/handValues.ts:357`), `DrawWhen` (`src/ai/valueModel.ts:257`), `runnerEarnings` (`src/ai/nextTurnMoney.ts:60`), `rootDeckAverage` (`src/ai/handValues.ts:415`), `deckPlayedWorth` (`src/ai/handValues.ts:204`), `placedIce` (`src/ai/handValues.ts:123`), `rulesIceServers` (`src/ai/simpleCorp.ts:1230`), `placedIceWorth` (`src/ai/iceValues.ts:460`); names `playedWorth`]
 - **Two entry points that disagree:** `ownHandValue` (`src/ai/handValues.ts:487`) and `clickWorth` … [names `drawWorth`, `cardRate`]
 - **The deck it reads (rule 10.2.2a; was the known leak VAL-OPP-DECK-AVERAGE):** the owner takes no …
 - **Copies:**
@@ -476,7 +476,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 25 |
 | other copy lines, by kind (not counted) | gone 9, reader 7, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 2 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 35558 |
+| lines of src/ai | 35556 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 0, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->

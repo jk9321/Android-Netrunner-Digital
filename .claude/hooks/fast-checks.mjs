@@ -30,6 +30,7 @@ const SLOW_TESTS = [
   'tests/cardAttribution.test.ts', // beta, about 20 s: the per-card attribution audit over every card with an AI entry (code-health step 5)
   'tests/deckPositions.test.ts', // the test-position ratchet (F323): one AI ask per accepted position; in ci.yml's SLOW_TESTS too
   'tests/nextTurnWin.test.ts', // about 60 s: kills set up for the next turn, with one slow Corp decision; in ci.yml's SLOW_TESTS too
+  'tests/simpleCorpUnholdableReserve.test.ts', // about 25 s: one whole Corp decision on a late board
 ];
 
 const bin = (name) => `node_modules/.bin/${name}`;

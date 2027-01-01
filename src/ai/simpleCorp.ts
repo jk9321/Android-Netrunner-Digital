@@ -199,12 +199,6 @@ function runIceNeed(state: GameState, ice: CardInstance): number {
   }
 }
 
-/** Credits to rez the unrezzed ice on a server. */
-function rezMoney(s: GameState, server: ServerState | undefined): number {
-  if (!server) return 0;
-  return server.ice.filter(c => !c.isRezzed).reduce((n, c) => n + safeRezCost(s, c), 0);
-}
-
 function safeRezCost(s: GameState, c: CardInstance): number {
   try {
     return rezCostOf(s, c);
@@ -225,12 +219,12 @@ export function locked(s: GameState, server: ServerState, creditsAfter = s.corp.
 }
 
 /**
- * Credits promised to the scoring remote: the cheapest rez set that holds it over the Runner's next turn (iceFit.ts
- * lockRezCost, the hold walk), or (when none the Corp can pay for holds) its rez money.
+ * Credits promised to the agenda's remote: the cheapest rez set that keeps the Runner out over its next turn, whatever the
+ * Corp has now (iceFit.ts lockRezCost, the hold walk); 0 when no money buys one, as saving for it gains nothing.
  */
 function remoteMoney(s: GameState, server: ServerState | undefined): number {
   const lock = server ? lockRezCost(s, server.id) : Infinity;
-  return Number.isFinite(lock) ? lock : rezMoney(s, server);
+  return Number.isFinite(lock) ? lock : 0;
 }
 
 /** The credit floor: the scoring remote's lock money + 3, within [floorMin, floorMax]. */
@@ -870,7 +864,7 @@ export function triggerRez(state: GameState, action: GameAction): GameAction | u
   return undefined;
 }
 
-/** The credits an own-turn root rez leaves at least: what the agenda remote's ice needs to rez (remoteMoney), at least 2. */
+/** The credits an own-turn root rez leaves at least: what holding the agenda's remote takes (remoteMoney), at least 2. */
 const rezKeep = (s: GameState): number => Math.max(2, remoteMoney(s, agendaRemote(s) ?? undefined));
 
 /**
