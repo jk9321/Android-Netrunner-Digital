@@ -8,6 +8,7 @@ import { NOTHING, type RunOptions } from './runs';
 import { runWorth, runWorthInBudget } from './runner/read';
 import { withCorpCardCopies } from './runnerReply';
 import { asRezzed } from './subroutineCosts';
+import { planGuess } from './testPlan';
 
 /**
  * The deciding Runner's guess at facedown ice from the cards it saw in HQ before the ice went down (corp.iceFromHq, the
@@ -154,6 +155,17 @@ function worthMore(state: GameState, server: string, guesses: IceGuesses, option
   const worth = board && runWorthInBudget(board, server, options);
   return worth !== null && worth > runWorth(state, server, options) + NOTHING;
 }
+
+/**
+ * For the test plan's `guess`: every guess on `state`, whether or not it makes a run worth more by itself; a server's are
+ * dropped where the ice ahead could flatline the Runner, as in guessedIceBoard.
+ */
+planGuess.board = state => {
+  const guesses = guessIce(state);
+  if (!guesses.size) return state;
+  const safe = new Map(Object.values(state.corp.servers).flatMap(sv => (sv.ice.some(c => guesses.has(c.instanceId)) && !iceMayFlatline(state, sv.id) ? sv.ice.flatMap(c => (guesses.has(c.instanceId) ? [[c.instanceId, guesses.get(c.instanceId)!] as const] : [])) : [])));
+  return (safe.size > 0 && withGuesses(state, safe)) || state;
+};
 
 /** Decisions asked on a guessed board, and those whose answer the real board refused (asked again there), for the scripts. */
 export const iceGuessCounts = { asked: 0, refused: 0 };

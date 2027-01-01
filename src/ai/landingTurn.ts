@@ -3,12 +3,11 @@ import { maxHandSize } from '../core/engine/cardEffects';
 import { hiddenFromRunner } from '../core/engine/helpers';
 import { CARDS } from './cards';
 import { certainHit } from './damageClock';
-import { installableRunnerCards } from '../core/scripts/effects';
 import { changesIce } from './keptInstall';
 import { nextTurnClicks } from './nextTurnMoney';
 import { type Anchor, pricing } from './pricing';
 import { discardQuestion, simulate } from './promptOutcome';
-import { planDeck, planOn } from './testPlan';
+import { planDeck, planGuess, planOn } from './testPlan';
 import { sideCards } from './valueModel';
 import { answerPrompt } from './prompts';
 import { runnerPorts } from './runnerPorts';
@@ -153,7 +152,8 @@ const withoutCards = (s: GameState, gone: readonly CardInstance[]): GameState =>
 };
 
 /** Whether the program `card` a search put into play on `board` is used by a run (Gauss and Euler: this turn's only). */
-function bringsUse(board: GameState, card: CardInstance, memory: RunnerMemory | undefined): boolean {
+function bringsUse(end: GameState, card: CardInstance, memory: RunnerMemory | undefined): boolean {
+  const board = planOn(end, 'guess') ? planGuess.board(end) : end;
   const seen = seenIce(board, memory);
   // The cheap question first: a server with seen ice the program is on, or breaks
   const at = (server: string) => seen(server).some(i => (card.hostedOnId === i.instanceId || !hasKeyword(card, 'trojan')) && changesIce(board, i, card));
@@ -178,7 +178,8 @@ function plainAnswers(s: GameState): Map<string, GameAction> {
 /** The boards a search leaves from `state`, its prompts answered every way that differs, until `found` says yes. */
 function someEnd(state: GameState, memory: RunnerMemory | undefined, found: (end: GameState) => boolean): boolean {
   const seen = new Set<string>();
-  const known = Object.values(state.corp.servers).flatMap(v => seenIce(state, memory)(v.id));
+  const shown = planOn(state, 'guess') ? planGuess.board(state) : state;
+  const known = Object.keys(shown.corp.servers).flatMap(seenIce(shown, memory));
   // The cheap question before any board is made: a program that changes no seen ice
   const idle = (s: GameState, a: GameAction): boolean => {
     if (a.type !== 'RESOLVE_PROMPT' || a.choice.kind !== 'effect_cards' || a.choice.cardInstanceIds.length !== 1) return false;
@@ -218,8 +219,8 @@ function searchUsed(state: GameState, action: GameAction, memory: RunnerMemory |
 
 /**
  * The discard to hand size of an identity that installs a discarded card (CardAI `discardInstall`): a search card without a
- * use isn't discarded and installed while the hand holds another program or hardware it could install. Its question is the
- * click's, on the Runner's next turn.
+ * use isn't discarded, unless the hand is too short of other cards, nor the one installed from among the discarded. Its
+ * question is the click's, on the Runner's next turn.
  */
 function idleDiscards(state: GameState, memory: RunnerMemory | undefined): ((a: GameAction) => boolean) | undefined {
   const prompt = activePrompt(state);
@@ -230,10 +231,9 @@ function idleDiscards(state: GameState, memory: RunnerMemory | undefined): ((a: 
     return !searchUsed(open, { type: 'INSTALL_CARD', player: 'runner', cardInstanceId: c.instanceId }, memory);
   };
   if (prompt.kind === 'discard') {
-    const { grip, heap } = state.runner;
+    const { grip } = state.runner;
     const held = grip.filter(searcher);
-    const open = held.length > 0 && grip.some(c => free(c) && installableRunnerCards({ ...state, runner: { ...state.runner, grip: grip.filter(g => g !== c), heap: [...heap, c] } }, [c]).length > 0);
-    if (!open || !idle(state, held[0])) return undefined;
+    if (!held.length || grip.length - held.length < prompt.count || !idle(state, held[0])) return undefined;
     return a => a.type !== 'RESOLVE_PROMPT' || a.choice.kind !== 'discard' || !a.choice.cardInstanceIds.some(id => held.some(c => c.instanceId === id));
   }
   if (prompt.kind !== 'effect_cards' || !discardQuestion(state, 'runner')) return undefined;

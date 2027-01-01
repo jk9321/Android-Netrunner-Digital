@@ -1,7 +1,7 @@
 import { GameAction, GameState, Prompt, activePrompt, findCardAnywhere, getLegalActions } from '../../core';
 import { CARDS } from '../cards';
 import { rigCardLost } from '../evaluate';
-import { changesIce } from '../keptInstall';
+import { changesIce, gripInstaller } from '../keptInstall';
 import { K } from '../params';
 import { P } from '../pricing';
 import { scoreOutcome, simulate } from '../promptOutcome';
@@ -61,14 +61,18 @@ const described = (state: GameState, prompt: Prompt, a: Answer): InstallAnswer =
 };
 const answersOf = (state: GameState): Answer[] => getLegalActions(state, 'runner').filter((a): a is Answer => a.type === 'RESOLVE_PROMPT');
 
-/** The held answer for the prompt open, the next one at each new prompt; undefined when it isn't the prompt the answer was priced at (the hold is dropped, the prompt's owner answers) or none is left. */
+/** The held answer for the prompt open, the first held one that fits it at each new prompt; undefined when none does (the prompt's owner answers, the held ones stay for the prompts to come). */
 export function heldInstallAnswer(state: GameState, prompt: Prompt, held: HeldInstall): GameAction | undefined {
-  if (held.at?.prompt !== prompt.id) held.at = { prompt: prompt.id, answer: held.answers.shift() };
-  if (!held.at.answer) return undefined;
-  const want = JSON.stringify(held.at.answer);
-  const hit = answersOf(state).find(a => JSON.stringify(described(state, prompt, a)) === want);
-  if (!hit) Object.assign(held, { answers: [], at: { prompt: prompt.id } });
-  return hit;
+  if (!held.answers.length && !held.at?.answer) return undefined;
+  const legal = new Map(answersOf(state).map(a => [JSON.stringify(described(state, prompt, a)), a]).reverse() as [string, Answer][]);
+  if (held.at?.prompt !== prompt.id) {
+    // A prompt answered elsewhere (an order question, prompts.ts abilityOrderAnswer) leaves its answer in the list
+    const i = held.answers.findIndex((a, at) => legal.has(JSON.stringify(a)) && (at === 0 || planOn(state, 'strike')));
+    held.at = { prompt: prompt.id, answer: i < 0 ? undefined : held.answers.splice(i, 1)[0] };
+    // Without the test plan's `strike` a miss drops the hold
+    if (i < 0 && !planOn(state, 'strike')) held.answers = [];
+  }
+  return held.at.answer && legal.get(JSON.stringify(held.at.answer));
 }
 
 /** The boards the install `start` can leave at the ice `iceId`, each with the answers that led there; `plan`: the asker has chosen the installed program to trash for it, as its cost or for its memory, or that none is. */
@@ -125,11 +129,19 @@ const iceAhead = (state: GameState, iceId: string): Set<string> => {
   return new Set(ice.slice(0, ice.findIndex(c => c.instanceId === iceId) + 1).map(c => c.instanceId));
 };
 
+/** Whether the answers install the planned program: as the card's own pick, except where the grip's installer brings one that is not in the hand, through a search card of the hand. */
+function bringsPlanned(state: GameState, answers: InstallAnswer[], fetch: { card: string; program: string }): boolean {
+  const installed = new Set(state.runner.rig.programs.map(c => c.instanceId));
+  const picks = answers.flatMap(a => (a.card !== undefined && !installed.has(a.card) ? [a.card] : []));
+  const through = fetch.card === gripInstaller(state)?.instanceId && !state.runner.grip.some(c => c.cardCode === fetch.program);
+  return through ? picks.includes(fetch.program) : picks[0] === fetch.program;
+}
+
 /** The fetch the run's line planned at the ice encountered (LineStep 'fetch': the kept `card`, its `program`, the installed one trashed), or undefined where the board no longer allows it. It isn't weighed again: the run was chosen for it. */
 export function plannedFetch(state: GameState, legal: GameAction[], iceId: string, fetch: { card: string; program: string; trash?: string }): RunInstall | undefined {
   for (const action of legal) {
     if (action.type !== 'USE_ABILITY' || action.cardInstanceId !== fetch.card) continue;
-    const hit = installBoards(state, action, iceId, iceAhead(state, iceId), fetch).find(b => b.answers.some(a => a.card === fetch.program));
+    const hit = installBoards(state, action, iceId, iceAhead(state, iceId), fetch).find(b => bringsPlanned(state, b.answers, fetch));
     if (hit) return { action, answers: hit.answers };
   }
   return undefined;

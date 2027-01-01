@@ -213,6 +213,8 @@ export interface GripUse extends KeptUse {
    * evaluate difference; the credits of the install and of this run's breaks are not: the walk pays those.
    */
   worth: number;
+  /** Brought by a search card of the grip (testPlan `strike`): the part of `worth` that counts only in a line that reaches the server, so what it leaves behind never pays for a line that stops. */
+  ifIn?: number;
 }
 /** The program of the grip a run's step names (GripUse, WalkBoard.fromGrip). */
 export const gripCard = (state: GameState, code: string): CardInstance | undefined => state.runner.grip.find(c => c.cardCode === code);
@@ -271,6 +273,7 @@ export function gripUse(state: GameState, ice: CardInstance): GripUse | undefine
       if (!best || price - worth < best.price - best.worth) best = { ...use, price, worth };
     }
     const by = handSearch(state);
+    let brought: CardInstance | undefined;
     for (const found of by ? searchable(state) : []) {
       if (!changesIce(state, ice, found) || names.has(found.cardCode)) continue;
       const use = useOf(state, ice, found, (cardDef(by!).cost ?? 0) + (cardDef(found).cost ?? 0), [undefined, ...losable(state, ice)], undefined, Infinity, false, memoryOf(by!));
@@ -278,7 +281,15 @@ export function gripUse(state: GameState, ice: CardInstance): GripUse | undefine
       const worth = evaluate(ended(searchedLeft(state, ice.instanceId, by!, found, use.trash)), 'runner') - evaluate(ended(state), 'runner') + installDraws(state);
       const price = use.price - (use.trash ? trashPrice(state, use.trash) : 0);
       if (alone && use.credits >= alone.credits && price - worth >= alone.credits + alone.value) continue;
-      if (!best || price - worth < best.price - best.worth) best = { ...use, price, worth };
+      if (!best || price - worth < best.price - best.worth) {
+        best = { ...use, price, worth };
+        brought = found;
+      }
+    }
+    if (best && by && brought) {
+      const left = searchedLeft(state, ice.instanceId, by, brought, best.trash);
+      const bare: GameState = { ...left, runner: { ...left.runner, rig: { ...left.runner.rig, programs: left.runner.rig.programs.filter(c => c.instanceId !== brought.instanceId) } } };
+      best.ifIn = best.worth - Math.min(0, evaluate(ended(bare), 'runner') - evaluate(ended(state), 'runner'));
     }
     return best;
   });

@@ -219,7 +219,7 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
     }
   }
   const offClock = p.offClock ?? [];
-  const worth = a.worth - offClock.reduce((n, c) => n + c.worth, 0) - earnedWorth + p.money - unwritten + p.damage + p.tags + p.counters + p.lostCards + (e.gripAt === undefined ? 0 : installDraws(state)) + p.corpMoney - p.corpLoss - (1 - p.win) * p.payoff - runSpendSurcharge(p);
+  const worth = a.worth - offClock.reduce((n, c) => n + c.worth, 0) - earnedWorth + p.money - unwritten + p.damage + p.tags + p.counters + p.lostCards + (e.gripAt === undefined ? 0 : installDraws(state)) - (p.ifIn ?? 0) + p.corpMoney - p.corpLoss - (1 - p.win) * p.payoff - runSpendSurcharge(p);
   const [programs, hardware, resources] = cards.rig;
   const r = { ...r0, rig: { ...r0.rig, programs, hardware, resources } };
   const was = state.runner;

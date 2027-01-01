@@ -352,7 +352,7 @@ export interface WalkBoard {
    */
   kept?: { idx: number; ice: Record<string, { credits: number; plans?: WalkPlan[]; program: string; trash?: number }[]> }[];
   /** A program of the grip installed at the ice met, one a walk (keptInstall.ts gripUse), by ice: the credits and plans as `kept`'s, `worth` (GripUse.worth), and the installed one trashed for its memory. Not once a card of the grip was lost on the way: it may be this one. */
-  fromGrip?: Record<string, { credits: number; plans?: WalkPlan[]; program: string; worth: number; trash?: number }>;
+  fromGrip?: Record<string, { credits: number; plans?: WalkPlan[]; program: string; worth: number; ifIn?: number; trash?: number }>;
   /**
    * The rig's cards that place a power counter on themselves when they fully break an ice (RunFacts.fullBreakGains:
    * Curupira; Lobisomem on a code gate, `subtype`), by rig index. Fully: every subroutine of the encounter broken by

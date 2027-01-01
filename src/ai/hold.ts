@@ -6,6 +6,7 @@
 import { activePrompt, cardDef, hasKeyword, executeAction, findCardAnywhere, isLegalAction, type GameAction, type GameState } from '../core';
 import { hiddenFromRunner } from '../core/engine/helpers';
 import { onePool, rootAgendaBelief } from './hiddenPool';
+import { metDamage } from './iceCosts';
 import { gripInstaller, gripUseSpent, keptCards } from './keptInstall';
 import { asSide } from './pricing';
 import { inDecision } from './handValues';
@@ -18,7 +19,9 @@ export const hold = { turns: new Set<number>() };
 const COUNTER = ['33027', '33018'], KEPT = ['26090', '26085'];
 const power = (s: GameState): number => s.runner.rig.programs.filter(c => COUNTER.includes(c.cardCode)).reduce((n, c) => n + (c.tokens?.power ?? 0), 0);
 const cache = new WeakMap<GameState, Map<string, boolean>>();
-/** Whether `server` is an iced remote with no agenda known, advanced or likely there, by what the Runner may see. */
+/** Whether the ice met on `server` would take the whole hand: nothing is held there. */
+const takesHand = (s: GameState, server: string): boolean => s.activeRun?.server === server && !!s.activeRun.encounter && ((n: number) => n > 0 && n >= s.runner.grip.length)(metDamage(s));
+/** Whether `server` is an iced remote with no agenda known, advanced or likely there, by what the Runner may see, and the ice met there wouldn't take the whole hand. */
 export function unsure(s: GameState, server: string): boolean {
   const v = s.corp.servers[server];
   if (!v?.isRemote || !v.ice.length) return false;
@@ -31,7 +34,7 @@ export function unsure(s: GameState, server: string): boolean {
     const p = onePool(s, 'runner');
     return 1 - hid.reduce((n, c) => n * (1 - rootAgendaBelief(s, p, c)), 1) < 0.75;
   };
-  const got = asSide('runner', () => inDecision(s, 'runner', read));
+  const got = asSide('runner', () => inDecision(s, 'runner', () => !takesHand(s, server) && read()));
   m.set(server, got);
   return got;
 }

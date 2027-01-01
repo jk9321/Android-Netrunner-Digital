@@ -4,10 +4,11 @@
  *   ctrl   the same from a second copy of the tree, for time (RULE-SCRIPT-RULES)
  *   mid    Umbrella: strike; Emerald: use + fetch (Magdalene's discard is part of use)
  *   whole  use, fetch, strike, hold
+ *   guess  whole, with a guessed facedown ice counted as seen (Emerald's second form)
  * Every arm but base plays on its own copy of src/, made here, so no cache or switch is shared. The Corp is base's in every arm.
- * One JSON line a deal. Measurement only.
+ * One JSON line a deal; a game that stopped without a winner has done 0 and win null: count it apart, never as a loss. Measurement only.
  *   ARGS="deck=umbrella from=86000000 per=120" SHARD=0/256 bun scripts/r557/arms.ts     n=<deals>, only=base,mid,whole, moves=1
- *   turns=1 (with base and whole): in each deal's base game, the first two Runner turns the whole plan plays another way are
+ *   turns=whole,guess (with base and those arms): in each deal's base game, the first two Runner turns the arm plays another way are
  *     played 4 times by each, R&D, HQ and the stack reordered, through the Corp's next turn to the Runner's next turn start.
  *   deck=others only=beta,base,whole beta=<sha>: the open Runner lists the plan is not for; every arm must play beta's game.
  */
@@ -20,7 +21,7 @@ const arg = (k: string, d: string): string => (process.env.ARGS ?? '').match(new
 const [k, of] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const deckId = { umbrella: 'std-umbrella-supremacy', emerald: 'std-the-emerald-tablet' }[arg('deck', 'umbrella')] ?? arg('deck', 'umbrella');
 const from = Number(arg('from', '86000000')), per = Number(arg('per', '120')), n = Number(arg('n', String(12 * per))), some = arg('only', 'base,mid,whole').split(',');
-const ON: Record<string, string[]> = { base: [], ctrl: [], mid: deckId === 'std-umbrella-supremacy' ? ['strike'] : ['use', 'fetch'], whole: ['use', 'fetch', 'strike', 'hold'], beta: [] };
+const ON: Record<string, string[]> = { base: [], ctrl: [], mid: deckId === 'std-umbrella-supremacy' ? ['strike'] : ['use', 'fetch'], whole: ['use', 'fetch', 'strike', 'hold'], guess: ['use', 'fetch', 'strike', 'hold', 'guess'], beta: [] };
 
 const root = process.cwd();
 /** A copy of src/ for one arm, made once even with several processes on one machine. */
@@ -94,13 +95,13 @@ function turnOf(arm: string, at: Start, go: number, on: boolean): any {
   return { dead: /flatline/i.test((g.state as any).winReason ?? '') ? 1 : 0, rp: (g.state as any).runner.score - at.s.runner.score, cp: (g.state as any).corp.score - at.s.corp.score, end, did };
 }
 /** The first two turns of a base game the whole plan plays another way, each played 4 times by both. */
-function changedTurns(starts: Start[]): any[] {
+function changedTurns(starts: Start[], arm: string): any[] {
   const out: any[] = [];
   for (const at of starts) {
     if (out.length === 2) break;
-    const b = turnOf('base', at, 0, false), w = turnOf('whole', at, 0, false);
+    const b = turnOf('base', at, 0, false), w = turnOf(arm, at, 0, false);
     if (JSON.stringify(b.did) === JSON.stringify(w.did)) continue;
-    const tries = [1, 2, 3, 4].map(go => ({ base: turnOf('base', at, go, true), whole: turnOf('whole', at, go, true) }));
+    const tries = [1, 2, 3, 4].map(go => ({ base: turnOf('base', at, go, true), whole: turnOf(arm, at, go, true) }));
     out.push({ t: at.s.turnNumber, cr: at.s.runner.credits, tags: at.s.runner.tags, hand: at.s.runner.grip.map((c: any) => B.core.cardDef(c).title), as: { base: b.did, whole: w.did }, tries });
   }
   return out;
@@ -120,11 +121,11 @@ function play(arm: string, seed: number, corp: any, deck: any, starts?: Start[])
     moves.push(g.last);
   }
   const s: any = g.state, search = (c: any): boolean => ['Muse', 'Self-modifying Code', 'Simulchip'].includes(C.cardDef(c).title);
-  return { win: s.winner === 'runner' ? 1 : 0, dead: /flatline/i.test(s.winReason ?? '') ? 1 : 0, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, hand: s.runner.grip.filter(search).map((c: any) => C.cardDef(c).title), ...agent.st, ms: Math.round(performance.now() - t0), rms: Math.round(ms.runner), max: Math.round(ms.max), moves };
+  return { done: s.winner ? 1 : 0, win: s.winner ? (s.winner === 'runner' ? 1 : 0) : null, dead: /flatline/i.test(s.winReason ?? '') ? 1 : 0, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, hand: s.runner.grip.filter(search).map((c: any) => C.cardDef(c).title), ...agent.st, ms: Math.round(performance.now() - t0), rms: Math.round(ms.runner), max: Math.round(ms.max), moves };
 }
 for (let x = k; x < n; x += of) {
   const seed = from + x, corp = corps[x % corps.length], deck = deckOf(x), got: any = {}, starts: Start[] = [];
   for (let i = 0; i < some.length; i++) { const a = some[(x + i) % some.length]; got[a] = play(a, seed, corp, deck, a === 'base' && arg('turns', '') ? starts : undefined); }
   const base = got.base && JSON.stringify(got.base.moves), keep = !!arg('moves', '');
-  console.log(JSON.stringify({ seed, corp: corp.id, deck: deck.id, ...(starts.length ? { turns: changedTurns(starts) } : {}), ...Object.fromEntries(some.map(a => [a, { ...got[a], ...(base ? { same: JSON.stringify(got[a].moves) === base } : {}), moves: keep ? got[a].moves : undefined }])) }));
+  console.log(JSON.stringify({ seed, corp: corp.id, deck: deck.id, ...(starts.length ? { turns: Object.fromEntries(arg('turns', '').split(',').map(a => [a, changedTurns(starts, a)])) } : {}), ...Object.fromEntries(some.map(a => [a, { ...got[a], ...(base ? { same: JSON.stringify(got[a].moves) === base } : {}), moves: keep ? got[a].moves : undefined }])) }));
 }

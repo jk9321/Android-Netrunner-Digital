@@ -638,7 +638,7 @@ function keptOf(state: GameState, start: WalkStart, targets: WalkTarget[]): Pick
 function fromGripOf(state: GameState, start: WalkStart, targets: WalkTarget[]): Pick<WalkBoard, 'fromGrip'> {
   const ice = targets.flatMap(t => t.ice.flatMap(i => {
     const use = i.rezzed ? gripUse(state, i.card) : undefined;
-    return use ? [[i.id, { credits: use.fetch, ...passOf(start, i.card, use), program: use.program.cardCode, worth: use.worth, ...(use.trash ? { trash: start.index.get(use.trash.instanceId) } : {}) }] as const] : [];
+    return use ? [[i.id, { credits: use.fetch, ...passOf(start, i.card, use), program: use.program.cardCode, worth: use.worth, ...(use.ifIn ? { ifIn: use.ifIn } : {}), ...(use.trash ? { trash: start.index.get(use.trash.instanceId) } : {}) }] as const] : [];
   }));
   return ice.length ? { fromGrip: Object.fromEntries(ice) } : {};
 }

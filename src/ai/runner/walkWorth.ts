@@ -294,6 +294,8 @@ export interface EndParts {
   trashes: number;
   /** Of those and the run card's own, the ones the damage clock reads (OffClock): off the after board, their price given back (read.ts). */
   offClock?: OffClock[];
+  /** The part of the grip's installed program's worth this end is not given: it stopped short of the server (GripUse.ifIn); in lostCards already. */
+  ifIn?: number;
 }
 
 /**
@@ -504,7 +506,8 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     // rig worth as the board loses it, the hook plus the counters it holds (countersWorth, as addRigCard sums)
     else lostCards += memo(state, `walkLostCard:${rig[i].instanceId}|${e.virus[i]}|${e.power[i]}`, () => lostCardPrice(state, rig[i], e.virus[i], e.power[i]));
   }
-  if (placed) lostCards -= placed.worth;
+  const ifIn = e.kind === 'breach' ? 0 : placed?.ifIn ?? 0;
+  if (placed) lostCards -= placed.worth - ifIn;
   let labels = 0;
   for (const l of e.labels) labels += labelPrice(state, l);
   const moved = first.corp - e.corp;
@@ -533,7 +536,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     const from = options.successFrom ? [...state.runner.rig.programs, ...state.runner.rig.hardware, ...state.runner.rig.resources].find(c => c.instanceId === options.successFrom) : undefined;
     if (from) payoff -= g * counterWorth(state, from, 'credit');
   }
-  return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outsideCost, corpMoney, corpLoss, payoff, win, sure, trashes, ...(offClock ? { offClock } : {}) };
+  return { breach, money, clicks, damage, tags, counters, lostCards, labels, outside: outsideCost, corpMoney, corpLoss, payoff, win, sure, trashes, ...(offClock ? { offClock } : {}), ...(ifIn ? { ifIn } : {}) };
 }
 
 /** The run card's own run was successful on this end: a breach end that is not a rerun (5.2.7f: a rerun's success is the rerun's). */

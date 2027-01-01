@@ -95,6 +95,12 @@ function rezzedAs(state: GameState, ice: CardInstance, code: string): { ways: Wa
   return { ways, onRez, subs };
 }
 const through = (state: GameState, code: string, subs: { label: string; i: number }[]): number => tankDamage(resolvingBoard(state, code), subs).damage;
+/** The damage the unbroken subroutines of the ice encountered do if the Runner lets them resolve. */
+export function metDamage(state: GameState): number {
+  const met = state.activeRun?.encounter;
+  const ice = met && findInstalledCorpCard(state, met.iceId)?.card;
+  return ice ? through(state, ice.cardCode, plannedSubroutines(state, ice).flatMap((s, i) => (met.broken[i] ? [] : [{ label: s.label, i }]))) : 0;
+}
 /** The damage `ice` does where it is a `code` the Corp rezzed, met alone with the whole pool: its subroutines' (poolDamages) and its rez's. */
 function damageAs(state: GameState, ice: CardInstance, code: string): number {
   const { ways, onRez, subs } = rezzedAs(state, ice, code);
