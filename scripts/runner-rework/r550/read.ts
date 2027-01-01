@@ -339,7 +339,7 @@ function liar(set: string, s: any, at: any, code: string, real: string): any {
 
 // ---------------------------------------------------------------- the recorded games
 const files = (readdirSync(DIR, { recursive: true }) as string[]).filter(f => /games-.*jsonl$/.test(f)).sort();
-const count = { games: 0, bad: 0, turns: 0, looks: 0, guesses: 0, right: 0, afterGuard: 0, turnsWith: 0, picksGames: 0, picksAsked: 0, G: 0, A: 0, GRuns: 0, ARuns: 0 };
+const count = { games: 0, bad: 0, turns: 0, looks: 0, guesses: 0, right: 0, afterGuard: 0, turnsWith: 0, picksGames: 0, picksAsked: 0, G: 0, A: 0, GRuns: 0, ARuns: 0, askedInRun: 0, GInRun: 0, AInRun: 0 };
 let index = 0;
 const starts = (a: any, s: any) => !s.activeRun && a?.type === 'INITIATE_RUN';
 out: for (const f of files) for (const line of readFileSync(`${DIR}/${f}`, 'utf8').split('\n')) {
@@ -387,6 +387,7 @@ out: for (const f of files) for (const line of readFileSync(`${DIR}/${f}`, 'utf8
         const ask = (form: Form) => new Guesser(K, form).chooseAction(s);
         const [o, G, A] = (['off', 'G', 'A'] as Form[]).map(ask);
         count.picksAsked++;
+        if (s.activeRun) { count.askedInRun++; count.GInRun += +(JSON.stringify(o) !== JSON.stringify(G)); count.AInRun += +(JSON.stringify(o) !== JSON.stringify(A)); }
         if (JSON.stringify(o) !== JSON.stringify(G)) count.G++;
         if (JSON.stringify(o) !== JSON.stringify(A)) count.A++;
         count.GRuns += +starts(G, s) - +starts(o, s);

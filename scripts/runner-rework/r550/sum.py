@@ -5,6 +5,11 @@ for f in glob.glob(sys.argv[1],recursive=True):
     r=json.loads(l)
     if 'stat' in r:S.update(r['stat'])
     else:R.append(r)
+# NINE=only / NINE=out: boards whose guessed ice does something at its rez, alone or left out (a true board with two guesses is filed by its first)
+NINE={'30055','33043','33060','33108','33117','34034','34127','35041','35079'}
+import os
+w=os.environ.get('NINE')
+if w:R=[r for r in R if (r['code'] in NINE)==(w=='only')]
 print(dict(S))
 def se(X,f):
   g=K.defaultdict(float)
