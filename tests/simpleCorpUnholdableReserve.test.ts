@@ -5,8 +5,8 @@ import { createAgent } from '../src/ai';
 import { lockRezCost } from '../src/ai/iceFit';
 import { SIMPLE, SimpleCorpAI, creditFloor } from '../src/ai/simpleCorp';
 
-// The money promised to the agenda's remote is what holding it over the Runner's next turn takes, and nothing where no
-// money holds it. The board: The Basalt Spire behind Event Horizon, Maskirovka and two Biawak, all unrezzed, 12 credits,
+// An advance on the remote's agenda and a rez on another server leave the money that holding that remote over the Runner's
+// next turn takes, and none where no money holds it; the credit floor saves its rez money there. The board: The Basalt Spire behind Event Horizon, Maskirovka and two Biawak, all unrezzed, 12 credits,
 // turn 18. The Runner's Mayfly gets through any rez; without it Maskirovka alone holds.
 const REMOTE = 'remote-2';
 const load = (): GameState => JSON.parse(readFileSync('tests/fixtures/unholdable-remote/basalt-spire-t18.json', 'utf8'));
@@ -53,38 +53,33 @@ function rezAtRd(s: GameState): string {
   return rez ? title(s, rez) : 'pass';
 }
 
-describe('the money promised to an agenda remote no rez holds', () => {
+describe('the money left alone for an agenda remote no rez holds', () => {
   let s: GameState;
   beforeEach(() => {
     s = load();
   });
 
-  it('is nothing: no rez set holds against Mayfly, whatever the Corp has', () => {
-    for (const credits of [0, 12, 99]) {
-      const b = structuredClone(s);
-      b.corp.credits = credits;
-      expect(lockRezCost(b, REMOTE)).toBe(Infinity);
-      expect(creditFloor(b)).toBe(SIMPLE.floorMin);
-    }
+  it('no money holds against Mayfly: nothing to leave, the credit floor still saves the rez money', () => {
+    expect(lockRezCost(s, REMOTE, Infinity)).toBe(Infinity);
+    expect(creditFloor(s)).toBe(SIMPLE.floorMax);
   });
   it("is the holding set's cost where one holds, also when the Corp can't pay it now", () => {
     withoutMayfly(s);
-    for (const credits of [0, 3, 12]) {
-      const b = structuredClone(s);
-      b.corp.credits = credits;
-      b.corp.clicks = 1;
-      expect(lockRezCost(b, REMOTE)).toBe(3);
-      expect(creditFloor(b)).toBe(3 + SIMPLE.floorAbove);
-    }
+    s.corp.clicks = 1;
+    const rich = structuredClone(s);
+    s.corp.credits = 0;
+    expect(lockRezCost(s, REMOTE)).toBe(Infinity);
+    expect(lockRezCost(s, REMOTE, Infinity)).toBe(3);
+    expect(lockRezCost(rich, REMOTE)).toBe(3);
   });
-  it('turn 18: the agenda is advanced, the turn is not spent on a purge', () => {
-    const pick = createAgent('corp').chooseAction(s);
-    expect(`${pick.type} ${title(s, pick)}`).toBe('ADVANCE_CARD The Basalt Spire');
+  it('turn 18: the agenda is advanced twice, the turn is not spent on a purge', () => {
+    const end = corpTurn(s);
+    expect(spire(end).advancementCounters).toBe(2);
   }, 120_000);
   it('turn 19 from those counters, Seamless Launch drawn: wins that turn', () => {
-    spire(s).advancementCounters = 3;
+    spire(s).advancementCounters = 2;
     s.turnNumber = 19;
-    s.corp.credits = 11;
+    s.corp.credits = 13;
     s.corp.hq.push(...s.corp.rd.splice(s.corp.rd.findIndex(c => cardDef(c).title === 'Seamless Launch'), 1));
     const end = corpTurn(s);
     expect([end.winner, end.turnNumber]).toEqual(['corp', 19]);

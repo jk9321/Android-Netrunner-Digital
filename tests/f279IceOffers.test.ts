@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import '../src/ai';
 import { SimpleCorpAI } from '../src/ai/simpleCorp';
-import { GameAction, GameState, cardDef, createInitialGameState, executeAction } from '../src/core';
+import { GameAction, GameState, createInitialGameState, executeAction } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 
 /**
@@ -30,14 +30,21 @@ function replayTo(at: number): GameState {
 
 describe('F279 (#107): ice is offered at every server, the scoring remote first while it does not hold', () => {
 
-  // The Corp keeps no credits for the empty scoring remote where no rez it can pay for holds it (simpleCorp.ts remoteMoney), so it
-  // ices remote-1 a second time and installs Send a Message behind it. Played on to turn 6 over 46 reshuffled deals, that
-  // turn is 1.37 ± 1.23 agenda points better than the draw and the credit
-  it('T2 #12: the Normal Corp ices the scoring remote a second time', () => {
-    const board = replayTo(12);
-    const pick = new SimpleCorpAI().chooseAction(structuredClone(board));
-    expect(pick).toMatchObject({ type: 'INSTALL_CARD', targetServerId: 'remote-1' });
-    const card = board.corp.hq.find(c => 'cardInstanceId' in pick && c.instanceId === pick.cardInstanceId);
-    expect(card && cardDef(card).title).toBe('Vampyronassa');
+  // Since the Corp's steal odds read the Runner's own way past (effectValues.ts passOdds on runs.ts runPrices) and its run
+  // gate the Runner's view (an unknown ice at its own price, the facedown card at its agenda read): Send a Message on
+  // remote-1 behind the unrezzed Attini (no end-the-run) reads 0.383 stolen next turn (the Runner prices the unknown ice at
+  // 1.5 credits against a 27% agenda read; was 0.045 while Attini read as a wall), so the Corp draws (look-ahead: draw
+  // -5.05, install -5.76) and keeps building money. Since the gate prices the unknown ice as the Runner's walk does
+  // (iceCosts.ts unknownRoutePrice: 1.5 credits and 11.8 damage risk at the 3-card grip) the gate closes (0.038), and with the
+  // Runner's next-turn money read (nextTurnMoney.ts runnerMoney) the Corp installs it: the Normal Runner did not run it in
+  // the played-out turns, Attini unrezzed or rezzed (scripts/gameplan/attini-turn.ts); stealOddsTank pins the gate
+  // R-396 (an agenda's damage as it is scored counts on the damage clock only when the Corp can score it): the pick moves
+  // to a draw (recorded as found, not traced). Installed, the played-out turns (attini-turn.ts) still see the Runner run
+  // Archives and HQ, not remote-1. With the run gate on the Runner's own breach worth (effectValues.ts runnerBreachWorth)
+  // the Corp draws too: remote-1 reads 0.038 stolen either way, and the install and the draw are a near tie (one reply
+  // sample of four flips it, -9.09)
+  it('T2 #12: the Normal Corp draws (R-396; it put Send a Message behind the unrezzed Attini before)', () => {
+    const pick = new SimpleCorpAI().chooseAction(structuredClone(replayTo(12)));
+    expect(pick).toMatchObject({ type: 'DRAW_CARD' });
   }, 240_000);
 });

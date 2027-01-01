@@ -89,10 +89,7 @@ describe('the slow tag-clock decision (seed 104, Corp turn 18) in call counts', 
     // Sprint (recorded as found): 2,814 prices, 658 rig values, 0 inside, 12,012 rez budgets, 13,864 hold counts. Retribution in
     // HQ is priced on every pair of cards Sprint may put back, and what each breaker's loss gives back in the ice's price is a
     // new board each time: the rez budget cap is re-set at about 10% over (13,200)
-    // Nothing saved for a scoring remote no money holds (simpleCorp.ts remoteMoney: remote-2, so the credit floor is lower):
-    // Sprint (inst-27) is played first (recorded as found; 11,509 prices, 5,309 rig values, 0 inside, 4,218 rez budgets, 4,270 hold
-    // counts: all under the caps)
-    expect(action).toEqual({ type: 'PLAY_OPERATION_OR_EVENT', player: 'corp', cardInstanceId: 'inst-27' });
+    expect(action).toEqual({ type: 'GAIN_CREDIT', player: 'corp' });
     // Measured on ai-tag-loss-time (beta 8e28403's clock): 25,222 tag-clock prices, 126,117 rig values inside the clock of
     // 133,173, 56,920 rez budgets asked and 6,242 hold counts started inside it. With ai-tag-loss-bp (a resource priced by
     // its own term plus its share of the plans: no rig value inside the clock): 10,914 prices, 0 inside of 7,044, 4,102

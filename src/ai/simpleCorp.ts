@@ -199,6 +199,12 @@ function runIceNeed(state: GameState, ice: CardInstance): number {
   }
 }
 
+/** Credits to rez the unrezzed ice on a server. */
+function rezMoney(s: GameState, server: ServerState | undefined): number {
+  if (!server) return 0;
+  return server.ice.filter(c => !c.isRezzed).reduce((n, c) => n + safeRezCost(s, c), 0);
+}
+
 function safeRezCost(s: GameState, c: CardInstance): number {
   try {
     return rezCostOf(s, c);
@@ -219,11 +225,21 @@ export function locked(s: GameState, server: ServerState, creditsAfter = s.corp.
 }
 
 /**
- * Credits promised to the agenda's remote: the cheapest rez set that keeps the Runner out over its next turn, whatever the
- * Corp has now (iceFit.ts lockRezCost, the hold walk); 0 when no money buys one, as saving for it gains nothing.
+ * Credits promised to the scoring remote: the cheapest rez set that holds it over the Runner's next turn (iceFit.ts
+ * lockRezCost, the hold walk), or (when none the Corp can pay for holds) its rez money.
  */
 function remoteMoney(s: GameState, server: ServerState | undefined): number {
   const lock = server ? lockRezCost(s, server.id) : Infinity;
+  return Number.isFinite(lock) ? lock : rezMoney(s, server);
+}
+
+/**
+ * The credits that holding a remote takes, whatever the Corp has now (iceFit.ts lockRezCost with money no limit): what an
+ * advance on its agenda and a rez on another server leave alone. 0 when no money holds it, as saving for it gains nothing;
+ * the credit floor still saves its rez money there (remoteMoney).
+ */
+function holdMoney(s: GameState, server: ServerState): number {
+  const lock = lockRezCost(s, server.id, Infinity);
   return Number.isFinite(lock) ? lock : 0;
 }
 
@@ -420,7 +436,7 @@ function advanceStep(m: Main): GameAction | undefined {
   const ag = m.held.root.find(isAgenda)!;
   const left = advancementRequirement(m.s, ag) - ag.advancementCounters;
   const adv = find(m.ctx, a => a.type === 'ADVANCE_CARD' && a.cardInstanceId === ag.instanceId);
-  if (!adv || left <= 0 || m.credits - 1 < remoteMoney(m.s, m.held)) return undefined;
+  if (!adv || left <= 0 || m.credits - 1 < holdMoney(m.s, m.held)) return undefined;
   if (left > m.s.corp.clicks && SIMPLE.advanceGuard !== 'off' && (SIMPLE.advanceGuard === 'bare' ? !m.held.ice.length : !locked(m.s, m.held, m.credits - 1))) return undefined;
   if (left > m.s.corp.maxClicks || m.credits - 1 >= m.floor || left <= m.s.corp.clicks) return adv;
   return undefined;
@@ -864,7 +880,7 @@ export function triggerRez(state: GameState, action: GameAction): GameAction | u
   return undefined;
 }
 
-/** The credits an own-turn root rez leaves at least: what holding the agenda's remote takes (remoteMoney), at least 2. */
+/** The credits an own-turn root rez leaves at least: what the agenda remote's ice needs to rez (remoteMoney), at least 2. */
 const rezKeep = (s: GameState): number => Math.max(2, remoteMoney(s, agendaRemote(s) ?? undefined));
 
 /**
@@ -1563,7 +1579,7 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
   // The points of the agendas in the root the run breaches
   const rootPoints = (to ? (state.corp.servers[to]?.root ?? []) : []).filter(isAgenda).reduce((n, c) => n + agendaPoints(c), 0);
   // Money promised to the agenda's ice elsewhere
-  const reserve = held && held.id !== serverId ? remoteMoney(state, held) : 0;
+  const reserve = held && held.id !== serverId ? holdMoney(state, held) : 0;
   for (const card of cards) {
     const rez: GameAction = { type: 'REZ_CARD', player: 'corp', cardInstanceId: card.instanceId };
     if (!isLegalAction(state, rez)) continue;
