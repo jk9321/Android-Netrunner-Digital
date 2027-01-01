@@ -222,6 +222,7 @@ export const WORDS = {
   log: {
     byRunner: /\bis trashed by (?!(net|meat|core) damage)/,
     fromHand: /\bby (net|meat|core) damage\b|\bfrom the top\b/,
+    cannotBreak: /^(.+) cannot break subroutines for the rest of the run\b/,
   },
   /** What an option's label says, where it has no verb. */
   labels: {

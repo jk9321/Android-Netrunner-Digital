@@ -33,6 +33,7 @@ import {
 } from '../core';
 import { newRunState } from '../core/engine/actions/run';
 import { advancementRequirement, agendaPoints, memoryLimit, trashCost, TurnFlag } from '../core/engine/cardEffects';
+import { cannotBreakKey, setRunFlag } from '../core/engine/flags';
 import { revealInHand } from '../core/engine/helpers';
 import { grantRunSubroutines, iceScript } from '../core/engine/ice';
 import { updateKnowledge } from '../core/engine/rdKnowledge';
@@ -542,6 +543,7 @@ export function toBoard(page: DsPage, decks: DsDecks, before: Carried = nothingC
   scoredAs(state, view, claims.ids);
   checkDerived(state, view, claims.ids, notes);
   if (view.run) state.activeRun = toRun(state, view.run, claims.ids, step, sameTurn ? shadow : null, runEvent, notes);
+  if (state.activeRun) barredBreakers(state, state.activeRun, log);
   if (step) state.priority = recordedWindow(state, step, me);
   if (step === 'corp_draw') state.turnStep = { kind: 'corp_turn_start' };
   if (step === 'runner_turn_start') state.turnStep = { kind: 'runner_turn_start' };
@@ -626,6 +628,16 @@ function checkDerived(state: GameState, view: DsView, ids: Record<string, string
   for (const card of view.servers.flatMap(s => s.root)) {
     const ours = card.advancement_requirement === undefined ? undefined : findCardAnywhere(state, ids[card.oid]);
     if (ours) compare(`${cardDef(ours).title}: advancement requirement`, advancementRequirement(state, ours), card.advancement_requirement);
+  }
+}
+
+/** The Runner's cards that may not break for the rest of this run: the Corp's choice (Hafrún), which only the log tells. */
+function barredBreakers(state: GameState, run: RunState, log: DsLogLine[]): void {
+  for (const line of log.slice(log.map(l => !!l.run_start).lastIndexOf(true) + 1)) {
+    const title = WORDS.log.cannotBreak.exec(line.text ?? '')?.[1];
+    const named = title ? Object.values(state.runner.rig).flat().filter(c => cardDef(c).title === title) : [];
+    // Of two copies the log doesn't say which
+    if (named.length === 1) setRunFlag(run, cannotBreakKey(named[0].instanceId));
   }
 }
 

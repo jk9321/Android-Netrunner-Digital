@@ -78,7 +78,7 @@ describe('invites', () => {
     await s.bot.round();
     const accepted = s.calls.find(c => c.path.endsWith('/accept'))!.body as { deck: { identity: string; cards: Record<string, number> }; accept_tempo: string };
     expect(accepted.accept_tempo).toBe('fast');
-    expect(ourCard({ card_id: accepted.deck.identity })?.title).toBe(corp.identity);
+    expect(DEFAULT_CONFIG.decks.standard.corp.map(id => ourDeck(id).identity)).toContain(ourCard({ card_id: accepted.deck.identity })?.title);
     expect(accepted.deck.cards.spin_doctor ?? accepted.deck.cards.hedge_fund).toBeGreaterThan(0);
     expect(s.calls.find(c => c.path.endsWith('/moves'))!.body).toMatchObject({ prompt_id: page.view.prompt!.id, since: 0 });
     expect(s.calls.at(-1)!.path).toBe('/games/g/end_seen');

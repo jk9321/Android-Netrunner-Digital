@@ -29,7 +29,7 @@ export interface BotConfig {
 /** Decks legal in each format, and every card of the format is in our game (the default Casual has many we lack). */
 export const DEFAULT_CONFIG: BotConfig = {
   decks: {
-    standard: { corp: ['std-no-docs-allowed'], runner: ['std-i-love-hate'] },
+    standard: { corp: ['std-no-docs-allowed', 'std-myoshued-leogards'], runner: ['std-i-love-hate', 'std-cemmodeluxe-s-ma-zahya'] },
     startup: { corp: ['su-de-profundis'], runner: ['su-hare-song'] },
     core: { corp: ['hb-precision-design'], runner: ['zahya-sadeghi'] },
     system_gateway: { corp: ['hb-precision-design'], runner: ['zahya-sadeghi'] },

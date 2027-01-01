@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { activePrompt, actingSide, cardDef, createInitialGameState, executeAction, getLegalActions, type CardInstance, type GameAction, type GameState, type SideCode } from '../src/core';
 import { TurnFlag } from '../src/core/engine/cardEffects';
+import { cannotBreakKey, runFlagOf } from '../src/core/engine/flags';
 import { computerStops } from '../src/ai/playout';
 import { deckGameSetup } from '../src/data/decks';
 import { findCardByTitle } from '../src/data/deckImport';
@@ -215,6 +216,31 @@ describe("two subroutines that offer the same answers (Event Horizon; in order, 
     expect(answer).toMatchObject({ fallback: expect.any(String) });
     expect((answer as { option: DsOption }).option.label).not.toMatch(/^Pay/);
   });
+});
+
+it('knows from the log which breaker the Corp barred for the rest of the run (Hafrún)', () => {
+  const NO_DOCS = deck('std-no-docs-allowed');
+  const s = computerStops(createInitialGameState(deckGameSetup(3, NO_DOCS, decks.runner)));
+  const program = [...s.runner.grip, ...s.runner.stack].find(c => cardDef(c).type_code === 'program')!;
+  s.runner.grip = s.runner.grip.filter(c => c !== program);
+  s.runner.stack = s.runner.stack.filter(c => c !== program);
+  s.runner.rig.programs = [program];
+  Object.assign(s, { pendingPrompts: [], priority: null, activePlayer: 'runner', phase: 'runner_turn' });
+  s.runner.clicks = 4;
+  const ice = s.corp.rd.findIndex(c => cardDef(c).type_code === 'ice');
+  s.corp.servers.hq.ice = s.corp.rd.splice(ice, 1);
+  const mirror = new Mirror('runner');
+  mirror.see(s);
+  mirror.see(executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'hq' }));
+  const page = structuredClone(mirror.page()!);
+  const barred = (log: DsPage['log']) => {
+    const { state } = toBoard({ ...page, log }, { own: dsDeck(decks.runner), opponent: dsDeck(NO_DOCS) }, nothingCarried());
+    return runFlagOf(state.activeRun, cannotBreakKey(state.runner.rig.programs[0].instanceId));
+  };
+  const line = { seq: page.log.length + 1, type: 'restriction', text: `${cardDef(program).title} cannot break subroutines for the rest of the run.` };
+  expect(barred([...page.log, line])).toBe(1);
+  // One of an earlier run is over
+  expect(barred([{ ...line, seq: 0 }, ...page.log])).toBe(0);
 });
 
 it('the mirror offers only moves our game takes', () => {
