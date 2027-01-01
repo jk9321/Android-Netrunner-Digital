@@ -3,6 +3,8 @@
  *   base   today's Runner (src/ as it is, every switch off)
  *   ctrl   the same from a second copy of the tree, for time (RULE-SCRIPT-RULES)
  *   mid    Umbrella: strike; Emerald: use + fetch (Magdalene's discard is part of use)
+ *   strike strike alone
+ *   nohold use, fetch, strike: whole less it is what the hold rule adds
  *   whole  use, fetch, strike, hold
  *   guess  whole, with a guessed facedown ice counted as seen (Emerald's second form)
  * Every arm but base plays on its own copy of src/, made here, so no cache or switch is shared. The Corp is base's in every arm.
@@ -21,7 +23,7 @@ const arg = (k: string, d: string): string => (process.env.ARGS ?? '').match(new
 const [k, of] = (process.env.SHARD ?? '0/1').split('/').map(Number);
 const deckId = { umbrella: 'std-umbrella-supremacy', emerald: 'std-the-emerald-tablet' }[arg('deck', 'umbrella')] ?? arg('deck', 'umbrella');
 const from = Number(arg('from', '86000000')), per = Number(arg('per', '120')), n = Number(arg('n', String(12 * per))), some = arg('only', 'base,mid,whole').split(',');
-const ON: Record<string, string[]> = { base: [], ctrl: [], mid: deckId === 'std-umbrella-supremacy' ? ['strike'] : ['use', 'fetch'], whole: ['use', 'fetch', 'strike', 'hold'], guess: ['use', 'fetch', 'strike', 'hold', 'guess'], beta: [] };
+const ON: Record<string, string[]> = { base: [], ctrl: [], mid: deckId === 'std-umbrella-supremacy' ? ['strike'] : ['use', 'fetch'], strike: ['strike'], nohold: ['use', 'fetch', 'strike'], whole: ['use', 'fetch', 'strike', 'hold'], guess: ['use', 'fetch', 'strike', 'hold', 'guess'], beta: [] };
 
 const root = process.cwd();
 /** A copy of src/ for one arm, made once even with several processes on one machine. */
@@ -107,10 +109,17 @@ function changedTurns(starts: Start[], arm: string): any[] {
   return out;
 }
 
+/** What killed a flatlined Runner, as the log's last damage line says it: the kind (net, meat, core) and the card; 'hand size' where core damage left no hand (rules 1.7.2b). `left` beside it is the Runner as its last finished turn left it. */
+function killerOf(s: any): { kind: string; by: string } {
+  const lines: string[] = s.log.map((l: any) => l.message), at = lines.findLastIndex(x => x.includes('the Runner was flatlined'));
+  const hit = lines.slice(at, at + 3).map(x => /(?:did|suffered) \d+ (net|meat|core) damage/.exec(x)?.[1]).find(Boolean);
+  return { kind: hit ?? 'hand size', by: /\(([^()]*(?:\([^()]*\))?[^()]*)\)\.?$/.exec(lines[at] ?? '')?.[1] ?? '' };
+}
+
 /**
  * Every program Muse brings in one game: the turn, how Muse went down (click, over = a last click over hand size, run,
  * discard, spare = the discard with another Muse left in the hand, other = fetched by another card), `at` the turn it first broke an ice or was passed on
- * (null: never; in time is at <= t + 1), and for a run `got`: 1 where that run was successful.
+ * (null: never; in time is at <= t + 1; counted only with `ice`, a breaker or a trojan: Fermenter, Coalescence and the like have no use on an ice), and for a run `got`: 1 where that run was successful.
  */
 function museRows(): { rows: any[]; see(b: any, m: any, s: any): void } {
   const C = B.core, rows: any[] = [], live = new Map<string, any>(), MUSE = '34091';
@@ -124,7 +133,7 @@ function museRows(): { rows: any[]; see(b: any, m: any, s: any): void } {
       const had = new Set(b.runner.rig.programs.map((q: any) => q.instanceId));
       for (const q of s.runner.rig.programs) {
         if (had.has(q.instanceId) || q.cardCode === MUSE) continue;
-        const row: any = { t: b.turnNumber, p: C.cardDef(q).title, how: b.activeRun ? 'run' : how || 'other', at: null, trojan: C.hasKeyword(q, 'trojan') };
+        const row: any = { t: b.turnNumber, p: C.cardDef(q).title, how: b.activeRun ? 'run' : how || 'other', at: null, trojan: C.hasKeyword(q, 'trojan'), ice: C.hasKeyword(q, 'trojan') || C.hasKeyword(q, 'icebreaker') };
         how = '';
         rows.push(row); live.set(q.instanceId, row);
         if (b.activeRun) inRun.push(row);
@@ -147,6 +156,7 @@ function play(arm: string, seed: number, corp: any, deck: any, starts?: Start[])
   const g = new B.playout.GameRunner({ ...C.createInitialGameState(B.decks.deckGameSetup(seed, corp, deck)), stops: { corp: 'ai', runner: 'ai' } }, { corp: B.ai.createAgent('corp', 'normal'), runner: { side: 'runner', chooseOffTurn: (s: any) => timed(() => agent.chooseOffTurn(s)), chooseAction: (s: any) => timed(() => agent.chooseAction(s)) } });
   const moves: any[] = [];
   const muses = museRows();
+  let left: any = null;
   let turn = -1;
   for (let i = 0; i < 20000 && !g.state.winner; i++) {
     const b: any = g.state;
@@ -154,9 +164,11 @@ function play(arm: string, seed: number, corp: any, deck: any, starts?: Start[])
     if (!g.step()) break;
     moves.push(g.last);
     muses.see(b, g.last, g.state);
+    const a: any = g.state;
+    if (b.activePlayer === 'runner' && a.activePlayer === 'corp') left = { t: b.turnNumber, tags: a.runner.tags, hand: a.runner.grip.length, cr: a.runner.credits };
   }
   const s: any = g.state, search = (c: any): boolean => ['Muse', 'Self-modifying Code', 'Simulchip'].includes(C.cardDef(c).title);
-  return { done: s.winner ? 1 : 0, win: s.winner ? (s.winner === 'runner' ? 1 : 0) : null, dead: /flatline/i.test(s.winReason ?? '') ? 1 : 0, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, hand: s.runner.grip.filter(search).map((c: any) => C.cardDef(c).title), ...agent.st, muse: muses.rows, ms: Math.round(performance.now() - t0), rms: Math.round(ms.runner), max: Math.round(ms.max), moves };
+  return { done: s.winner ? 1 : 0, win: s.winner ? (s.winner === 'runner' ? 1 : 0) : null, dead: /flatline/i.test(s.winReason ?? '') ? 1 : 0, ...(/flatline/i.test(s.winReason ?? '') ? { killed: { ...killerOf(s), t: s.turnNumber, own: s.activePlayer === 'runner' ? 1 : 0, left } } : {}), rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, hand: s.runner.grip.filter(search).map((c: any) => C.cardDef(c).title), ...agent.st, muse: muses.rows, ms: Math.round(performance.now() - t0), rms: Math.round(ms.runner), max: Math.round(ms.max), moves };
 }
 for (let x = k; x < n; x += of) {
   const seed = from + x, corp = corps[x % corps.length], deck = deckOf(x), got: any = {}, starts: Start[] = [];
