@@ -58,7 +58,8 @@ export function guessIce(state: GameState): IceGuesses {
       all += weight;
       if (weight > top.weight) top = { code, weight };
     }
-    if (top.weight > 0 && top.weight / all >= 0.5) best.push({ id, code: top.code, chance: top.weight / all });
+    // More than half: at exactly half two codes would tie, and the pool's own order, which is hidden, would pick
+    if (2 * top.weight > all + NOTHING) best.push({ id, code: top.code, chance: top.weight / all });
   }
   for (const { id, code } of best.sort((a, b) => b.chance - a.chance)) {
     const left = copies.get(code)!;

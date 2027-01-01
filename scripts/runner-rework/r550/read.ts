@@ -13,6 +13,9 @@
  * every recorded Runner decision with a record: the record, the guess, the guard and the pick. kept=<one game in n>: two agents
  * sit through the game's Runner decisions, one shown the record and one not: how often each drops a held line (replans).
  *
+ * swap=<one game in n>: the picks asked again with the cards the Runner can't see shuffled (rule 10.2.2a), with and without
+ * the record: none may move with it that doesn't move without.
+ *
  * ARGS: rec=<recording run id> sets=true,L1,L2,L3,L4,L5 ev=<n,...> (one board in n, by set) picks=<one game in n, 0 none> secs=<n>
  */
 import { execFileSync } from 'node:child_process';
@@ -43,8 +46,10 @@ const REC = args.rec ?? '51717523382';
 const SETS = (args.sets ?? 'true,L1,L2,L3,L4,L5').split(',');
 const EV = Object.fromEntries(SETS.map((s: string, i: number) => [s, Number((args.ev ?? '1').split(',')[i] ?? (args.ev ?? '1').split(',')[0])]));
 const MATCH = Number(args.match ?? 0);
+const SWAP = Number(args.swap ?? 0);
+const { permuteUnseen } = SWAP ? await import('../../../tests/helpers/runnerHidden') : { permuteUnseen: null };
 const KEPT = Number(args.kept ?? 0);
-const IG: any = MATCH ? await import(`${R}/ai/iceGuess.ts`) : null;
+const IG: any = MATCH || SWAP ? await import(`${R}/ai/iceGuess.ts`) : null;
 const IC: any = MATCH ? await import(`${R}/ai/iceCosts.ts`) : null;
 const PICKS = Number(args.picks ?? 20);
 const END = Date.now() + Number(args.secs ?? 100000) * 1000;
@@ -374,6 +379,21 @@ function match(s: any, K: Recs, at: string): void {
   same.changed += +(script !== off); same.changedReal += +(now !== off);
   if (script !== now) { same.today++; console.log('PICK', at, 'today', off, 'script', script, 'code', now); }
 }
+const swaps = { asked: 0, moved: 0, guess: 0, board: 0, today: 0 };
+/** One decision with a guess, and the same with the unseen cards shuffled */
+function swapped(s: any, at: string): void {
+  const t = permuteUnseen!(s, swaps.asked + 1);
+  const bare = (x: any) => ({ ...x, corp: { ...x.corp, iceFromHq: undefined } });
+  const ask = (x: any) => { clear(); return JSON.stringify(AI.createAgent('runner', 'normal').chooseAction(x)); };
+  swaps.asked++;
+  swaps.moved += +(t.moved > 0);
+  if (flat(IG.guessIce(s)) !== flat(IG.guessIce(t.state))) { swaps.guess++; console.log('GUESS', at, flat(IG.guessIce(s)), flat(IG.guessIce(t.state)), JSON.stringify(s.corp.iceFromHq)); }
+  const a = ask(s), b = ask(t.state);
+  if (a === b) return;
+  const same0 = ask(bare(s)) === ask(bare(t.state));
+  swaps[same0 ? 'board' : 'today']++;
+  console.log('SWAP', at, same0 ? 'only with the record' : 'without it too', a, b);
+}
 /** One agent through a game: the decisions asked, the lines it held and the ones it dropped */
 const sits = { today: { asked: 0, held: 0, dropped: 0, ms: 0 }, code: { asked: 0, held: 0, dropped: 0, ms: 0 } };
 function sit(k: 'today' | 'code', ai: any, s: any): void {
@@ -406,7 +426,7 @@ out: for (const f of files) for (const line of readFileSync(`${DIR}/${f}`, 'utf8
   const rows: any[] = [];
   try {
     for (const m of rec.moves) {
-      if (!MATCH && !KEPT && !s.winner && s.activePlayer === 'runner' && !s.activeRun && s.runner.clicks > 0 && s.turnNumber !== last && s.pendingPrompts.length === 0) {
+      if (!MATCH && !KEPT && !SWAP && !s.winner && s.activePlayer === 'runner' && !s.activeRun && s.runner.clicks > 0 && s.turnNumber !== last && s.pendingPrompts.length === 0) {
         last = s.turnNumber;
         count.turns++;
         clear();
@@ -432,6 +452,7 @@ out: for (const f of files) for (const line of readFileSync(`${DIR}/${f}`, 'utf8
         }
       }
       if (pair && m.player === 'runner' && !s.winner) { sit('today', pair[0], { ...s, corp: { ...s.corp, iceFromHq: undefined } }); sit('code', pair[1], s); }
+      if (SWAP && hash(seed, c.id, u.id) % SWAP === 0 && m.player === 'runner' && !s.winner && s.corp.iceFromHq && IG.guessIce(s).size) swapped(s, `${seed}|${c.id}|${u.id} t${s.turnNumber} ${s.activeRun ? `run ${s.activeRun.server}@${s.activeRun.icePosition} ${s.activeRun.phase}` : 'turn'}${s.pendingPrompts.length ? ` ${s.pendingPrompts[0].kind}` : ''}`);
       if (MATCH && hash(seed, c.id, u.id) % MATCH === 0 && m.player === 'runner' && !s.winner && (K.size || s.corp.iceFromHq)) match(s, K, `${seed}|${c.id}|${u.id} t${s.turnNumber} ${s.activeRun ? `run ${s.activeRun.server}@${s.activeRun.icePosition}` : 'turn'}`);
       if (picks && m.player === 'runner' && !s.winner && K.size && guess(s, K).size) {
         const ask = (form: Form) => new Guesser(K, form).chooseAction(s);
@@ -457,6 +478,7 @@ out: for (const f of files) for (const line of readFileSync(`${DIR}/${f}`, 'utf8
   }
 }
 if (MATCH) console.log('MATCH', JSON.stringify({ ...same, code: IG.iceGuessCounts }));
+if (SWAP) console.log('SWAPS', JSON.stringify(swaps));
 if (KEPT) console.log('KEPT', JSON.stringify(sits));
 emit({ stat: { ...count, unplaced } });
 console.log(JSON.stringify({ ...count, unplaced }));

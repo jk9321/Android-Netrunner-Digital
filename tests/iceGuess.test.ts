@@ -45,6 +45,9 @@ describe('R-550: the guess', () => {
     // Two kinds seen once each, and a third it could be: none is likelier than the rest
     const two = board([ANEMONE], { 0: { unknown: 3, sure: [[WHITESPACE, 1], [KARUNA, 1]] } });
     expect(guessIce(two.s).size).toBe(0);
+    // At exactly half each the pool's order would pick, and it is hidden: no guess (10.2.2a)
+    const tie = board([PALISADE], { 0: { unknown: 0, sure: [[WHITESPACE, 1], [KARUNA, 1]] } });
+    expect(guessIce(tie.s).size).toBe(0);
   });
 
   it('never more copies than are unseen: two ice, one copy left (one known elsewhere)', () => {
