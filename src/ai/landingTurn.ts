@@ -151,8 +151,9 @@ const withoutCards = (s: GameState, gone: readonly CardInstance[]): GameState =>
   return { ...s, runner: { ...s.runner, rig: { ...s.runner.rig, programs: s.runner.rig.programs.filter(stays), hardware: s.runner.rig.hardware.filter(stays) } } };
 };
 
-/** Whether the program `card` a search put into play on `board` is used by a run (Gauss and Euler: this turn's only). */
-function bringsUse(end: GameState, card: CardInstance, memory: RunnerMemory | undefined): boolean {
+/** Whether the program `card` a search put into play on `board` is used by a run (Gauss and Euler: this turn's only, so never with `atEnd`, the install made as the turn ends). */
+function bringsUse(end: GameState, card: CardInstance, memory: RunnerMemory | undefined, atEnd: boolean): boolean {
+  if (atEnd && landing(card)) return false;
   const board = planOn(end, 'guess') ? planGuess.board(end) : end;
   const seen = seenIce(board, memory);
   // The cheap question first: a server with seen ice the program is on, or breaks
@@ -207,20 +208,20 @@ const brought = (before: GameState, after: GameState): CardInstance[] => {
   const had = new Set(before.runner.rig.programs.map(c => c.instanceId));
   return after.runner.rig.programs.filter(c => !had.has(c.instanceId) && !searcher(c));
 };
-const endUsed = (before: GameState, memory: RunnerMemory | undefined) => (end: GameState): boolean => brought(before, end).some(c => bringsUse(end, c, memory));
+const endUsed = (before: GameState, memory: RunnerMemory | undefined, atEnd = false) => (end: GameState): boolean => brought(before, end).some(c => bringsUse(end, c, memory, atEnd));
 
-/** Whether the search card `action` plays has a use. */
-function searchUsed(state: GameState, action: GameAction, memory: RunnerMemory | undefined): boolean {
-  return once(`use|${searchPlay(state, action)!.cardCode}|${boardKey(state)}`, () => {
+/** Whether the search card `action` plays has a use; `atEnd`: `state` is the next turn's board, and it is installed as this turn ends. */
+function searchUsed(state: GameState, action: GameAction, memory: RunnerMemory | undefined, atEnd = false): boolean {
+  return once(`use|${atEnd}|${searchPlay(state, action)!.cardCode}|${boardKey(state)}`, () => {
     const after = simulate(state, action);
-    return !!after && someEnd(after, memory, endUsed(state, memory));
+    return !!after && someEnd(after, memory, endUsed(state, memory, atEnd));
   });
 }
 
 /**
  * The discard to hand size of an identity that installs a discarded card (CardAI `discardInstall`): a search card without a
- * use isn't discarded, unless the hand is too short of other cards, nor the one installed from among the discarded. Its
- * question is the click's, on the Runner's next turn.
+ * use isn't discarded, nor installed from among the discarded, while it is the only copy in the hand; further copies are
+ * discarded as any card. Its question is the click's, on the Runner's next turn, of a program installed as this one ends.
  */
 function idleDiscards(state: GameState, memory: RunnerMemory | undefined): ((a: GameAction) => boolean) | undefined {
   const prompt = activePrompt(state);
@@ -228,18 +229,21 @@ function idleDiscards(state: GameState, memory: RunnerMemory | undefined): ((a: 
   const free = (c: CardInstance): boolean => ['program', 'hardware'].includes(getCardDefinition(c.cardCode).type_code) && !searcher(c);
   const idle = (on: GameState, c: CardInstance): boolean => {
     const open: GameState = { ...nextTurnOf(on), pendingPrompts: [], turnStep: null };
-    return !searchUsed(open, { type: 'INSTALL_CARD', player: 'runner', cardInstanceId: c.instanceId }, memory);
+    return !searchUsed(open, { type: 'INSTALL_CARD', player: 'runner', cardInstanceId: c.instanceId }, memory, true);
   };
   if (prompt.kind === 'discard') {
     const { grip } = state.runner;
     const held = grip.filter(searcher);
-    if (!held.length || grip.length - held.length < prompt.count || !idle(state, held[0])) return undefined;
-    return a => a.type !== 'RESOLVE_PROMPT' || a.choice.kind !== 'discard' || !a.choice.cardInstanceIds.some(id => held.some(c => c.instanceId === id));
+    if (!held.length || grip.length - 1 < prompt.count || !idle(state, held[0])) return undefined;
+    return a => {
+      const out = a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'discard' ? a.choice.cardInstanceIds : [];
+      return held.some(c => !out.includes(c.instanceId));
+    };
   }
   if (prompt.kind !== 'effect_cards' || !discardQuestion(state, 'runner')) return undefined;
   const among = prompt.candidateIds.flatMap(id => state.runner.heap.find(c => c.instanceId === id) ?? []);
   const muse = among.find(searcher);
-  if (!muse || !among.some(free)) return undefined;
+  if (!muse || state.runner.grip.some(searcher) || !among.some(free)) return undefined;
   const back: GameState = { ...state, runner: { ...state.runner, grip: [...state.runner.grip, muse], heap: state.runner.heap.filter(c => c !== muse) } };
   if (!idle(back, muse)) return undefined;
   return a => a.type !== 'RESOLVE_PROMPT' || a.choice.kind !== 'effect_cards' || !a.choice.cardInstanceIds.some(id => among.some(c => c.instanceId === id && searcher(c)));
@@ -250,9 +254,10 @@ export function landingAnswers(state: GameState, memory: RunnerMemory | undefine
   const prompt = activePrompt(state);
   if (prompt?.side !== 'runner' || !applies(state)) return undefined;
   if (planOn(state, 'use')) {
-    if ('source' in prompt && CARDS[prompt.source.cardCode]?.installSearch) return usedAnswers(state, memory);
-    const idle = idleDiscards(state, memory);
-    if (idle) return idle;
+    // Where no answer has a use, a program too soon still waits (below)
+    const search = 'source' in prompt && !!CARDS[prompt.source.cardCode]?.installSearch;
+    const kept = search ? usedAnswers(state, memory) : idleDiscards(state, memory);
+    if (kept) return kept;
   }
   if (prompt.kind !== 'effect_cards') return undefined;
   if (discardQuestion(state, 'runner') && getCardDefinition(prompt.source.cardCode).type_code === 'identity') return undefined;

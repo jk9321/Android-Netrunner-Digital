@@ -767,7 +767,7 @@ function greedyDiscard(
     const agenda = (id: string) => cardDef(findCardAnywhere(state, id)!).type_code === 'agenda';
     const spare = side === 'corp' && ids.some(id => !chosen.includes(id) && !agenda(id));
     const open = ids.filter(id => !chosen.includes(id) && !(spare && agenda(id)));
-    const left = waits ? open.filter(id => waits(answer([id]))) : open;
+    const left = waits ? open.filter(id => waits(answer([...chosen, id]))) : open;
     const from = left.length ? left : open;
     let bestId = from[0];
     let bestScore = -Infinity;
