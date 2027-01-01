@@ -5,7 +5,7 @@ import { CARDS } from './cards';
 import { unseenByName } from './hiddenPool';
 import { corpRezzes, iceMayFlatline } from './iceCosts';
 import { NOTHING, type RunOptions } from './runs';
-import { runWorth } from './runner/read';
+import { runWorth, runWorthInBudget } from './runner/read';
 import { withCorpCardCopies } from './runnerReply';
 import { asRezzed } from './subroutineCosts';
 
@@ -145,10 +145,14 @@ export function guessedIceBoard(state: GameState, options: RunOptions, memory: G
   }
   return (counted.size > 0 && withGuesses(state, counted)) || state;
 }
-/** Whether a run on `server` is worth more with its guesses than without. */
+/**
+ * Whether a run on `server` is worth more with its guesses than without. Not where the walk passes its budget on the
+ * guessed board: the whole decision would be asked there again and again, for most of a minute on four ice.
+ */
 function worthMore(state: GameState, server: string, guesses: IceGuesses, options: RunOptions): boolean {
   const board = withGuesses(state, guesses);
-  return !!board && runWorth(board, server, options) > runWorth(state, server, options) + NOTHING;
+  const worth = board && runWorthInBudget(board, server, options);
+  return worth !== null && worth > runWorth(state, server, options) + NOTHING;
 }
 
 /** Decisions asked on a guessed board, and those whose answer the real board refused (asked again there), for the scripts. */

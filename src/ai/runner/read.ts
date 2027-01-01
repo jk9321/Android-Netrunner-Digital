@@ -33,6 +33,12 @@ export function runWorth(state: GameState, server: string, options: RunOptions =
   return a.refused ? -Infinity : a.worth;
 }
 
+/** runWorth where the walk kept to its budget (WALK_BUDGET), else null: a board too long to think through. */
+export function runWorthInBudget(state: GameState, server: string, options: RunOptions = {}): number | null {
+  const a = runLine(state, server, options, { line: false });
+  return a.coarse ? null : a.refused ? -Infinity : a.worth;
+}
+
 /**
  * What stealEnd's line is chosen by, in place of the owners' worth: a breach that may steal first, then the most left to
  * play on with. Not a price: it only orders the lines of one run, and nothing outside it reads the number.

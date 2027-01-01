@@ -242,6 +242,8 @@ export interface Asked {
   rig: string[];
   plans: Record<string, WalkPlan[]>;
   refused?: Refusal;
+  /** The walk passed its budget (WALK_BUDGET), so a coarser one answered (WalkGrain). */
+  coarse?: true;
   /** The best line's end board by its worth's parts (the line pass, the owners' worth): the playout's reading. */
   parts?: EndParts;
   /** The clicks the run had at its start (the question's): with the end board's, what the line spent. */
@@ -389,7 +391,7 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   };
   if (opts.line === false) {
     const value = walked(NUMBERS);
-    return { worth: value, reaches: false, first: null, line: [], end: null, rig, plans: q.board.plans };
+    return { worth: value, reaches: false, first: null, line: [], end: null, rig, plans: q.board.plans, ...(grain ? { coarse: true as const } : {}) };
   }
   // The line pass's value is the search's (the same folds, ties aside), so the search is not walked again beside it; with
   // the frame checks on (tests, the fuzzer) it is, and the two must agree. The check walk is not play's work: it is taken
@@ -418,5 +420,5 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
     const ice = q.target.ice.find(i => l.startsWith(`${i.id}:`));
     return (l.endsWith(':z') ? ice?.id : ice?.anvilCard) ?? [];
   });
-  return { worth: value, reaches: lined.end?.kind === 'breach', first: line.length ? JSON.stringify(line[0]) : null, line, end: lined.end, rig, plans: q.board.plans, startClicks: q.clicks, startCards: { hosted: q.first.hosted, stealth: q.first.stealth, programs: q.first.programs }, ...(parts ? { parts } : {}), ...(q.target.stoppers ? { stoppers: q.target.stoppers } : {}), ...(lostCards.length ? { lostCards } : {}) };
+  return { worth: value, reaches: lined.end?.kind === 'breach', first: line.length ? JSON.stringify(line[0]) : null, line, end: lined.end, rig, plans: q.board.plans, startClicks: q.clicks, startCards: { hosted: q.first.hosted, stealth: q.first.stealth, programs: q.first.programs }, ...(grain ? { coarse: true as const } : {}), ...(parts ? { parts } : {}), ...(q.target.stoppers ? { stoppers: q.target.stoppers } : {}), ...(lostCards.length ? { lostCards } : {}) };
 }

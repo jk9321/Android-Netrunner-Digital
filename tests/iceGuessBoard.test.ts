@@ -13,6 +13,7 @@ const worth = vi.hoisted(() => ({ plain: 0, guessed: 1, real: null as unknown })
 vi.mock('../src/ai/runner/read', async importOriginal => ({
   ...(await importOriginal<typeof import('../src/ai/runner/read')>()),
   runWorth: (s: unknown) => (s === worth.real ? worth.plain : worth.guessed),
+  runWorthInBudget: (s: unknown) => (s === worth.real ? worth.plain : worth.guessed),
 }));
 beforeEach(() => void Object.assign(worth, { plain: 0, guessed: 1 }));
 
