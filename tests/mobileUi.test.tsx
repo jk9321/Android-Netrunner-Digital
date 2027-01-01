@@ -232,13 +232,46 @@ describe('MobileThumbCockpit & MobileBottomSheet', () => {
       </SeatContext.Provider>,
     );
     expect(tuckedHtml).toContain('data-testid="mobile-thumb-cockpit"');
-    expect(tuckedHtml).toContain('h-[44px]');
-    expect(tuckedHtml).toContain('Expand');
+    expect(tuckedHtml).toContain('data-testid="mobile-log-ticker"');
+    expect(tuckedHtml).toContain('data-testid="mobile-hand-toggle"');
+    expect(tuckedHtml).toContain('aria-expanded="false"');
+    expect(tuckedHtml).toContain('h-[46px]');
     expect(tuckedHtml).toContain('data-testid="end-turn"');
     expect(tuckedHtml).not.toContain('data-testid="mobile-abilities-chip"');
     expect(tuckedHtml).not.toContain('data-testid="mobile-selected-card-bar"');
     expect(tuckedHtml).not.toContain('data-testid="mobile-hand-art"');
 
+    // Idle state with abilities shows the ⚡n chip right beside turn actions
+    const abilitiesHtml = renderToStaticMarkup(
+      <SeatContext.Provider value={ctl.seat}>
+        <MobileThumbCockpit
+          state={ctl.gameState}
+          side="runner"
+          canAct
+          handCards={ctl.gameState.runner.grip}
+          handSizeLimit={ctl.gameState.runner.handSizeLimit}
+          selectedCardId={null}
+          onSelectCard={() => {}}
+          onInspect={() => {}}
+          onAction={() => {}}
+          handExpanded={false}
+          onHandExpandedChange={() => {}}
+          abilityCount={2}
+          onOpenAbilities={() => {}}
+          onOpenLog={() => {}}
+          hasUnreadLog
+          unreadLogCount={3}
+          onOpenCorpInstall={() => {}}
+          runnerFlow={idleRunnerFlow}
+          aiThinking={false}
+        />
+      </SeatContext.Provider>,
+    );
+    expect(abilitiesHtml).toContain('data-testid="mobile-abilities-chip"');
+    expect(abilitiesHtml).toContain('data-testid="mobile-log-unread"');
+    expect(abilitiesHtml).toContain('+3');
+
+    // Selecting a hand card swaps the action bar in place (no stacked End Turn row) and expands art when handExpanded
     const expandedHtml = renderToStaticMarkup(
       <SeatContext.Provider value={ctl.seat}>
         <MobileThumbCockpit
@@ -263,12 +296,13 @@ describe('MobileThumbCockpit & MobileBottomSheet', () => {
         />
       </SeatContext.Provider>,
     );
-    expect(expandedHtml).toContain('h-[126px]');
+    expect(expandedHtml).toContain('h-[112px]');
     expect(expandedHtml).toContain('data-testid="mobile-hand-art"');
-    expect(expandedHtml).toContain('Tuck');
+    expect(expandedHtml).toContain('aria-expanded="true"');
     expect(expandedHtml).toContain('data-testid="mobile-selected-card-bar"');
+    expect(expandedHtml).toContain('data-testid="mobile-clear-selected"');
     expect(expandedHtml).toContain('data-testid="mobile-play-selected"');
-    expect(expandedHtml).toContain('data-testid="mobile-abilities-chip"');
+    expect(expandedHtml).not.toContain('data-testid="end-turn"');
     expect(expandedHtml).toContain(cardDef(firstCard).title);
 
     // Disabled selected-card action surfaces the seat's blocked reason inline
@@ -356,6 +390,92 @@ describe('MobileThumbCockpit & MobileBottomSheet', () => {
     expect(artImgs[0]).toContain('origin-[56%_50%]');
     expect(artImgs[1]).toContain('object-[50%_18%]');
     expect(artImgs[1]).toContain('scale-[1.06]');
+  });
+
+  it('MobileThumbCockpit live ticker and inline mini-peek redact secret log entries from the opponent viewer', () => {
+    const { ctl } = makeController('runner', { runnerTurn: true });
+    const stateWithSecret = {
+      ...ctl.gameState,
+      log: [
+        ...ctl.gameState.log,
+        {
+          id: 'log-secret-1',
+          turnNumber: ctl.gameState.turnNumber,
+          timestamp: Date.now(),
+          player: 'corp' as const,
+          message: 'Corp installed Project Atlas in Remote 1.',
+          secret: { from: 'runner' as const, publicMessage: 'Corp installed a card in Remote 1.' },
+        },
+      ],
+    };
+
+    const runnerHtml = renderToStaticMarkup(
+      <SeatContext.Provider value={ctl.seat}>
+        <MobileThumbCockpit
+          state={stateWithSecret}
+          side="runner"
+          viewer="runner"
+          themeSide="runner"
+          canAct
+          handCards={stateWithSecret.runner.grip}
+          handSizeLimit={stateWithSecret.runner.handSizeLimit}
+          selectedCardId={null}
+          onSelectCard={() => {}}
+          onInspect={() => {}}
+          onAction={() => {}}
+          handExpanded={false}
+          onHandExpandedChange={() => {}}
+          abilityCount={0}
+          onOpenAbilities={() => {}}
+          onOpenLog={() => {}}
+          hasUnreadLog={false}
+          logPeekOpen
+          onOpenCorpInstall={() => {}}
+          runnerFlow={idleRunnerFlow}
+          aiThinking={false}
+        />
+      </SeatContext.Provider>,
+    );
+
+    expect(runnerHtml).toContain('data-testid="mobile-log-ticker"');
+    expect(runnerHtml).toContain('data-testid="mobile-log-peek"');
+    expect(runnerHtml).toContain('data-testid="mobile-log-chip"');
+    expect(runnerHtml).toContain('data-theme-side="runner"');
+    expect(runnerHtml).toContain('Corp installed a card in Remote 1.');
+    expect(runnerHtml).not.toContain('Project Atlas');
+
+    // Corp viewer sees the full unredacted message and Obsidian Glass theme
+    const { ctl: corpCtl } = makeController('corp');
+    const corpHtml = renderToStaticMarkup(
+      <SeatContext.Provider value={corpCtl.seat}>
+        <MobileThumbCockpit
+          state={stateWithSecret}
+          side="corp"
+          viewer="corp"
+          themeSide="corp"
+          canAct
+          handCards={stateWithSecret.corp.hq}
+          handSizeLimit={stateWithSecret.corp.handSizeLimit}
+          selectedCardId={null}
+          onSelectCard={() => {}}
+          onInspect={() => {}}
+          onAction={() => {}}
+          handExpanded={false}
+          onHandExpandedChange={() => {}}
+          abilityCount={0}
+          onOpenAbilities={() => {}}
+          onOpenLog={() => {}}
+          hasUnreadLog={false}
+          logPeekOpen
+          onOpenCorpInstall={() => {}}
+          runnerFlow={idleRunnerFlow}
+          aiThinking={false}
+        />
+      </SeatContext.Provider>,
+    );
+    expect(corpHtml).toContain('data-theme-side="corp"');
+    expect(corpHtml).toContain('Recent Activity');
+    expect(corpHtml).toContain('Corp installed Project Atlas in Remote 1.');
   });
 
   it('MobileBottomSheet handles closed, open, and peek states cleanly in SSR', () => {
@@ -781,7 +901,7 @@ describe('Phase 3 peekable run/prompt sheets & accessed banner', () => {
     );
     expect(html).toContain('data-layout="landscape"');
     expect(html).toContain('flex-row');
-    expect(html).toContain('h-[36px]');
+    expect(html).toContain('h-[38px]');
   });
 
   it('MobileCardSheet masks Read-Write Share facedown hosted cards from Corp while showing them to Runner', () => {

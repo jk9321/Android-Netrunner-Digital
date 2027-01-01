@@ -2835,12 +2835,52 @@
   transition: opacity 220ms ease;
 }
 
+/* Mobile cockpit A3: modal bar morph & live log ticker arrival flash */
+@keyframes fx-mobile-bar-swap {
+  0% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes fx-mobile-ticker-flash-corp {
+  0% {
+    background-color: rgba(56, 189, 248, 0.22);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+@keyframes fx-mobile-ticker-flash-runner {
+  0% {
+    background-color: rgba(244, 114, 182, 0.22);
+  }
+  100% {
+    background-color: transparent;
+  }
+}
+.fx-mobile-bar-swap {
+  animation: fx-mobile-bar-swap 140ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.fx-mobile-ticker-flash-corp {
+  animation: fx-mobile-ticker-flash-corp 650ms ease-out;
+}
+.fx-mobile-ticker-flash-runner {
+  animation: fx-mobile-ticker-flash-runner 650ms ease-out;
+}
+
 :root[data-animations='off'] .fx-trigger-kick,
 :root[data-animations='off'] .fx-trigger-wash-corp,
 :root[data-animations='off'] .fx-trigger-wash-runner,
 :root[data-animations='off'] .fx-trigger-spark-corp,
 :root[data-animations='off'] .fx-trigger-spark-runner,
-:root[data-animations='off'] .fx-rail-rearm {
+:root[data-animations='off'] .fx-rail-rearm,
+:root[data-animations='off'] .fx-mobile-bar-swap,
+:root[data-animations='off'] .fx-mobile-ticker-flash-corp,
+:root[data-animations='off'] .fx-mobile-ticker-flash-runner {
   animation: none !important;
 }
 :root[data-animations='off'] .fx-turn-rail-fill,
@@ -2859,7 +2899,10 @@
   .fx-trigger-wash-runner,
   .fx-trigger-spark-corp,
   .fx-trigger-spark-runner,
-  .fx-rail-rearm {
+  .fx-rail-rearm,
+  .fx-mobile-bar-swap,
+  .fx-mobile-ticker-flash-corp,
+  .fx-mobile-ticker-flash-runner {
     animation: none;
   }
   .fx-entrance-curtain,

@@ -99,6 +99,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
   const [gameOverHidden, setGameOverHidden] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [handExpanded, setHandExpanded] = useState(false);
+  const [logPeekOpen, setLogPeekOpen] = useState(false);
   const [openSheet, setOpenSheet] = useState<'log' | 'abilities' | 'corp-install' | null>(null);
   const [corpInstallPeeking, setCorpInstallPeeking] = useState(false);
   const [seenLogCount, setSeenLogCount] = useState(gameState.log.length);
@@ -144,6 +145,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
     setActiveServerId(null);
     setZone(null);
     setHandExpanded(false);
+    setLogPeekOpen(false);
     setOpenSheet(null);
     setCorpInstallPeeking(false);
   }, [viewer]);
@@ -267,23 +269,36 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
   const hasExtraOptions = hasCreditHolds || corpCanPurgeZeroVirus;
   const handoffActive = Boolean(ctl.handoffTo);
 
-  const hasUnreadLog = openSheet !== 'log' && gameState.log.length > seenLogCount;
+  const unreadLogCount = useMemo(() => {
+    if (openSheet === 'log' || logPeekOpen) return 0;
+    let count = 0;
+    for (let i = seenLogCount; i < gameState.log.length; i++) {
+      const log = gameState.log[i];
+      const msg = log.secret?.from === viewer ? log.secret.publicMessage : log.message;
+      if (msg) count += 1;
+    }
+    return count;
+  }, [gameState.log, seenLogCount, openSheet, logPeekOpen, viewer]);
+  const hasUnreadLog = unreadLogCount > 0;
   const showHotseatFlip = !online && !humanSide;
 
   const openCardSheet = (card: CardInstance) => {
     setHandExpanded(false);
+    setLogPeekOpen(false);
     setActiveServerId(null);
     setActiveCardId(card.instanceId);
   };
 
   const openServerSheet = (serverId: string) => {
     setHandExpanded(false);
+    setLogPeekOpen(false);
     setActiveCardId(null);
     setActiveServerId(serverId);
   };
 
   const openZone = (next: ZoneId) => {
     setHandExpanded(false);
+    setLogPeekOpen(false);
     setActiveCardId(null);
     setActiveServerId(null);
     setOpenSheet(null);
@@ -336,6 +351,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
         onStops={handleStopsToggle}
         onOpenMenu={() => setMenuOpen(true)}
         onOpenZone={openZone}
+        themeSide={mobileThemeSide}
         compact={landscape}
       />
 
@@ -409,6 +425,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
         <main
           onClick={() => {
             if (handExpanded) setHandExpanded(false);
+            if (logPeekOpen) setLogPeekOpen(false);
           }}
           className={`flex-1 min-h-0 min-w-0 flex ${landscape ? 'flex-row' : 'flex-col'} gap-1 p-1 overflow-hidden`}
         >
@@ -461,6 +478,8 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
         canAct={cockpitCanAct}
         corpCanAct={corpCanAct}
         runnerCanAct={runnerCanAct}
+        viewer={viewer}
+        themeSide={mobileThemeSide}
         handCards={handCards}
         handSizeLimit={handSizeLimit}
         selectedCardId={selectedCardId}
@@ -471,13 +490,22 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
         onHandExpandedChange={setHandExpanded}
         abilityCount={abilityCount}
         hasExtraOptions={hasExtraOptions}
-        onOpenAbilities={() => setOpenSheet('abilities')}
+        onOpenAbilities={() => {
+          setLogPeekOpen(false);
+          setOpenSheet('abilities');
+        }}
         onOpenLog={() => {
+          setLogPeekOpen(false);
           setSeenLogCount(gameState.log.length);
           setOpenSheet('log');
         }}
         hasUnreadLog={hasUnreadLog}
+        unreadLogCount={unreadLogCount}
+        onMarkLogSeen={() => setSeenLogCount(gameState.log.length)}
+        logPeekOpen={logPeekOpen}
+        onLogPeekOpenChange={setLogPeekOpen}
         onOpenCorpInstall={() => {
+          setLogPeekOpen(false);
           setCorpInstallPeeking(false);
           setOpenSheet('corp-install');
         }}

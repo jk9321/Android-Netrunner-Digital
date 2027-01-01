@@ -93,14 +93,30 @@ test('mobile portrait shell: zero overflow on 1-remote board, peeking hand, tap-
   await page.getByRole('button', { name: 'Close menu' }).click();
   await expect(page.getByTestId('mobile-menu-drawer')).toHaveCount(0);
 
-  // Peeking Hand Tray starts tucked, expands on card tap showing selected-card action bar + art window, then tucks
-  await expect(page.getByTestId('mobile-hand-toggle')).toContainText('Expand');
+  // Integrated Hand Strip starts tucked; left HQ/GRP toggle expands art, tapping a card swaps the action bar in place
+  const handToggle = page.getByTestId('mobile-hand-toggle');
+  await expect(handToggle).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByTestId('mobile-hand-art')).toHaveCount(0);
+  await handToggle.click();
+  await expect(handToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('mobile-hand-art').first()).toBeVisible();
+  await handToggle.click();
+  await expect(handToggle).toHaveAttribute('aria-expanded', 'false');
+
+  // Tapping a card morphs the action bar in place (replacing End Turn), and ← returns to idle turn actions
   await page.locator('[data-testid="hand-runner"] [data-hand-card]').first().click();
   await expect(page.getByTestId('mobile-selected-card-bar')).toBeVisible();
-  await expect(page.getByTestId('mobile-hand-toggle')).toContainText('Tuck');
-  await page.getByTestId('mobile-hand-toggle').click();
-  await expect(page.getByTestId('mobile-hand-toggle')).toContainText('Expand');
+  await expect(page.getByTestId('end-turn')).toHaveCount(0);
+  await page.getByTestId('mobile-clear-selected').click();
+  await expect(page.getByTestId('mobile-selected-card-bar')).toHaveCount(0);
+
+  // Live 28px log ticker toggles inline mini-peek without covering the board, and Full Log opens the searchable sheet
+  await page.getByTestId('mobile-log-ticker').click();
+  await expect(page.getByTestId('mobile-log-peek')).toBeVisible();
+  await page.getByTestId('mobile-log-chip').click();
+  await expect(page.getByTestId('mobile-log-sheet')).toBeVisible();
+  await page.getByTestId('mobile-log-sheet-close').click();
+  await expect(page.getByTestId('mobile-log-sheet')).toHaveCount(0);
 
   // Tapping a greyed-out action pill (End Turn while clicks remain) explains why it is disabled
   const endTurnBtn = page.getByTestId('end-turn');

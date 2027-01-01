@@ -32,6 +32,8 @@ interface MobileTopBarProps {
   onStops: (level: PersonStops) => void;
   onOpenMenu: () => void;
   onOpenZone: (zone: ZoneId) => void;
+  /** Chrome theme: sleek Obsidian Glass for Corp POV, sharp terminal for Runner POV. */
+  themeSide?: SideCode;
   /** Trimmer vertical chrome for short phone landscape viewports. */
   compact?: boolean;
 }
@@ -45,9 +47,12 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
   onStops,
   onOpenMenu,
   onOpenZone,
+  themeSide = 'runner',
   compact = false,
 }) => {
   const { corp, runner, activePlayer, turnNumber, winner } = state;
+  const isCorpTheme = themeSide === 'corp';
+  const r = isCorpTheme ? 'rounded-[6px]' : 'rounded-[2px]';
   const activeClicks =
     activePlayer === 'corp'
       ? `${corp.clicks}/${corp.maxClicks}`
@@ -59,7 +64,12 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
   return (
     <header
       data-testid="mobile-top-bar"
-      className="shrink-0 pt-[env(safe-area-inset-top)] bg-gradient-to-b from-[#0d121c] to-[#06090e] border-b border-slate-800 shadow-lg z-30"
+      data-theme-side={themeSide}
+      className={`shrink-0 pt-[env(safe-area-inset-top)] border-b shadow-lg z-30 ${
+        isCorpTheme
+          ? 'bg-gradient-to-b from-[#0d1624] to-[#070c15] border-sky-300/20'
+          : 'bg-gradient-to-b from-[#120a12] to-[#07050a] border-pink-400/20'
+      }`}
     >
       <div className={`${compact ? 'h-9' : 'h-11'} px-2 flex items-center justify-between gap-1.5`}>
         {/* Menu Trigger */}
@@ -68,19 +78,27 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
           onClick={onOpenMenu}
           aria-label="Open game menu"
           data-testid="mobile-menu-button"
-          className={`${compact ? 'h-7 w-8' : 'h-9 w-9'} shrink-0 flex items-center justify-center rounded-[2px] bg-slate-900 active:bg-slate-800 border border-slate-700 text-slate-200`}
+          className={`${compact ? 'h-7 w-8' : 'h-9 w-9'} shrink-0 flex items-center justify-center ${r} border text-slate-200 ${
+            isCorpTheme
+              ? 'bg-white/[0.05] active:bg-white/[0.1] border-sky-300/25'
+              : 'bg-[#170c15] active:bg-[#241220] border-pink-500/30'
+          }`}
         >
           <Menu className="w-4 h-4" />
         </button>
 
         {/* Tappable Agenda Score Pill */}
-        <div className="flex items-center gap-1 bg-[#04070c] border border-slate-800 rounded-[2px] px-1 py-0.5 shrink-0">
+        <div
+          className={`flex items-center gap-1 bg-[#04070c]/90 border ${r} px-1 py-0.5 shrink-0 ${
+            isCorpTheme ? 'border-sky-300/20' : 'border-slate-800'
+          }`}
+        >
           <button
             type="button"
             data-testid="header-corp-score"
             onClick={() => onOpenZone('corp-score')}
             aria-label="Browse Corp score area"
-            className="relative flex items-center gap-1 px-2 h-7 rounded-[2px] bg-cyan-950/80 border border-cyan-800/80 text-cyan-200 text-xs font-bold"
+            className={`relative flex items-center gap-1 px-2 h-7 ${isCorpTheme ? 'rounded-[4px]' : 'rounded-[2px]'} bg-cyan-950/80 border border-cyan-800/75 text-cyan-200 text-xs font-bold`}
           >
             <AgendaDiamondIcon className="w-3 h-3 text-cyan-400" />
             <StatTumbler value={corp.score} />
@@ -92,7 +110,7 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
             data-testid="header-runner-score"
             onClick={() => onOpenZone('runner-score')}
             aria-label="Browse Runner score area"
-            className="relative flex items-center gap-1 px-2 h-7 rounded-[2px] bg-pink-950/80 border border-pink-800/80 text-pink-200 text-xs font-bold"
+            className={`relative flex items-center gap-1 px-2 h-7 ${isCorpTheme ? 'rounded-[4px]' : 'rounded-[2px]'} bg-pink-950/80 border border-pink-800/75 text-pink-200 text-xs font-bold`}
           >
             <AgendaDiamondIcon className="w-3 h-3 text-pink-400" />
             <StatTumbler value={runner.score} />
@@ -130,7 +148,7 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
             <span
               data-testid="ai-status"
               role="status"
-              className="shrink-0 h-7 px-1.5 rounded-[2px] border border-amber-500 bg-amber-950/40 text-amber-300 text-[10px] font-bold inline-flex items-center whitespace-nowrap animate-pulse select-none"
+              className={`shrink-0 h-7 px-1.5 ${r} border border-amber-500 bg-amber-950/40 text-amber-300 text-[10px] font-bold inline-flex items-center whitespace-nowrap animate-pulse select-none`}
             >
               AI…
             </span>
@@ -138,7 +156,7 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
           {!winner && (
             <span
               data-testid={`${activePlayer}-clicks-pill`}
-              className={`relative px-1.5 h-7 inline-flex items-center gap-1 rounded-[2px] border text-[11px] font-bold whitespace-nowrap ${
+              className={`relative px-1.5 h-7 inline-flex items-center gap-1 ${r} border text-[11px] font-bold whitespace-nowrap ${
                 activePlayer === 'corp'
                   ? 'border-cyan-700/80 bg-cyan-950/50 text-cyan-300'
                   : 'border-pink-700/80 bg-pink-950/50 text-pink-300'
@@ -191,8 +209,12 @@ export const MobileTopBar: React.FC<MobileTopBarProps> = ({
             onClick={() => onStops(nextStops(stops))}
             aria-label={`Stops: ${stops}`}
             title={STOP_LABELS[stops].title}
-            className={`shrink-0 h-7 px-1.5 rounded-[2px] border text-[10px] font-bold inline-flex items-center gap-1 whitespace-nowrap ${
-              stops === 'full' ? 'border-cyan-500 text-cyan-300' : 'border-slate-700 text-slate-300'
+            className={`shrink-0 h-7 px-1.5 ${r} border text-[10px] font-bold inline-flex items-center gap-1 whitespace-nowrap ${
+              stops === 'full'
+                ? 'border-cyan-500 bg-cyan-950/50 text-cyan-300'
+                : isCorpTheme
+                  ? 'border-sky-300/20 bg-white/[0.04] text-slate-300'
+                  : 'border-slate-700/90 bg-slate-900/70 text-slate-300'
             }`}
           >
             {stops === 'full' ? <Hand className="w-3 h-3" /> : <FastForward className="w-3 h-3" />}
@@ -256,11 +278,8 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
 
   const borderClass =
     edge === 'top'
-      ? `border-b ${isCorp ? 'border-cyan-950 bg-[#08101a]' : 'border-pink-950 bg-[#130910]'}`
-      : `border-t ${isCorp ? 'border-cyan-950 bg-[#08101a]' : 'border-pink-950 bg-[#130910]'}`;
-  const statClass = isCorp
-    ? 'bg-cyan-950/80 border-cyan-800/80 text-cyan-200'
-    : 'bg-pink-950/80 border-pink-800/80 text-pink-200';
+      ? `border-b ${isCorp ? 'border-cyan-900/50 bg-[#07111d]/95' : 'border-pink-900/50 bg-[#130811]/95'}`
+      : `border-t ${isCorp ? 'border-cyan-900/50 bg-[#07111d]/95' : 'border-pink-900/50 bg-[#130811]/95'}`;
   const showTagsPill = !isCorp && (runner.tags > 0 || tagFx?.kind === 'clear');
 
   const idTurnLimit = cardTurnLimitStatus(state, player.identity);
@@ -269,7 +288,7 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
   return (
     <div
       data-testid={`mobile-status-${side}`}
-      className={`shrink-0 px-2 py-1 flex items-center justify-between gap-1.5 text-[11px] font-mono ${borderClass}`}
+      className={`shrink-0 px-2.5 h-7 flex items-center justify-between gap-2 text-[11px] font-mono ${borderClass}`}
     >
       <button
         type="button"
@@ -277,7 +296,7 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
         data-turn-rail={idTurnLimit ?? undefined}
         data-condition-live={idConditionLive ? 'true' : undefined}
         onClick={() => onInspect(player.identity)}
-        className={`relative flex items-center gap-1 min-w-0 text-left rounded-[2px] px-1 -mx-1 ${
+        className={`relative flex items-center gap-1.5 min-w-0 text-left rounded-[2px] px-1 -mx-1 h-6 ${
           idActionable ? 'ring-1 ring-amber-400/90 bg-amber-950/40' : ''
         }`}
         title={`Inspect ${idTitle}`}
@@ -330,31 +349,32 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
         )}
         <span
           className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-            isTurn ? (isCorp ? 'bg-cyan-400 animate-pulse' : 'bg-pink-400 animate-pulse') : 'bg-slate-700'
+            isTurn
+              ? isCorp
+                ? 'bg-cyan-400 shadow-[0_0_6px_rgba(34,211,238,0.85)] animate-pulse'
+                : 'bg-pink-400 shadow-[0_0_6px_rgba(244,114,182,0.85)] animate-pulse'
+              : 'bg-slate-600'
           }`}
           aria-hidden="true"
         />
-        <span className={`font-cyber font-bold text-[10px] shrink-0 ${isCorp ? 'text-cyan-400' : 'text-pink-400'}`}>
-          {isCorp ? 'CORP' : 'RUN'}
-        </span>
-        <span className="text-slate-200 font-semibold truncate max-w-[6.75rem]">
+        <span className="text-slate-100 font-semibold truncate max-w-[8.75rem]">
           {idTitle}
         </span>
         {idActionable && <Play className="w-2.5 h-2.5 text-amber-400 fill-amber-400/30 shrink-0" />}
       </button>
 
-      <div className="flex items-center gap-1 shrink-0">
+      <div className="flex items-center gap-2 shrink-0 tabular-nums">
         {/* Credits */}
         <span
           data-testid={`${side}-credits`}
-          className={`relative px-1.5 h-6 inline-flex items-center gap-0.5 rounded-[2px] border font-bold ${statClass} ${
+          className={`relative h-5 inline-flex items-center gap-0.5 rounded-[2px] font-bold text-amber-300 ${
             creditPulse > 0 && !reduced ? 'fx-pill-credit-up' : ''
           }`}
         >
           <CreditIcon className="w-3 h-3 text-amber-400" />
           <StatTumbler value={player.credits} />
           {!isCorp && (state.activeRun?.badPublicityCredits ?? 0) > 0 && (
-            <span className="text-amber-300 text-[10px]">+{state.activeRun!.badPublicityCredits}</span>
+            <span className="text-amber-200 text-[10px]">+{state.activeRun!.badPublicityCredits}</span>
           )}
           {isCorp && pools.corpRez && pools.corpRez.bonus > 0 && (
             <span className="text-emerald-300 text-[10px]">+{pools.corpRez.bonus}</span>
@@ -366,7 +386,7 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
         {!isCorp && (
           <span
             data-testid="runner-mu"
-            className={`relative px-1.5 h-6 inline-flex items-center gap-0.5 rounded-[2px] border border-slate-700 bg-slate-900 text-cyan-300 font-bold ${
+            className={`relative h-5 inline-flex items-center gap-0.5 rounded-[2px] text-cyan-300/95 font-bold ${
               muPulse > 0 && !reduced ? 'fx-mu-pulse' : ''
             }`}
           >
@@ -376,11 +396,11 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
           </span>
         )}
 
-        {/* Tags (Runner, when > 0 or briefly during clear flash) */}
+        {/* Tags (Runner, when > 0 or briefly during clear flash — urgent pill) */}
         {showTagsPill && (
           <span
             data-testid="runner-tags"
-            className="relative px-1.5 h-6 inline-flex items-center gap-0.5 rounded-[2px] border border-red-600 bg-red-950/80 text-red-200 font-bold"
+            className="relative px-1.5 h-5 inline-flex items-center gap-0.5 rounded-[2px] border border-red-500/80 bg-red-950/85 text-red-200 font-bold"
           >
             {tagFx && !reduced && tagFx.kind === 'clear' && (
               <span
@@ -402,11 +422,11 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
           </span>
         )}
 
-        {/* Core Damage (Runner, when > 0) */}
+        {/* Core Damage (Runner, when > 0 — urgent pill) */}
         {!isCorp && runner.coreDamage > 0 && (
           <span
             data-testid="runner-core-damage"
-            className={`relative px-1.5 h-6 inline-flex items-center gap-0.5 rounded-[2px] border border-red-700 bg-red-950/70 text-red-300 font-bold ${
+            className={`relative px-1.5 h-5 inline-flex items-center gap-0.5 rounded-[2px] border border-red-600/80 bg-red-950/80 text-red-300 font-bold ${
               coreHit > 0 && !reduced ? 'fx-core-stamp' : ''
             }`}
           >
@@ -416,11 +436,11 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
           </span>
         )}
 
-        {/* Bad Publicity (Corp, when > 0) */}
+        {/* Bad Publicity (Corp, when > 0 — urgent pill) */}
         {isCorp && corp.badPublicity > 0 && (
           <span
             data-testid="corp-bad-publicity"
-            className="relative px-1.5 h-6 inline-flex items-center gap-0.5 rounded-[2px] border border-amber-700 bg-amber-950/70 text-amber-300 font-bold"
+            className="relative px-1.5 h-5 inline-flex items-center gap-0.5 rounded-[2px] border border-amber-600/80 bg-amber-950/75 text-amber-300 font-bold"
           >
             {badPubPulse > 0 && !reduced && (
               <span
@@ -441,10 +461,10 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
             type="button"
             data-testid={`hand-${side}`}
             onClick={knownCount > 0 ? () => onOpenZone(isCorp ? 'known-hq' : 'known-grip') : undefined}
-            className={`relative px-1.5 h-6 inline-flex items-center gap-1 rounded-[2px] border font-bold ${
+            className={`relative h-5 inline-flex items-center gap-0.5 rounded-[2px] font-semibold ${
               !isCorp && handCount <= 1
-                ? 'border-red-600 bg-red-950/70 text-red-200'
-                : statClass
+                ? 'px-1.5 border border-red-500/80 bg-red-950/80 text-red-200 font-bold'
+                : 'text-slate-300'
             } ${handHit > 0 && !reduced ? 'fx-hand-recoil' : ''}`}
             title={`${isCorp ? 'Corp HQ' : 'Runner Grip'}: ${handCount}/${handLimit}`}
           >
@@ -455,8 +475,10 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
                 className="fx-hand-hit-flash pointer-events-none absolute inset-0 rounded-[inherit]"
               />
             )}
-            <span>{isCorp ? 'HQ' : 'Grip'}</span>
-            <span>{handCount}/{handLimit}</span>
+            <span className="text-slate-400">{isCorp ? 'HQ' : 'Grip'}</span>
+            <span className={!isCorp && handCount <= 1 ? '' : isCorp ? 'text-cyan-300 font-bold' : 'text-pink-300 font-bold'}>
+              {handCount}/{handLimit}
+            </span>
             {knownCount > 0 && <span className="text-amber-300">({knownSeenLabel(known)})</span>}
             <StatCalloutTag slot={isCorp ? 'corp-hand' : 'runner-hand'} boardSide={side} position={calloutPos} />
           </button>
@@ -468,7 +490,7 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
             type="button"
             data-testid="pile-stack"
             onClick={state.winner ? () => onOpenZone('stack') : undefined}
-            className="px-1.5 h-6 inline-flex items-center rounded-[2px] border border-slate-800 bg-slate-950 text-slate-400 font-semibold"
+            className="h-5 inline-flex items-center text-slate-400 font-semibold"
             title={`Stack: ${runner.stack.length} cards`}
           >
             Stk {runner.stack.length}
@@ -480,7 +502,7 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
           type="button"
           data-testid={isCorp ? 'pile-archives' : 'pile-heap'}
           onClick={() => onOpenZone(isCorp ? 'archives' : 'heap')}
-          className="px-1.5 h-6 inline-flex items-center rounded-[2px] border border-slate-700 bg-slate-900 text-slate-300 font-semibold"
+          className="h-5 inline-flex items-center text-slate-300 active:text-white underline decoration-slate-600/80 underline-offset-2 font-semibold"
           title={isCorp ? 'Browse Archives' : 'Browse Heap'}
         >
           {isCorp ? `Arch ${archivesCount}` : `Heap ${runner.heap.length}`}
@@ -492,7 +514,7 @@ export const MobileSideStatus: React.FC<MobileSideStatusProps> = ({
             type="button"
             data-testid={`zone-${side}-removed`}
             onClick={() => onOpenZone(isCorp ? 'corp-removed' : 'runner-removed')}
-            className="px-1.5 h-6 inline-flex items-center gap-0.5 rounded-[2px] border border-slate-700 bg-slate-900 text-slate-300 font-semibold"
+            className="h-5 inline-flex items-center gap-0.5 text-slate-300 active:text-white font-semibold"
             aria-label={isCorp ? 'Browse removed Corp cards' : 'Browse removed Runner cards'}
             title={isCorp ? `Removed Corp cards: ${removedCount}` : `Removed Runner cards: ${removedCount}`}
           >
