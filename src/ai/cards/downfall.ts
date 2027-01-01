@@ -2,7 +2,7 @@ import { cardDef, type GameState } from '../../core';
 import { installedRunnerCards } from '../../core/engine/damage';
 import { serverOf } from '../../core/scripts/cardHelpers';
 import { clickRate, cardRate, perTurn } from '../valueModel';
-import { COMPANION_SPEND, accessWorth, pace, rootRunShare, turnsToDue, turnsToUpkeep } from '../effectValues';
+import { accessWorth, pace, rootRunShare, turnsToUpkeep } from '../effectValues';
 import { handSlotGain, damageAfterClock, damageCardsAfterClock, damageEachTurn, damageWorth, ranSuccessfully } from '../damageClock';
 import { bestOfRdWorth } from '../accessPrices';
 import { tagCost } from '../subroutineCosts';
@@ -94,7 +94,7 @@ export const DOWNFALL: Record<string, CardAI> = {
   '26009': {
     synergy: { gives: { econ: 1, breakers: 0.5 } },
     value: { rig: 1.5 },
-    runner: (state, _code, card) => perTurn(state, COMPANION_SPEND, 'runner', 0, turnsToDue(card)),
+    runner: (state, _code, card) => perTurn(state, 1, 'runner', 0, turnsToUpkeep(card)),
     counters: { credit: () => 0.9 }, // Run credits for breakers
     programRunCredits: true,
   },
