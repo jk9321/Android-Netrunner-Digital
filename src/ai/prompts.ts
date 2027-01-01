@@ -13,6 +13,7 @@ import { withHostedInstalled } from '../core/engine/actions/install';
 import { counters } from '../core/engine/cardEffects';
 import { findInstalledCorpCard, hiddenFromRunner } from '../core/engine/helpers';
 import { frameChecks, modelling, P, plan, pricing, runnerFrame } from './pricing';
+import { planOn } from './testPlan';
 import { K } from './params';
 import { memo, turnsLeft } from './valueModel';
 import { playedWorth } from './handValues';
@@ -413,7 +414,7 @@ function todayAnswer(state: GameState, side: SideCode, memory: RunnerMemory | un
   const aimed = aimedAtSeen(state, side, prompt, memory);
   if (aimed) return scoredAnswer(state, side, prompt, memory, at, aimed) ?? promptAnswers(state, side)[0];
   const fetches = side === 'runner' && prompt.kind === 'effect_cards' && prompt.candidateIds.some(id => CARDS[findCardAnywhere(state, id)?.cardCode ?? '']?.landingTurn);
-  const waits = fetches ? runnerPorts.landingAnswers(state, memory) : undefined;
+  const waits = fetches || (side === 'runner' && planOn(state, 'use')) ? runnerPorts.landingAnswers(state, memory) : undefined;
   return scoredAnswer(state, side, prompt, memory, at, waits) ?? promptAnswers(state, side)[0];
 }
 

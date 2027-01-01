@@ -6,6 +6,7 @@ import { K } from '../params';
 import { P } from '../pricing';
 import { scoreOutcome, simulate } from '../promptOutcome';
 import type { RunnerMemory } from '../runs';
+import { planOn } from '../testPlan';
 
 /**
  * Installing a program at the ice encountered (RunFacts.installsInRun: Arissana, Self-modifying Code, Simulchip). The
@@ -94,7 +95,7 @@ function installBoards(state: GameState, start: GameAction, iceId: string, ahead
         const trash = [...(pays ? [id] : []), ...(a.choice.trashFirst ?? [])];
         if (plan && trash.some(t => t !== plan.trash)) continue;
         const card = findCardAnywhere(board, id)!;
-        if (trash.some(kept) || (!pays && !changesIce(board, ice, card))) continue;
+        if (trash.some(kept) || (!pays && !changesIce(board, ice, card) && !(CARDS[card.cardCode]?.installSearch && planOn(board, 'strike')))) continue;
         const key = pays ? '' : card.cardCode;
         const price = lost(trash);
         if (!best.has(key) || price < best.get(key)!.lost) best.set(key, { a, lost: price });

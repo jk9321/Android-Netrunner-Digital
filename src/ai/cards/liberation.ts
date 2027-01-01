@@ -12,6 +12,7 @@ import { tagCost } from '../subroutineCosts';
 import { CardAI, PromptAsk, TagUse } from './types';
 import { cardTag } from '../evaluate';
 import { P } from '../pricing';
+import { planOn } from '../testPlan';
 import { K } from '../params';
 
 /**
@@ -768,10 +769,11 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Muse
   '34091': {
+    installSearch: true,
     synergy: { gives: { install: 1.5, breakers: 0.5 } },
     value: { rig: 1 },
     // The program it fetched is priced on its own; this is a memory unit
-    runner: state => -0.3 * muWorth(state) + 1,
+    runner: (state, _code, card) => (planOn(state, 'fetch') ? (card?.hostedCardIds.length ? -1 : -0.3) * muWorth(state) : -0.3 * muWorth(state) + 1),
   },
   // Pressure Spike
   // "Threat 4 -> 2 credits: +9 strength. Use this ability only once per run." (the flag is the script's spikeKey)

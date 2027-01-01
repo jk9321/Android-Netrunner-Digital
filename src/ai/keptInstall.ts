@@ -13,6 +13,7 @@ import { heldWorth } from './handValues';
 import { usedUpPrice } from './iceCosts';
 import { loweringFlag, loweringSpent } from './iceTrash';
 import { K } from './params';
+import { planOn } from './testPlan';
 import { P, runnerFrame } from './pricing';
 import { memo, RATES } from './valueModel';
 import { plannedSubroutines } from './subroutineCosts';
@@ -102,10 +103,10 @@ const ownCounters = (found: CardInstance) => (spends: PlanSpends): boolean => (!
  * first that leaves the memory and a way through is taken. Nothing dearer than `most`. `own`: by a break that spends no
  * counter but those `found` comes with.
  */
-function useOf(state: GameState, ice: CardInstance, found: CardInstance, fetch: number, trashes: (CardInstance | undefined)[], spent?: CardInstance, most = Infinity, own = false): KeptUse | undefined {
+function useOf(state: GameState, ice: CardInstance, found: CardInstance, fetch: number, trashes: (CardInstance | undefined)[], spent?: CardInstance, most = Infinity, own = false, host = 0): KeptUse | undefined {
   const { rig } = state.runner;
   if (fetch > state.runner.credits) return undefined;
-  const free = memoryLimit(state) - state.runner.memoryUnitsUsed + (spent && rig.programs.includes(spent) ? memoryOf(spent) : 0);
+  const free = memoryLimit(state) - state.runner.memoryUnitsUsed - host + (spent && rig.programs.includes(spent) ? memoryOf(spent) : 0);
   const load = CARDS[found.cardCode]?.installLoads;
   const hosted = CARDS[found.cardCode]?.holdFacts?.breaksHostSubroutine;
   const down: CardInstance = { ...found, isRezzed: true, faceUp: true, tokens: load ? { [load.counter]: load.n } : {}, hostedOnId: hasKeyword(found, 'trojan') ? ice.instanceId : undefined };
@@ -215,6 +216,27 @@ export interface GripUse extends KeptUse {
 }
 /** The program of the grip a run's step names (GripUse, WalkBoard.fromGrip). */
 export const gripCard = (state: GameState, code: string): CardInstance | undefined => state.runner.grip.find(c => c.cardCode === code);
+/** R-557 `strike`: the card of the hand that searches as it is installed (Muse), where the grip's installer may put it down in a run. */
+const handSearch = (state: GameState): CardInstance | undefined => (planOn(state, 'strike') ? state.runner.grip.find(c => CARDS[c.cardCode]?.installSearch) : undefined);
+/** What it can bring: one program of each name from the stack, the heap and the rest of the hand, itself and its like left out. */
+const searchable = (state: GameState): CardInstance[] =>
+  memo(state, 'handSearchable', () => {
+    const byName = new Map<string, CardInstance>();
+    for (const c of [...state.runner.stack, ...state.runner.heap]) if (cardDef(c).type_code === 'program' && !hasKeyword(c, 'daemon') && !byName.has(c.cardCode)) byName.set(c.cardCode, c);
+    return [...byName.values()].sort((a, b) => a.cardCode.localeCompare(b.cardCode));
+  });
+/** The search card of the hand and the program `code` it brings in a run, where the hand holds no such program itself. */
+export function handSearched(state: GameState, code: string): { by: CardInstance; found: CardInstance } | undefined {
+  const by = handSearch(state);
+  const found = by && searchable(state).find(c => c.cardCode === code);
+  return by && found ? { by, found } : undefined;
+}
+/** gripLeft for a program `found` brought by the search card `by` of the hand. */
+export function searchedLeft(state: GameState, iceId: string, by: CardInstance, found: CardInstance, trash?: CardInstance): GameState {
+  const out = (l: CardInstance[]) => l.filter(c => c.instanceId !== found.instanceId);
+  const at: GameState = { ...state, runner: { ...state.runner, stack: out(state.runner.stack), heap: [...out(state.runner.heap), by], grip: [...state.runner.grip.filter(c => c.instanceId !== by.instanceId), found] } };
+  return gripLeft(at, iceId, found, trash);
+}
 /** The board as a program of the grip installed at the ice `iceId` leaves it once the run is over: out of the hand, a trojan on its ice (any other is trashed as the run ends), `trash` in the heap, the turn's use spent. */
 export function gripLeft(state: GameState, iceId: string, program: CardInstance, trash?: CardInstance): GameState {
   const { rig, grip, heap } = state.runner;
@@ -244,6 +266,16 @@ export function gripUse(state: GameState, ice: CardInstance): GripUse | undefine
       if (!use) continue;
       const worth = evaluate(ended(gripLeft(state, ice.instanceId, card, use.trash)), 'runner') - evaluate(ended(state), 'runner') + installDraws(state);
       // The loss of what is trashed is in the worth
+      const price = use.price - (use.trash ? trashPrice(state, use.trash) : 0);
+      if (alone && use.credits >= alone.credits && price - worth >= alone.credits + alone.value) continue;
+      if (!best || price - worth < best.price - best.worth) best = { ...use, price, worth };
+    }
+    const by = handSearch(state);
+    for (const found of by ? searchable(state) : []) {
+      if (!changesIce(state, ice, found) || names.has(found.cardCode)) continue;
+      const use = useOf(state, ice, found, (cardDef(by!).cost ?? 0) + (cardDef(found).cost ?? 0), [undefined, ...losable(state, ice)], undefined, Infinity, false, memoryOf(by!));
+      if (!use) continue;
+      const worth = evaluate(ended(searchedLeft(state, ice.instanceId, by!, found, use.trash)), 'runner') - evaluate(ended(state), 'runner') + installDraws(state);
       const price = use.price - (use.trash ? trashPrice(state, use.trash) : 0);
       if (alone && use.credits >= alone.credits && price - worth >= alone.credits + alone.value) continue;
       if (!best || price - worth < best.price - best.worth) best = { ...use, price, worth };
