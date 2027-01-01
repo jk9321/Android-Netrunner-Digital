@@ -14,6 +14,8 @@
  * (quick=1: not the pick). kept=<one game in n>: two agents
  * sit through the game's Runner decisions, one shown the record and one not: how often each drops a held line (replans).
  *
+ * code=1: the same turns with the game's own Runner for G (off: the same agent, the record taken off every board), no A.
+ *
  * swap=<one game in n>: the picks asked again with the cards the Runner can't see shuffled (rule 10.2.2a), with and without
  * the record: none may move with it that doesn't move without.
  *
@@ -50,7 +52,8 @@ const QUICK = args.quick === '1';
 const SWAP = Number(args.swap ?? 0);
 const { permuteUnseen } = SWAP ? await import('../../../tests/helpers/runnerHidden') : { permuteUnseen: null };
 const KEPT = Number(args.kept ?? 0);
-const IG: any = MATCH || SWAP ? await import(`${R}/ai/iceGuess.ts`) : null;
+const CODE = args.code === '1';
+const IG: any = MATCH || SWAP || CODE ? await import(`${R}/ai/iceGuess.ts`) : null;
 const IC: any = MATCH ? await import(`${R}/ai/iceCosts.ts`) : null;
 const PICKS = Number(args.picks ?? 20);
 const END = Date.now() + Number(args.secs ?? 100000) * 1000;
@@ -296,8 +299,28 @@ class Guesser {
   chooseAction(s: any) { const a = this.ask(s, 'chooseAction'); this.jack = a?.type === 'JACK_OUT'; return a; }
   chooseOffTurn(s: any) { return this.ask(s, 'chooseOffTurn'); }
 }
+/** The game's own Runner, shown the record (G) or not (off) */
+class Real {
+  side = 'runner' as const;
+  inner = AI.createAgent('runner', 'normal');
+  asked = 0; illegal = 0; flips = 0; runs: never[] = [];
+  constructor(public form: Form) {}
+  see() {}
+  ask(s: any, how: 'chooseAction' | 'chooseOffTurn') {
+    const { asked, refused } = IG.iceGuessCounts;
+    clear();
+    const a = this.inner[how](this.form === 'off' ? { ...s, corp: { ...s.corp, iceFromHq: undefined } } : s);
+    this.asked += IG.iceGuessCounts.asked - asked;
+    this.illegal += IG.iceGuessCounts.refused - refused;
+    return a;
+  }
+  chooseAction(s: any) { return this.ask(s, 'chooseAction'); }
+  chooseOffTurn(s: any) { return this.ask(s, 'chooseOffTurn'); }
+}
+const FORMS: Form[] = CODE ? ['off', 'G'] : ['off', 'G', 'A'];
+const player = (K: Recs, form: Form): any => (CODE ? new Real(form) : new Guesser(K, form));
 /** one Runner turn from s0. The Corp is today's, but always rezzes the ice `must` when it can and never `never` */
-function turn(s0: any, ru: Guesser, k: string, must?: string, never?: string) {
+function turn(s0: any, ru: any, k: string, must?: string, never?: string) {
   const co = AI.createAgent('corp', 'normal');
   const corp = {
     side: 'corp',
@@ -462,7 +485,7 @@ out: for (const f of files) for (const line of readFileSync(`${DIR}/${f}`, 'utf8
             const b = real && liar(set, s, at, code, real);
             if (!b) continue;
             const row: any = { set, g: `${seed}|${c.id}|${u.id}`, t: s.turnNumber, k: at.k, code, real: set === 'true' ? at.c.cardCode : real, grip: s.runner.grip.length, credits: s.runner.credits, corp: s.corp.credits, arms: {} };
-            for (const form of ['off', 'G', 'A'] as Form[]) row.arms[form] = turn(structuredClone(b), new Guesser(K, form), at.k, set === 'true' || set === 'L3' ? undefined : id, set === 'L3' ? id : undefined);
+            for (const form of FORMS) row.arms[form] = turn(structuredClone(b), player(K, form), at.k, set === 'true' || set === 'L3' ? undefined : id, set === 'L3' ? id : undefined);
             rows.push(row);
           }
           first = false;
@@ -472,8 +495,8 @@ out: for (const f of files) for (const line of readFileSync(`${DIR}/${f}`, 'utf8
       if (SWAP && hash(seed, c.id, u.id) % SWAP === 0 && m.player === 'runner' && !s.winner && s.corp.iceFromHq && IG.guessIce(s).size) swapped(s, `${seed}|${c.id}|${u.id} t${s.turnNumber} ${s.activeRun ? `run ${s.activeRun.server}@${s.activeRun.icePosition} ${s.activeRun.phase}` : 'turn'}${s.pendingPrompts.length ? ` ${s.pendingPrompts[0].kind}` : ''}`);
       if (MATCH && hash(seed, c.id, u.id) % MATCH === 0 && m.player === 'runner' && !s.winner && (K.size || s.corp.iceFromHq)) match(s, K, `${seed}|${c.id}|${u.id} t${s.turnNumber} ${s.activeRun ? `run ${s.activeRun.server}@${s.activeRun.icePosition}` : 'turn'}`);
       if (picks && m.player === 'runner' && !s.winner && K.size && guess(s, K).size) {
-        const ask = (form: Form) => new Guesser(K, form).chooseAction(s);
-        const [o, G, A] = (['off', 'G', 'A'] as Form[]).map(ask);
+        const ask = (form: Form) => player(K, form).chooseAction(s);
+        const [o, G, A = o] = FORMS.map(ask);
         count.picksAsked++;
         if (s.activeRun) { count.askedInRun++; count.GInRun += +(JSON.stringify(o) !== JSON.stringify(G)); count.AInRun += +(JSON.stringify(o) !== JSON.stringify(A)); }
         if (JSON.stringify(o) !== JSON.stringify(G)) count.G++;
