@@ -107,7 +107,7 @@ export class HeuristicRunnerAI implements Agent {
   private memory: RunnerMemory = new Map();
   private planner: boolean;
   private planMemory: PlanMemory = { line: [] };
-  /** Whether a server's ice guesses last counted (iceGuess.ts). */
+  /** The ice guesses that last counted, by server (iceGuess.ts). */
   private readonly iceGuesses: GuessMemory = new Map();
   /** The walk's line last asked in a run (runner/inRun.ts LineHolder): reader 3's step at a prompt. */
   private readonly walkLine: LineHolder = {};

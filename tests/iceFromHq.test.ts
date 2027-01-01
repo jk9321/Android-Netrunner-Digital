@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { executeAction, GameState } from '../src/core';
+import { createCardInstance, executeAction, GameState } from '../src/core';
 import { certainInHand, revealInHand } from '../src/core/engine/helpers';
 import { updateKnowledge } from '../src/core/engine/rdKnowledge';
 import { newViewIds, viewFor } from '../src/core/view';
@@ -48,6 +48,44 @@ describe('R-550: corp.iceFromHq', () => {
     revealInHand(t, 'corp', t.corp.hq.filter(c => c.cardCode === WALL));
     updateKnowledge(down, t);
     expect(t.corp.iceFromHq).toBeUndefined();
+  });
+
+  it('a copy that comes back to HQ in the open says nothing of the one that left (1.12.3)', () => {
+    const [s, [, tower]] = board([WALL, TOWER, AGENDA], [0, 1]);
+    const down = install(s, tower);
+    const entry = down.corp.iceFromHq![tower];
+    expect(entry.sure).toEqual([[TOWER, 1], [WALL, 1]]);
+    for (const from of ['archives', 'play'] as const) {
+      const was = structuredClone(down);
+      const card = createCardInstance(was, TOWER);
+      if (from === 'archives') was.corp.archives.faceUp.push({ ...card, faceUp: true });
+      else was.corp.servers.rd.ice.push({ ...card, isRezzed: true });
+      const now = structuredClone(was);
+      if (from === 'archives') now.corp.archives.faceUp.pop();
+      else now.corp.servers.rd.ice.pop();
+      now.corp.hq.push(card);
+      updateKnowledge(was, now);
+      expect(certainInHand(now, 'corp').map(([c]) => c)).toContain(TOWER);
+      expect(now.corp.iceFromHq![tower], from).toEqual(entry);
+    }
+  });
+
+  it('a card that came to HQ in the same action counts as one it could not name, and so does an ice drawn and installed', () => {
+    const [s, [wall]] = board([WALL, TOWER, AGENDA], [0]);
+    const drawn = (installed: 'held' | 'drawn') => {
+      const t = structuredClone(s);
+      const card = t.corp.rd.shift()!;
+      card.cardCode = TOWER;
+      (t.corp.rdNotes ??= {}).drawn = [{ owner: 'corp', id: card.instanceId, code: TOWER }];
+      const hand = [...t.corp.hq, card];
+      const ice = hand.find(c => c.instanceId === (installed === 'held' ? wall : card.instanceId))!;
+      t.corp.hq = hand.filter(c => c !== ice);
+      t.corp.servers.hq.ice.push(ice);
+      updateKnowledge(s, t);
+      return t.corp.iceFromHq?.[ice.instanceId];
+    };
+    expect(drawn('held')).toEqual({ unknown: 3, sure: [[WALL, 1]] });
+    expect(drawn('drawn')).toEqual(drawn('held'));
   });
 
   it('a second ice reads HQ as it is then, and the first entry stays', () => {

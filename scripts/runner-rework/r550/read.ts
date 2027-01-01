@@ -10,7 +10,8 @@
  * taken off a record when that card is seen in HQ again.
  *
  * match=<one game in n>: instead of the turns, the game's own code (corp.iceFromHq, src/ai/iceGuess.ts) against this script's at
- * every recorded Runner decision with a record: the record, the guess, the guard and the pick. kept=<one game in n>: two agents
+ * every recorded Runner decision with a record: the record, the guess, the guard and the pick
+ * (quick=1: not the pick). kept=<one game in n>: two agents
  * sit through the game's Runner decisions, one shown the record and one not: how often each drops a held line (replans).
  *
  * swap=<one game in n>: the picks asked again with the cards the Runner can't see shuffled (rule 10.2.2a), with and without
@@ -46,6 +47,7 @@ const REC = args.rec ?? '51717523382';
 const SETS = (args.sets ?? 'true,L1,L2,L3,L4,L5').split(',');
 const EV = Object.fromEntries(SETS.map((s: string, i: number) => [s, Number((args.ev ?? '1').split(',')[i] ?? (args.ev ?? '1').split(',')[0])]));
 const MATCH = Number(args.match ?? 0);
+const QUICK = args.quick === '1';
 const SWAP = Number(args.swap ?? 0);
 const { permuteUnseen } = SWAP ? await import('../../../tests/helpers/runnerHidden') : { permuteUnseen: null };
 const KEPT = Number(args.kept ?? 0);
@@ -81,11 +83,13 @@ const sureOf = (s: any): Map<string, number> => new Map(H.certainInHand(s, 'corp
 function track(s: any, n: any, K: Recs): void {
   const hidden = new Set(iceOf(n).filter(x => H.hiddenFromRunner(x.c)).map(x => x.c.instanceId));
   for (const id of K.keys()) if (!hidden.has(id)) K.delete(id);
+  const held = new Set(s.corp.hq.map((c: any) => c.instanceId));
+  const came = n.corp.hq.filter((c: any) => !held.has(c.instanceId)).length;
   if (K.size) {
     const was = sureOf(s);
     for (const [code, c] of sureOf(n)) {
-      const up = c - (was.get(code) ?? 0);
-      // that card is surely in HQ again: so many copies did not leave
+      const up = c - (was.get(code) ?? 0) - came;
+      // that card is surely in HQ again and did not come there now: so many copies did not leave
       if (up > 0) for (const q of K.values()) if (q.sure.has(code)) q.sure.set(code, Math.max(0, q.sure.get(code)! - up));
     }
     const a = s.activeRun;
@@ -103,7 +107,7 @@ function track(s: any, n: any, K: Recs): void {
     let known = 0;
     for (const v of sure.values()) known += v;
     const ices = new Map([...sure].filter(([x]) => isIce(x)));
-    if (ices.size) K.set(c.instanceId, { unknown: Math.max(0, s.corp.hq.length - known), sure: ices, passed: -1 });
+    if (ices.size) K.set(c.instanceId, { unknown: Math.max(0, s.corp.hq.length - known) + came, sure: ices, passed: -1 });
   }
 }
 const copyRecs = (K: Recs): Recs => new Map([...K].map(([id, q]) => [id, { ...q, sure: new Map(q.sure) }]));
@@ -353,7 +357,7 @@ function liar(set: string, s: any, at: any, code: string, real: string): any {
 // ---------------------------------------------------------------- the recorded games
 const files = (readdirSync(DIR, { recursive: true }) as string[]).filter(f => /games-.*jsonl$/.test(f)).sort();
 const count = { games: 0, bad: 0, turns: 0, looks: 0, guesses: 0, right: 0, afterGuard: 0, turnsWith: 0, picksGames: 0, picksAsked: 0, G: 0, A: 0, GRuns: 0, ARuns: 0, askedInRun: 0, GInRun: 0, AInRun: 0 };
-const same = { asked: 0, rec: 0, guess: 0, guard: 0, today: 0, picks: 0, changed: 0, changedReal: 0, ms: 0, msToday: 0 };
+const same = { asked: 0, rec: 0, guess: 0, guards: 0, guard: 0, guardMore: 0, guardMs: 0, today: 0, picks: 0, changed: 0, changedReal: 0, ms: 0, msToday: 0 };
 const flat = (m: Iterable<readonly [string, any]>) => JSON.stringify([...m].map(([k, v]) => [k, v]).sort());
 /** The game's own code beside this script's at one decision */
 function match(s: any, K: Recs, at: string): void {
@@ -367,9 +371,14 @@ function match(s: any, K: Recs, at: string): void {
   if (flat(g) !== flat(IG.guessIce(s))) { same.guess++; console.log('GUESS', at, flat(g), flat(IG.guessIce(s))); }
   if (!g.size) return;
   for (const k of new Set(iceOf(s).filter(x => g.has(x.c.instanceId)).map(x => x.k))) {
-    const a = routeWorst(s, k) > s.runner.grip.length, b = PR.agentDecision('runner', () => IC.iceMayFlatline(s, k));
-    if (a !== b) { same.guard++; console.log('GUARD', at, k, routeWorst(s, k), s.runner.grip.length, b); }
+    const t = performance.now();
+    const b = PR.agentDecision('runner', () => IC.iceMayFlatline(s, k));
+    same.guardMs = Math.max(same.guardMs, performance.now() - t);
+    same.guards++;
+    const a = routeWorst(s, k) > s.runner.grip.length;
+    if (a !== b) { same.guard++; same.guardMore += +b; console.log('GUARD', at, k, routeWorst(s, k), s.runner.grip.length, b); }
   }
+  if (QUICK) return;
   const ask = (x: any) => { clear(); const t = performance.now(); const a = AI.createAgent('runner', 'normal').chooseAction(x); return [JSON.stringify(a), performance.now() - t] as const; };
   const [off, t0] = ask(bare);
   const [now, t1] = ask(s);

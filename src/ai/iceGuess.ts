@@ -20,8 +20,8 @@ import { asRezzed } from './subroutineCosts';
 
 /** The guessed code by the ice's instance id. */
 export type IceGuesses = ReadonlyMap<string, string>;
-/** Whether a server's guesses last counted, by server: kept by the agent for the steps of a run that the walk can't price. */
-export type GuessMemory = Map<string, boolean>;
+/** The guesses that last counted, by server: kept by the agent for the steps of a run that the walk can't price. */
+export type GuessMemory = Map<string, IceGuesses>;
 
 const isIce = (code: string) => getCardDefinition(code).type_code === 'ice';
 const rezCost = (code: string) => getCardDefinition(code).cost ?? 0;
@@ -128,7 +128,8 @@ function withGuesses(state: GameState, guesses: IceGuesses): GameState | null {
 /**
  * The board the deciding Runner decides on: `state` itself where no guess counts. A server's guesses are dropped together
  * where the ice ahead there could flatline the Runner at its worst (iceMayFlatline), and count only where a run there is
- * worth more with them; where the walk can't price the run either way (inside one), as last time.
+ * worth more with them; where the walk can't price the run either way (inside one),
+ * as last time, for the same guesses.
  */
 export function guessedIceBoard(state: GameState, options: RunOptions, memory: GuessMemory): GameState {
   const guesses = guessIce(state);
@@ -141,8 +142,12 @@ export function guessedIceBoard(state: GameState, options: RunOptions, memory: G
     if (!board) continue;
     const plain = runWorth(state, server.id, options);
     const guessed = runWorth(board, server.id, options);
-    if (plain > -Infinity || guessed > -Infinity) memory.set(server.id, guessed > plain + NOTHING);
-    if (memory.get(server.id)) for (const [id, code] of here) counted.set(id, code);
+    if (plain > -Infinity || guessed > -Infinity) {
+      if (guessed > plain + NOTHING) memory.set(server.id, here);
+      else memory.delete(server.id);
+    }
+    const good = memory.get(server.id);
+    if (good && [...here].every(([id, code]) => good.get(id) === code)) for (const [id, code] of here) counted.set(id, code);
   }
   return (counted.size > 0 && withGuesses(state, counted)) || state;
 }

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createAgent } from '../src/ai';
 import { type GuessMemory, guessedIceBoard, guessIce, iceGuessCounts } from '../src/ai/iceGuess';
 import { iceMayFlatline } from '../src/ai/iceCosts';
@@ -6,8 +6,8 @@ import { inDecision } from '../src/ai/handValues';
 import { agentDecision } from '../src/ai/pricing';
 import { runWorth } from '../src/ai/runner/read';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
-import { createCardInstance, GameState } from '../src/core';
-import { hiddenFromRunner, revealInHand } from '../src/core/engine/helpers';
+import { createCardInstance, GameAction, GameState } from '../src/core';
+import { revealInHand } from '../src/core/engine/helpers';
 import { codesOf, permuteUnseen } from './helpers/runnerHidden';
 import { giveCard, installIceForTest, installProgramForTest, newGame, startRunnerTurn } from './helpers';
 
@@ -16,6 +16,7 @@ const WHITESPACE = '30074'; // code gate, strength 0, rez 2: loses 3 credits, en
 const KARUNA = '30047'; // sentry, rez 4: 2 net damage, twice
 const PALISADE = '30072'; // barrier, rez 3: ends the run
 const ANEMONE = '33043'; // sentry, rez 3: its rez may do 2 net damage
+const CARMEN = '30015'; // killer
 const UNITY = '30026'; // decoder
 const AGENDA = '30070';
 const FILLER = '30075'; // an operation
@@ -53,6 +54,12 @@ describe('R-550: the guess', () => {
   it('never more copies than are unseen: two ice, one copy left (one known elsewhere)', () => {
     const { s } = board([KARUNA, ANEMONE], { 0: { unknown: 0, sure: [[WHITESPACE, 1]] }, 1: { unknown: 0, sure: [[WHITESPACE, 1]] } });
     expect([...guessIce(s).values()]).toEqual([WHITESPACE]);
+  });
+
+  it('the surest first: one copy left goes to the ice that is surer of it', () => {
+    const one = [[WHITESPACE, 1]] as [string, number][];
+    const { s, ids } = board([KARUNA, ANEMONE], { 0: { unknown: 4, sure: one }, 1: { unknown: 0, sure: one } });
+    expect([...guessIce(s)]).toEqual([[ids[1], WHITESPACE]]);
   });
 
   it('no guess at the ice being approached', () => {
@@ -107,17 +114,26 @@ describe('R-550: the guessed board', () => {
     expect(asRunner(poor, () => iceMayFlatline(poor, 'hq'))).toBe(false);
   });
 
-  it('an ice that acts as it is rezzed, or one the Corp cannot pay for, stands known and facedown', () => {
-    for (const [code, credits] of [[ANEMONE, 12], [WHITESPACE, 1]] as const) {
-      const { s, ids } = board([KARUNA], { 0: { unknown: 0, sure: [[code, 1]] } }, 5);
-      installProgramForTest(s, UNITY);
-      s.corp.credits = credits;
-      const t = guessed(s, new Map([['hq', true]]));
-      if (t === s) continue; // the run is not worth more with it
-      const ice = t.corp.servers.hq.ice.find(c => c.instanceId === ids[0])!;
-      expect(ice).toMatchObject({ cardCode: code, isRezzed: false });
-      expect(hiddenFromRunner(ice)).toBe(false);
-    }
+  it('the credits to break run down along the route, and known ice counts (10.4.4)', () => {
+    const { s } = board([KARUNA], {}, 3);
+    for (let i = 0; i < 2; i++) installIceForTest(s, KARUNA, 'hq', false);
+    s.corp.rd = s.corp.rd.filter(c => c.cardCode !== WHITESPACE && c.cardCode !== ANEMONE);
+    installProgramForTest(s, CARMEN);
+    const may = (x: GameState) => asRunner(x, () => iceMayFlatline(x, 'hq'));
+    const four = structuredClone(s);
+    four.runner.credits = 4; // breaks one Karunā, not the next
+    expect(may(four)).toBe(true);
+    const rich = structuredClone(s);
+    rich.runner.credits = 12;
+    expect(may(rich)).toBe(false);
+    const broke = structuredClone(s);
+    broke.runner.credits = 4;
+    broke.corp.credits = 4; // rezzes only one of them
+    expect(may(broke)).toBe(false);
+    // The one it can rez, behind a rezzed one
+    const shown = structuredClone(broke);
+    shown.corp.servers.hq.ice[0].isRezzed = true;
+    expect(may(shown)).toBe(true);
   });
 });
 
@@ -148,5 +164,19 @@ describe('R-550: the deciding Runner', () => {
     new HeuristicRunnerAI({ planner: false }).chooseAction(s);
     agentDecision('corp', () => new HeuristicRunnerAI({}).chooseAction(s));
     expect(iceGuessCounts).toEqual(was);
+  });
+
+  it('on the Corp\'s turn too, and an answer the real board refuses is asked again there', () => {
+    const s = seen();
+    createAgent('runner').chooseOffTurn!(s);
+    expect(iceGuessCounts.asked).toBe(was.asked + 1);
+    const ai = new HeuristicRunnerAI();
+    const asked: GameState[] = [];
+    const first: GameAction = { type: 'USE_ABILITY', player: 'runner', cardInstanceId: 'nothing' } as GameAction;
+    const last: GameAction = { type: 'GAIN_CREDIT', player: 'runner' };
+    vi.spyOn(ai as unknown as { decide(s: GameState): GameAction }, 'decide').mockImplementation(x => (asked.push(x), x === s ? last : first));
+    expect(ai.chooseAction(s)).toBe(last);
+    expect(asked).toHaveLength(2);
+    expect(iceGuessCounts.refused).toBe(was.refused + 1);
   });
 });

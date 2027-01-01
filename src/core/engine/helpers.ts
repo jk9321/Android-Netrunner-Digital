@@ -811,39 +811,47 @@ export function updateHandKnowledge(prev: GameState, state: GameState, walk: RdW
   updateRootKinds(prev, state);
   if (handUpkeepCheck.on) checkedUpkeep(prev, state, walk);
   else keepHandKnowledge(prev, state, walk, true);
-  updateIceFromHq(prev, state);
+  updateIceFromHq(prev, state, walk);
 }
 
 /**
- * Keeps `corp.iceFromHq` by one diff after each action, once both lists of HQ cards are up to date: a card that was in HQ
- * and is now a facedown ice gets what the Runner surely knew of HQ in `prev` (certainInHand), where that holds an ice. The
- * Runner sees a card go from HQ to a server and not which (rules 4.6.6a, 1.12.3). The entry stays while that card stays a
- * facedown ice the Runner doesn't know; rezzed, exposed or out of play, it goes. Where a code's sure count in HQ rises
- * after the action, so many of its copies are in HQ and did not leave it: they come off every entry made before.
+ * Keeps `corp.iceFromHq` by one diff after each action, once both lists of HQ cards are up to date: a facedown ice that
+ * came from HQ in the action gets what the Runner surely knew of HQ in `prev` (certainInHand), where that holds an ice, and
+ * the cards it couldn't name there, those that came to HQ in the same action among them. The Runner sees a card go from HQ
+ * to a server and not which (rules 4.6.6a, 1.12.3), so an ice drawn and installed in one action is treated the same. Two ice
+ * installed in one action each get the whole entry, so both may name the one copy seen.
+ * The entry stays while that card stays a facedown ice the Runner doesn't know; rezzed, exposed or out of play, it goes.
+ * Where a code's sure count in HQ rises by more than the cards that came to HQ in the action, so many of its copies were
+ * there all along and did not leave: they come off every entry made before. A copy that comes back (from Archives or play)
+ * says nothing of the one that left.
  */
-function updateIceFromHq(prev: GameState, state: GameState): void {
+function updateIceFromHq(prev: GameState, state: GameState, walk: RdWalk): void {
   const was = state.corp.iceFromHq;
   const sameHq = sameIds(prev.corp.hq, state.corp.hq);
-  if (!was && sameHq) return;
+  const passed = passedThrough(prev, state, walk).filter(d => d.owner === 'corp').map(d => d.id);
+  if (!was && sameHq && passed.length === 0) return;
   const hidden = new Set(Object.values(state.corp.servers).flatMap(sv => sv.ice.filter(hiddenFromRunner).map(c => c.instanceId)));
+  const ids = (cards: CardInstance[]) => new Set(cards.map(c => c.instanceId));
+  const before = ids(prev.corp.hq);
+  const came = state.corp.hq.filter(c => !before.has(c.instanceId)).length;
   let kept = Object.entries(was ?? {}).filter(([id]) => hidden.has(id));
   if (kept.length > 0 && !(sameHq && listUnchanged(prev.corp.knownToRunner, state.corp.knownToRunner))) {
-    const before = new Map(certainInHand(prev, 'corp'));
+    const sureThen = new Map(certainInHand(prev, 'corp'));
     for (const [code, n] of certainInHand(state, 'corp')) {
-      const back = n - (before.get(code) ?? 0);
-      if (back <= 0) continue;
-      kept = kept.map(([id, e]) => [id, { ...e, sure: e.sure.map(([c, k]): [string, number] => [c, c === code ? k - back : k]).filter(([, k]) => k > 0) }]);
+      const stayed = n - (sureThen.get(code) ?? 0) - came;
+      if (stayed <= 0) continue;
+      kept = kept.map(([id, e]) => [id, { ...e, sure: e.sure.map(([c, k]): [string, number] => [c, c === code ? k - stayed : k]).filter(([, k]) => k > 0) }]);
     }
     kept = kept.filter(([, e]) => e.sure.length > 0);
   }
-  if (!sameHq) {
-    const now = new Set(state.corp.hq.map(c => c.instanceId));
-    const down = prev.corp.hq.filter(c => !now.has(c.instanceId) && hidden.has(c.instanceId));
+  if (!sameHq || passed.length > 0) {
+    const now = ids(state.corp.hq);
+    const down = [...prev.corp.hq.map(c => c.instanceId).filter(id => !now.has(id)), ...passed].filter(id => hidden.has(id));
     if (down.length > 0) {
       const certain = certainInHand(prev, 'corp');
       const sure = certain.filter(([code]) => getCardDefinition(code)?.type_code === 'ice');
-      const unknown = Math.max(0, prev.corp.hq.length - certain.reduce((n, [, k]) => n + k, 0));
-      if (sure.length > 0) for (const c of down) kept.push([c.instanceId, { unknown, sure }]);
+      const unknown = Math.max(0, prev.corp.hq.length - certain.reduce((n, [, k]) => n + k, 0)) + came + passed.length;
+      if (sure.length > 0) for (const id of down) kept.push([id, { unknown, sure }]);
     }
   }
   if (kept.length > 0) state.corp.iceFromHq = Object.fromEntries(kept);
