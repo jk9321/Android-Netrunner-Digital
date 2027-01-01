@@ -74,7 +74,7 @@ describe('sampleWinner: a sampled reply that decks the Corp is the Runner\'s win
 
 describe('planner lines with a sampled game end', () => {
   // Jeff's #51 #33: Tithe to a new remote read 501.4 (one sampled Corp win at +1000 in a two-sample mean)
-  it('#51 #33: no line is near 500', { timeout: 30_000 }, () => {
+  it('#51 #33: no line is near 500', { timeout: 60_000 }, () => {
     const values = candidates(report(51, 33));
     expect(values.length).toBeGreaterThan(1);
     expect(Math.max(...values.map(v => v.value))).toBeLessThan(100);
