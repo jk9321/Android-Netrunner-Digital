@@ -31,7 +31,10 @@ const copyOf = (arm: string): string => {
     if (arm === 'beta') {
       const sha = arg('beta', '');
       if (!/^[0-9a-f]{40}$/.test(sha)) throw new Error('beta=<full sha> is missing');
-      try { execSync(`git cat-file -e ${sha}`); } catch { execSync(`git fetch --depth=1 origin ${sha}`); }
+      // Four processes start at once on a runner and git lets one fetch at a time
+      for (let go = 0; ; go++) {
+        try { execSync(`git cat-file -e ${sha}^{tree} 2>/dev/null || git fetch --depth=1 origin ${sha}`); break; } catch (e) { if (go === 20) throw e; execSync('sleep 3'); }
+      }
       mkdirSync(own, { recursive: true });
       execSync(`git archive ${sha} src | tar -x --strip-components=1 -C ${own}`);
     } else cpSync(join(root, 'src'), own, { recursive: true });
