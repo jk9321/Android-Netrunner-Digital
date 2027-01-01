@@ -149,7 +149,7 @@ const AUDIT_FLAGS = ['corp/rezMoney:rezMoneyAudit', 'damageClock:threatsAudit', 
  */
 // Manegarm's toll is the card's entry's holdFacts.approach, read through iceCosts.ts approachTolls (tracker R-10d)
 const CARD_COMPARISONS: Record<string, string> = {
-  'breakPlans.ts: const faceupCopies = (breaker: CardInstance): number => (breaker.hostedCards ?? []).filter(h => h.cardCode === breaker.cardCode && !h.tokens?.facedown).length;':
+  'breakPlans.ts: export const faceupCopies = (breaker: CardInstance): number => (breaker.hostedCards ?? []).filter(h => h.cardCode === breaker.cardCode && !h.tokens?.facedown).length;':
     'faceupCopies (R-261a): generic, a card\'s hosted copies of itself (BreakerFacts.breakByHostedCopy names the card: Matryoshka)',
   'subroutineCosts.ts: return state.runner.rig.programs.filter(c => c.cardCode === code && c.hostedOnId === ice.instanceId);':
     'hostedTrojans: generic, the code its caller passes (counterValues.ts hostShare since B3b: the first copy of an idle trojan on a host)',
@@ -400,7 +400,7 @@ describe('AI code health (audit guards)', () => {
       ['iceCosts.ts', 'const inner = server.ice.slice(0, run.icePosition);', `iceCreditsAhead: ${INWARD}`],
       ['iceCosts.ts', 'if (!run || run.icePosition === null) return new Set();', 'bypassesAhead: a null check'],
       ['iceCosts.ts', 'const current = state.corp.servers[run.server]?.ice[run.icePosition];', "bypassesAhead: the outward ice counts as one more encounter, the same \"to be safe\" count it makes for the ice just passed"],
-      ['iceCosts.ts', 'const at = run?.server === server ? run.icePosition : null;', 'iceMayFlatline: the ice at the position counts as still ahead, the same "to be safe" count as bypassesAhead'],
+      ['iceCosts.ts', 'const at = run?.server === server ? run.icePosition : null;', 'iceMayFlatline: reads the phase and positionEmpty with it, so a passed ice is out'],
       ['runs.ts', 'const pos = run.icePosition;', "runRestWorth: `i < pos` is the ice inward; `i === pos` only with the position not empty"],
       ['cards/midnightSun.ts', "const at = run.phase === 'initiation' ? ice : run.icePosition === null ? 0 : run.icePosition + (run.phase === 'movement' || run.positionEmpty ? 0 : 1);", "Into the Depths' ice still ahead: the ice at the position counts only with the position not empty"],
       ['playout.ts', 'server.ice[run.icePosition] ? [server.ice[run.icePosition]] : []', 'rezCandidates: the legality filter after it drops the outward ice (no rez at an empty position)'],
