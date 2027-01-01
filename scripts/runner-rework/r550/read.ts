@@ -10,7 +10,8 @@
  * taken off a record when that card is seen in HQ again.
  *
  * match=<one game in n>: instead of the turns, the game's own code (corp.iceFromHq, src/ai/iceGuess.ts) against this script's at
- * every recorded Runner decision with a record: the record, the guess, the guard and the pick.
+ * every recorded Runner decision with a record: the record, the guess, the guard and the pick. kept=<one game in n>: two agents
+ * sit through the game's Runner decisions, one shown the record and one not: how often each drops a held line (replans).
  *
  * ARGS: rec=<recording run id> sets=true,L1,L2,L3,L4,L5 ev=<n,...> (one board in n, by set) picks=<one game in n, 0 none> secs=<n>
  */
@@ -42,6 +43,7 @@ const REC = args.rec ?? '51717523382';
 const SETS = (args.sets ?? 'true,L1,L2,L3,L4,L5').split(',');
 const EV = Object.fromEntries(SETS.map((s: string, i: number) => [s, Number((args.ev ?? '1').split(',')[i] ?? (args.ev ?? '1').split(',')[0])]));
 const MATCH = Number(args.match ?? 0);
+const KEPT = Number(args.kept ?? 0);
 const IG: any = MATCH ? await import(`${R}/ai/iceGuess.ts`) : null;
 const IC: any = MATCH ? await import(`${R}/ai/iceCosts.ts`) : null;
 const PICKS = Number(args.picks ?? 20);
@@ -372,6 +374,19 @@ function match(s: any, K: Recs, at: string): void {
   same.changed += +(script !== off); same.changedReal += +(now !== off);
   if (script !== now) { same.today++; console.log('PICK', at, 'today', off, 'script', script, 'code', now); }
 }
+/** One agent through a game: the decisions asked, the lines it held and the ones it dropped */
+const sits = { today: { asked: 0, held: 0, dropped: 0, ms: 0 }, code: { asked: 0, held: 0, dropped: 0, ms: 0 } };
+function sit(k: 'today' | 'code', ai: any, s: any): void {
+  const line = ai.planMemory.line, n = line.length;
+  clear();
+  const t = performance.now();
+  ai.chooseAction(s);
+  sits[k].ms += performance.now() - t;
+  sits[k].asked++;
+  if (s.activeRun || s.pendingPrompts.length || !n) return;
+  sits[k].held++;
+  if (ai.planMemory.line !== line) sits[k].dropped++;
+}
 let index = 0;
 const starts = (a: any, s: any) => !s.activeRun && a?.type === 'INITIATE_RUN';
 out: for (const f of files) for (const line of readFileSync(`${DIR}/${f}`, 'utf8').split('\n')) {
@@ -387,10 +402,11 @@ out: for (const f of files) for (const line of readFileSync(`${DIR}/${f}`, 'utf8
   const picks = PICKS > 0 && hash(seed, c.id, u.id) % PICKS === 0;
   const keep = { ...count };
   let last = -1;
+  const pair = KEPT && hash(seed, c.id, u.id) % KEPT === 0 ? [AI.createAgent('runner', 'normal'), AI.createAgent('runner', 'normal')] : null;
   const rows: any[] = [];
   try {
     for (const m of rec.moves) {
-      if (!MATCH && !s.winner && s.activePlayer === 'runner' && !s.activeRun && s.runner.clicks > 0 && s.turnNumber !== last && s.pendingPrompts.length === 0) {
+      if (!MATCH && !KEPT && !s.winner && s.activePlayer === 'runner' && !s.activeRun && s.runner.clicks > 0 && s.turnNumber !== last && s.pendingPrompts.length === 0) {
         last = s.turnNumber;
         count.turns++;
         clear();
@@ -415,6 +431,7 @@ out: for (const f of files) for (const line of readFileSync(`${DIR}/${f}`, 'utf8
           first = false;
         }
       }
+      if (pair && m.player === 'runner' && !s.winner) { sit('today', pair[0], { ...s, corp: { ...s.corp, iceFromHq: undefined } }); sit('code', pair[1], s); }
       if (MATCH && hash(seed, c.id, u.id) % MATCH === 0 && m.player === 'runner' && !s.winner && (K.size || s.corp.iceFromHq)) match(s, K, `${seed}|${c.id}|${u.id} t${s.turnNumber} ${s.activeRun ? `run ${s.activeRun.server}@${s.activeRun.icePosition}` : 'turn'}`);
       if (picks && m.player === 'runner' && !s.winner && K.size && guess(s, K).size) {
         const ask = (form: Form) => new Guesser(K, form).chooseAction(s);
@@ -440,5 +457,6 @@ out: for (const f of files) for (const line of readFileSync(`${DIR}/${f}`, 'utf8
   }
 }
 if (MATCH) console.log('MATCH', JSON.stringify({ ...same, code: IG.iceGuessCounts }));
+if (KEPT) console.log('KEPT', JSON.stringify(sits));
 emit({ stat: { ...count, unplaced } });
 console.log(JSON.stringify({ ...count, unplaced }));
