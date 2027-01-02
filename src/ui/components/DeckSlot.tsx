@@ -7,19 +7,20 @@ import { DeckSummary, factionGlyphUrl } from '../deckPickerUtils';
 
 const slotActionClass = (isCorp: boolean) =>
   isCorp
-    ? 'min-h-[34px] px-2.5 rounded-[7px] border border-sky-300/20 bg-white/[0.035] hover:bg-white/[0.08] hover:border-sky-300/45 text-xs font-corp font-medium text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors disabled:opacity-40 disabled:cursor-not-allowed'
-    : 'min-h-[34px] px-2.5 rounded-[2px] border border-slate-700/90 bg-[#0b0f17] hover:bg-[#16121d] hover:border-pink-400/55 text-xs font-mono text-slate-200 inline-flex items-center gap-1.5 whitespace-nowrap transition-colors disabled:opacity-40 disabled:cursor-not-allowed';
+    ? 'min-h-[34px] px-2 md:px-2.5 rounded-[7px] border border-sky-300/20 bg-white/[0.035] hover:bg-white/[0.08] hover:border-sky-300/45 text-xs font-corp font-medium text-slate-200 inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors disabled:opacity-40 disabled:cursor-not-allowed'
+    : 'min-h-[34px] px-2 md:px-2.5 rounded-[2px] border border-slate-700/90 bg-[#0b0f17] hover:bg-[#16121d] hover:border-pink-400/55 text-xs font-mono text-slate-200 inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors disabled:opacity-40 disabled:cursor-not-allowed';
 
 /** A compact button that opens a short menu; it closes on a pick, a click elsewhere or Escape. `phoneEdge` keeps it on a phone's screen. */
 const PopMenu: React.FC<{
   label: string;
+  hideLabelOnPhone?: boolean;
   icon: React.ReactNode;
   ariaLabel: string;
   testId: string;
   phoneEdge: string;
   isCorp: boolean;
   children: React.ReactNode;
-}> = ({ label, icon, ariaLabel, testId, phoneEdge, isCorp, children }) => {
+}> = ({ label, hideLabelOnPhone = false, icon, ariaLabel, testId, phoneEdge, isCorp, children }) => {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -38,10 +39,18 @@ const PopMenu: React.FC<{
     };
   }, [open]);
   return (
-    <div ref={root} className="relative">
-      <button type="button" aria-expanded={open} aria-label={ariaLabel} onClick={() => setOpen(o => !o)} data-testid={testId} className={slotActionClass(isCorp)}>
+    <div ref={root} className="relative shrink-0">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label={ariaLabel}
+        title={label}
+        onClick={() => setOpen(o => !o)}
+        data-testid={testId}
+        className={`${slotActionClass(isCorp)} ${hideLabelOnPhone ? 'max-md:w-[34px] max-md:px-0' : ''}`}
+      >
         {icon}
-        <span>{label}</span>
+        <span className={hideLabelOnPhone ? 'max-md:hidden' : undefined}>{label}</span>
       </button>
       <div
         hidden={!open}
@@ -148,9 +157,9 @@ export const DeckSlot: React.FC<DeckSlotProps> = ({
       : 'text-slate-400';
 
   return (
-    <section className="min-w-0 flex flex-col gap-2" data-testid={`selected-${side}`}>
+    <section className="min-w-0 row-span-2 grid grid-rows-subgrid" data-testid={`selected-${side}`}>
       <div
-        className={`relative flex-1 flex flex-col md:flex-row md:items-center gap-2 md:gap-5 pb-2.5 md:p-3.5 overflow-hidden transition-all duration-200 ${shellClass} ${active ? activeBorder : ''}`}
+        className={`relative flex flex-col md:flex-row md:items-center gap-2 md:gap-5 pb-2.5 md:p-3.5 overflow-hidden transition-all duration-200 ${shellClass} ${active ? activeBorder : ''}`}
       >
         {isCorp ? (
           <span
@@ -246,28 +255,36 @@ export const DeckSlot: React.FC<DeckSlotProps> = ({
           }`}
         />
       </div>
-      <div className="flex flex-wrap items-center justify-between md:justify-start gap-2 px-0.5">
+      <div className="flex flex-nowrap md:flex-wrap items-center gap-1.5 md:gap-2 px-0.5">
         <button
           type="button"
           onClick={onRandom}
           disabled={!canRandomize}
+          aria-label={`Random ${isCorp ? 'Corp' : 'Runner'} deck`}
           title="Pick a random legal deck from the list (never a starter deck)"
           data-testid={`random-${side}-deck`}
-          className={slotActionClass(isCorp)}
+          className={`${slotActionClass(isCorp)} max-md:w-[34px] max-md:px-0 shrink-0`}
         >
           <Shuffle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>Random</span>
+          <span className="max-md:hidden">Random</span>
         </button>
-        <button type="button" onClick={() => onView(deck)} data-testid={`view-selected-${side}`} className={slotActionClass(isCorp)}>
+        <button
+          type="button"
+          onClick={() => onView(deck)}
+          data-testid={`view-selected-${side}`}
+          className={`${slotActionClass(isCorp)} max-md:flex-1 max-md:min-w-0`}
+        >
           <Eye className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-          <span>View list</span>
+          <span className="md:hidden">List</span>
+          <span className="max-md:hidden">View list</span>
         </button>
         <PopMenu
           label="More"
+          hideLabelOnPhone
           icon={<MoreHorizontal className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />}
           ariaLabel={`More for ${deck.name}`}
           testId={`more-${side}`}
-          phoneEdge={isCorp ? '-right-6' : 'right-0'}
+          phoneEdge="right-0"
           isCorp={isCorp}
         >
           {menuItem('Copy to a new deck', () => onCopy(deck), `copy-${deck.id}`)}
