@@ -2,7 +2,7 @@ import { cardDef, GameState, getCardScript, PromptChoice } from '../../core';
 import { counters, threatLevel } from '../../core/engine/cardEffects';
 import { openerWorth, paidOutRate, paidOneATurn } from '../counterValues';
 import { cardRate, RATES, lock, perTurn } from '../valueModel';
-import { accessWorth, centralSuccess, counterWorthOf, deckCount, deckShare, muWorth, optionalTerm, pace, runSuccess } from '../effectValues';
+import { accessWorth, centralSuccess, counterWorthOf, deckCount, deckShare, muWorth, optionalTerm, pace, runSuccess, searchDeck } from '../effectValues';
 import { threatReach, damageWorth } from '../damageClock';
 import { keptCountersWorth } from '../placedCounters';
 import type { RunOptions } from '../runs';
@@ -768,10 +768,12 @@ export const LIBERATION: Record<string, CardAI> = {
   },
   // Muse
   '34091': {
+    installSearch: true,
     synergy: { gives: { install: 1.5, breakers: 0.5 } },
     value: { rig: 1 },
-    // The program it fetched is priced on its own; this is a memory unit
-    runner: state => -0.3 * muWorth(state) + 1,
+    // The program it fetched is priced on its own; this is a memory unit. In a deck built around search cards it is taken in
+    // full while it hosts a program, with nothing added for the search: what it brings is its use (searchUse.ts)
+    runner: (state, _code, card) => (searchDeck(state) ? (card?.hostedCardIds.length ? -1 : -0.3) * muWorth(state) : -0.3 * muWorth(state) + 1),
   },
   // Pressure Spike
   // "Threat 4 -> 2 credits: +9 strength. Use this ability only once per run." (the flag is the script's spikeKey)

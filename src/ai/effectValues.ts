@@ -724,6 +724,31 @@ export function deckShare(state: GameState, side: 'corp' | 'runner', keywords: R
 /** Copies in a side's decklist matching a test. */
 export const deckCount = (state: GameState, side: 'corp' | 'runner', test: (c: CardInstance) => boolean): number => sideCards(state, side).filter(test).length;
 
+/** A card that searches as it is installed (CardAI `installSearch`: Muse). */
+export const searcher = (c: CardInstance): boolean => !!CARDS[c.cardCode]?.installSearch;
+const searchDecks = new Map<string, boolean>();
+/**
+ * Whether the deciding Runner's deck is built around search cards (Jeff's plan for The Emerald Tablet and Umbrella
+ * Supremacy; never the Runner a Corp decision imagines): 3 or more that search as they are installed, and 2 or more that
+ * fetch a program later (RunFacts.keptInstall from the stack or the heap: Self-modifying Code, Simulchip). There Muse is
+ * kept for a program a run uses:
+ *  - it waits for a use, by click, at its own search and at the discard to hand size (searchUse.ts);
+ *  - its memory is charged in full while it hosts one (its entry, cards/liberation.ts);
+ *  - it is installed at an ice met in a run (keptInstall.ts gripUse, runner/runInstall.ts).
+ * With fewer of either a deck plays Muse as any other card: too few to keep one, or nothing else to find a program with.
+ */
+export function searchDeck(state: GameState): boolean {
+  if (pricing().rootSide !== 'runner') return false;
+  // The game id carries its seed, so the list is counted once per game
+  const key = `${state.id}:${state.runner.identity.cardCode}`;
+  let is = searchDecks.get(key);
+  if (is === undefined) {
+    const fetches = (c: CardInstance) => ['stack', 'heap'].includes(CARDS[c.cardCode]?.runFacts?.keptInstall?.from ?? '');
+    searchDecks.set(key, (is = deckCount(state, 'runner', searcher) >= 3 && deckCount(state, 'runner', fetches) >= 2));
+  }
+  return is;
+}
+
 /** Worth of one counter of a type on a card, priced against the board (counterValues.ts), for a card not installed yet; an unlisted counter reads the owner's default. */
 export function counterWorthOf(state: GameState, code: string, type: 'credit' | 'virus' | 'power'): number {
   const probe = { cardCode: code, instanceId: 'probe', tokens: {} } as unknown as CardInstance;

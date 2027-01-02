@@ -342,6 +342,11 @@ export function rigCoverage(state: GameState, cards: CardInstance[], grip: CardI
 }
 
 const ICE_TYPES = ['barrier', 'code gate', 'sentry'] as const;
+/** Whether the installed breakers open every type of ice wherever it stands (rigCoverage's `covered`). */
+export const opensEveryType = (state: GameState): boolean => {
+  const { covered } = rigCoverage(state, state.runner.rig.programs, state.runner.grip);
+  return ICE_TYPES.every(t => covered.has(t));
+};
 
 /** A breaker trashed when its run ends (Mayfly): it saves one stop, not the three a lasting breaker is counted for. */
 export const isOneUse = (card: CardInstance): boolean => !!CARDS[card.cardCode]?.oneUse;

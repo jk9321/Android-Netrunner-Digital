@@ -1,11 +1,13 @@
 import { GameAction, GameState, Prompt, activePrompt, findCardAnywhere, getLegalActions } from '../../core';
 import { CARDS } from '../cards';
 import { rigCardLost } from '../evaluate';
-import { changesIce } from '../keptInstall';
+import { changesIce, gripCard, gripInstaller } from '../keptInstall';
 import { K } from '../params';
 import { P } from '../pricing';
 import { scoreOutcome, simulate } from '../promptOutcome';
 import type { RunnerMemory } from '../runs';
+import { searchDeck, searcher } from '../effectValues';
+import { asideAnswer } from '../searchUse';
 
 /**
  * Installing a program at the ice encountered (RunFacts.installsInRun: Arissana, Self-modifying Code, Simulchip). The
@@ -22,7 +24,8 @@ import type { RunnerMemory } from '../runs';
  *    it is kept for the ice to come. A named approximation: nothing prices the ice still ahead itself.
  *
  * Only programs that change this ice are weighed (a trojan put on it, a breaker of its subtype), each with one choice of
- * what to trash (cheapest).
+ * what to trash (cheapest); and, in a deck built around them (effectValues.ts searchDeck), one brought by a search card of the hand (Muse).
+ * A question the install raises and doesn't turn on has one answer (searchUse.ts asideAnswer).
  * What it doesn't count: a trojan's use in a later run; and part of an advanced card's gain is in the board's terms as
  * well as the run's, which the second condition, on the run alone, is free of.
  */
@@ -60,8 +63,10 @@ const described = (state: GameState, prompt: Prompt, a: Answer): InstallAnswer =
 };
 const answersOf = (state: GameState): Answer[] => getLegalActions(state, 'runner').filter((a): a is Answer => a.type === 'RESOLVE_PROMPT');
 
-/** The held answer for the prompt open, the next one at each new prompt; undefined when it isn't the prompt the answer was priced at (the hold is dropped, the prompt's owner answers) or none is left. */
+/** The held answer for the prompt open, the next one at each new prompt; a question the install doesn't turn on (searchUse.ts asideAnswer) gets the answer it was priced with and takes none of them; undefined when it isn't the prompt the answer was priced at (the hold is dropped, the prompt's owner answers) or none is left. */
 export function heldInstallAnswer(state: GameState, prompt: Prompt, held: HeldInstall): GameAction | undefined {
+  const aside = asideAnswer(state);
+  if (aside) return aside;
   if (held.at?.prompt !== prompt.id) held.at = { prompt: prompt.id, answer: held.answers.shift() };
   if (!held.at.answer) return undefined;
   const want = JSON.stringify(held.at.answer);
@@ -79,6 +84,12 @@ function installBoards(state: GameState, start: GameAction, iceId: string, ahead
     const prompt = activePrompt(board);
     if (!prompt) return void out.push({ board, answers });
     if (prompt.side !== 'runner' || answers.length >= MAX_PROMPTS) return;
+    const aside = asideAnswer(board);
+    if (aside) {
+      const after = simulate(board, aside);
+      if (after) follow(after, answers);
+      return;
+    }
     const rig = (id: string) => board.runner.rig.programs.find(c => c.instanceId === id);
     // A program on an ice of this run still to pass is not trashed to make the install
     const kept = (id: string) => ahead.has(rig(id)?.hostedOnId ?? '');
@@ -94,7 +105,7 @@ function installBoards(state: GameState, start: GameAction, iceId: string, ahead
         const trash = [...(pays ? [id] : []), ...(a.choice.trashFirst ?? [])];
         if (plan && trash.some(t => t !== plan.trash)) continue;
         const card = findCardAnywhere(board, id)!;
-        if (trash.some(kept) || (!pays && !changesIce(board, ice, card))) continue;
+        if (trash.some(kept) || (!pays && !changesIce(board, ice, card) && !(searcher(card) && searchDeck(board)))) continue;
         const key = pays ? '' : card.cardCode;
         const price = lost(trash);
         if (!best.has(key) || price < best.get(key)!.lost) best.set(key, { a, lost: price });
@@ -124,11 +135,19 @@ const iceAhead = (state: GameState, iceId: string): Set<string> => {
   return new Set(ice.slice(0, ice.findIndex(c => c.instanceId === iceId) + 1).map(c => c.instanceId));
 };
 
+/** Whether the answers install the planned program: as the card's own pick, except where the grip's installer brings one that is not in the hand, through a search card of the hand. */
+function bringsPlanned(state: GameState, answers: InstallAnswer[], fetch: { card: string; program: string }): boolean {
+  const installed = new Set(state.runner.rig.programs.map(c => c.instanceId));
+  const picks = answers.flatMap(a => (a.card !== undefined && !installed.has(a.card) ? [a.card] : []));
+  const through = fetch.card === gripInstaller(state)?.instanceId && !gripCard(state, fetch.program);
+  return through ? picks.includes(fetch.program) : picks[0] === fetch.program;
+}
+
 /** The fetch the run's line planned at the ice encountered (LineStep 'fetch': the kept `card`, its `program`, the installed one trashed), or undefined where the board no longer allows it. It isn't weighed again: the run was chosen for it. */
 export function plannedFetch(state: GameState, legal: GameAction[], iceId: string, fetch: { card: string; program: string; trash?: string }): RunInstall | undefined {
   for (const action of legal) {
     if (action.type !== 'USE_ABILITY' || action.cardInstanceId !== fetch.card) continue;
-    const hit = installBoards(state, action, iceId, iceAhead(state, iceId), fetch).find(b => b.answers.some(a => a.card === fetch.program));
+    const hit = installBoards(state, action, iceId, iceAhead(state, iceId), fetch).find(b => bringsPlanned(state, b.answers, fetch));
     if (hit) return { action, answers: hit.answers };
   }
   return undefined;

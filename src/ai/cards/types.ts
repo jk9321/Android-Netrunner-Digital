@@ -713,6 +713,8 @@ export interface CardAI {
   drawsPerClick?: true;
   /** A program best on the turn it is installed (Gauss's +3 strength, Euler's 0-credit break): it waits for a turn that uses it (landingTurn.ts). */
   landingTurn?: true;
+  /** "When you install this program, search ... for 1 ... program" and install it (Muse). Counted by effectValues.ts searchDeck. */
+  installSearch?: true;
   /** An identity that installs a program or hardware discarded to hand size, with no click (Magdalene Keino-Chemutai). Read by landingTurn.ts. */
   discardInstall?: true;
   /** Counters the card puts on itself when installed ("When you install this resource, load 12 credits onto it": Red Team;

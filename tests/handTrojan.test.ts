@@ -5,6 +5,7 @@ import { effectDrawWorth } from '../src/ai/effectDraw';
 import { evaluate } from '../src/ai/evaluate';
 import { inDecision } from '../src/ai/handValues';
 import { iceWorth } from '../src/ai/iceValues';
+import { asideAnswer } from '../src/ai/searchUse';
 import { gripInstaller, gripLeft, gripUse, gripUseSpent, handTrojans } from '../src/ai/keptInstall';
 import { K } from '../src/ai/params';
 import { GameRunner } from '../src/ai/playout';
@@ -101,16 +102,19 @@ describe('a program of the grip installed during a run', () => {
         if (!use || !hasKeyword(use.program, 'trojan')) return [];
         seen.add(`${s.turnNumber}${id}`);
         const plan = plannedFetch(s, getLegalActions(s, 'runner'), id, { card: s.runner.identity.instanceId, program: use.program.cardCode, trash: use.trash?.instanceId });
-        let b = executeAction(s, plan!.action);
+        // A question beside the install (LilyPAD's draw) has its own answer
+        const beside = (x: GameState): GameState => { const a = asideAnswer(x); return a ? beside(executeAction(x, a)) : x; };
+        let b = beside(executeAction(s, plan!.action));
         for (const a of plan!.answers) {
           const answer = getLegalActions(b, 'runner').find(x => x.type === 'RESOLVE_PROMPT' && (a.card ? x.choice.kind === 'effect_cards' && JSON.stringify(x.choice.trashFirst ?? []) === JSON.stringify(a.trash) && x.choice.cardInstanceIds.some(c => findCardAnywhere(b, c)?.cardCode === a.card) : x.choice.kind === 'effect_choice' && x.choice.optionId === a.option));
-          b = executeAction(b, answer!);
+          b = beside(executeAction(b, answer!));
         }
-        return [{ game, s, b, ice: findCardAnywhere(s, id)!, use }];
+        return [{ game, s, b, ice: findCardAnywhere(s, id)!, use, searched: !s.runner.grip.some(c => c.cardCode === use.program.cardCode) }];
       });
     });
   });
-  const met = played.filter(m => !m.use.trash);
+  // Brought by a search card of the hand (Muse), or from the hand itself
+  const met = played.filter(m => !m.use.trash && !m.searched);
 
   it('trashes for its memory the program the line chose, no other', () => {
     const full = played.filter(m => m.use.trash);
@@ -138,7 +142,9 @@ describe('a program of the grip installed during a run', () => {
     for (const { game, s, b, use } of played) {
       // A card drawn is priced at the rate, not as the card it turned out to be
       if (b.runner.stack.length < s.runner.stack.length) continue;
-      const over = (x: GameState): GameState => ({ ...x, activeRun: null, runner: { ...x.runner, credits: s.runner.credits } });
+      // The search card is trashed as the run ends, unless it is a trojan
+      const ends = new Set(b.activeRun!.trashAtRunEnd);
+      const over = (x: GameState): GameState => ({ ...x, activeRun: null, runner: { ...x.runner, credits: s.runner.credits, heap: [...x.runner.heap, ...x.runner.rig.programs.filter(c => ends.has(c.instanceId))], rig: { ...x.runner.rig, programs: x.runner.rig.programs.filter(c => !ends.has(c.instanceId)) } } });
       const gain = asked(s, 'runner', () => evaluate(over(b), 'runner') - evaluate(over(s), 'runner'));
       expect(Math.abs(use.worth - gain), `#${game} T${s.turnNumber}`).toBeLessThanOrEqual(asked(s, 'runner', () => P(K.click)));
       same++;
