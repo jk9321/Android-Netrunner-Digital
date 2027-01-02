@@ -735,7 +735,7 @@ const searchDecks = new Map<string, boolean>();
  *  - it waits for a use, by click, at its own search and at the discard to hand size (searchUse.ts);
  *  - its memory is charged in full while it hosts one (its entry, cards/liberation.ts);
  *  - it is installed at an ice met in a run (keptInstall.ts gripUse, runner/runInstall.ts).
- * With fewer of either a deck plays Muse as any other card: too few to keep one, or nothing else to find a program with.
+ * With fewer of either a deck plays Muse like every other card: too few to keep one, or nothing else to find a program with.
  */
 export function searchDeck(state: GameState): boolean {
   if (pricing().rootSide !== 'runner') return false;

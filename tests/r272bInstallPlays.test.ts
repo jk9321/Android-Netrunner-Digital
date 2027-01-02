@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import '../src/ai';
 import { readFileSync } from 'node:fs';
 import { GameState, activePrompt, findCardAnywhere, isLegalAction } from '../src/core';
 import { answerPrompt, installPlays, installPlayStats, promptAnswers } from '../src/ai/prompts';
