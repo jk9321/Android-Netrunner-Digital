@@ -60,9 +60,9 @@ describe('a hosted breaker is priced at most one level deep', () => {
     // Mayfly's worth unchanged. Knickknack O'Brian beside an installed Principia no longer pays for the burn the board plan
     // pays (cards/elevation.ts 35033): -0.8266 and -0.7984 (were 58.143067564507135, 58.954569711899126), the Mayfly's worth
     // -0.0907 -> -0.0504: it lowers the average card Knickknack draws, and less of that is charged
-    expect(runnerRigValue(hangState(0))).toBe(57.31643931899623);
+    expect(runnerRigValue(hangState(0))).toBe(62.616067788415876);
     clearHandCaches();
-    expect(runnerRigValue(hangState(1))).toBe(58.15616546638823);
+    expect(runnerRigValue(hangState(1))).toBe(63.455793935807876);
     clearHandCaches();
     // the one hosted Mayfly's own played worth (a difference of two rig values: under zone odds both moved by the same
     // amount, so it is the same to 1e-12, its last bits a float's)

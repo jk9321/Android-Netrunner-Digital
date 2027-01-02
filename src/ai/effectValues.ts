@@ -572,7 +572,9 @@ export function accessWorth(state: GameState, zone: 'hq' | 'rd' | 'any', viewer:
   }
   const { odds, points } = agendaOdds(state, viewer);
   const at = zone === 'any' ? odds : zone === 'hq' ? hqAgendaOdds(state, zoneAgendaOdds(state).hq) : rdAgendaOddsKnown(state, zoneAgendaOdds(state).rd);
-  return at * pointGain(progress(state, 'runner'), points);
+  const gain = pointGain(progress(state, 'runner'), points);
+  // What the steal denies the Corp is the Runner's price alone, at a central's share: every server a card names here is one
+  return at * (viewer === 'runner' ? gain + serverDeny(state, 'hq') * pointGain(progress(state, 'corp'), points) : gain);
 }
 
 /**
@@ -874,3 +876,12 @@ function placedOneWorth(state: GameState, card: CardInstance): number {
 /** Petty Cash comes back from Archives for its 5 credits and the click back: worth its net 2 credits again, a turn later. */
 export const pettyCashReplay = (): number => 2 * P(K.payoutWait);
 
+/**
+ * Whether costs can be paid with the credits on an installed Runner card: by its script's own flags, now or once they refill, or
+ * in the run its entry says they fund (`run`'s bonusCredits, 0 once they are spent: Debbie "Downtown" Moreira). Credits that
+ * are only taken (Daily Casts) pay nothing.
+ */
+export const hostedCreditsPay = (state: GameState, card: CardInstance): boolean => {
+  const script = getCardScript(card.cardCode);
+  return !!(script?.paysFor || script?.paysDuringRuns || CARDS[card.cardCode]?.run?.(state)?.bonusCredits);
+};

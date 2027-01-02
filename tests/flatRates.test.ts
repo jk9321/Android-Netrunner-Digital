@@ -32,7 +32,9 @@ describe('the last flat rates from the model (Jeff, 2026-10-28; plan.flatRates)'
     s.runner.score = 5;
     expect(accessWorth(s, 'any')).toBeGreaterThan(early);
     const { odds, points } = agendaOdds(s);
-    expect(accessWorth(s, 'any')).toBeCloseTo(odds * pointGain(5, points));
+    // The Corp's view: the Runner's points alone. The Runner's adds what the steal denies (tests/accessWorthDeny.test.ts)
+    expect(accessWorth(s, 'any', 'corp')).toBeCloseTo(agendaOdds(s, 'corp').odds * pointGain(5, agendaOdds(s, 'corp').points));
+    expect(accessWorth(s, 'any')).toBeGreaterThan(odds * pointGain(5, points));
     expect(pointGain(5, 1.5)).toBeCloseTo(15 + 0.5 * 15);
     expect(pointGain(0, 2)).toBe(pointValue(2));
   });

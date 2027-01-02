@@ -3,9 +3,8 @@ import { hiddenFromRunner } from '../../core/engine/helpers';
 import { isBioroid } from '../../core/engine/ice';
 import { installedCorpCards } from '../../core/scripts/cardHelpers';
 import { cardRate, perTurn, turnsLeft } from '../valueModel';
-import { accessWorth, centralSuccess, pace, sabotageWorth } from '../effectValues';
+import { accessWorth, centralSuccess, hostedCreditsPay, pace, sabotageWorth } from '../effectValues';
 import { installedRunnerCards } from '../../core/engine/damage';
-import { counters } from '../../core/engine/cardEffects';
 import { damageAfterClock, damageEachTurn, damageWorth, handSlotGain, isOpenScoreHit } from '../damageClock';
 import { keptCountersWorth } from '../placedCounters';
 import { type RunOptions } from '../runs';
@@ -73,6 +72,9 @@ function icePassedAtSuccess(state: GameState, serverId: string): number {
   return run.icePassed + Math.min(ice, at);
 }
 
+/** The Twinning's counters a turn: 1 with an installed card to spend credits from ("the first time each turn you spend credits from an installed card"). */
+const twinningPlaces = (state: GameState): number => +installedRunnerCards(state).some(c => hostedCreditsPay(state, c));
+
 export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // ---- Runner ----
   // Esâ Afontov: Eco-Insurrectionist (the first core damage each turn: a card and sabotage 2, its prompt the generic chain's)
@@ -126,17 +128,17 @@ export const MIDNIGHT_SUN: Record<string, CardAI> = {
   // access on an HQ or R&D breach
   '33010': {
     takesFromRd: true,
-    // A counter a turn while an installed card holds credits to spend; up to 2 spent on each HQ or R&D breach, read as at
-    // most one such breach a turn
+    // Up to 2 spent on each HQ or R&D breach, read as at most one such breach a turn
     breachAccess: {
       servers: ['hq', 'rd'],
       counter: 'power',
       most: 2,
-      stock: { placed: state => (installedRunnerCards(state).some(c => counters(c, 'credit') > 0) ? 1 : 0), breaches: state => Math.min(1, pace().runs * centralSuccess(state)) },
+      stock: { placed: twinningPlaces, breaches: state => Math.min(1, pace().runs * centralSuccess(state)) },
     },
     synergy: { gives: { rd: 1, hq: 0.5 }, wants: { econ: 0.5 } },
     value: { rig: 1.5 },
-    runner: state => perTurn(state, 0.4 * accessWorth(state, 'any'), 'runner'),
+    // .4 accesses a turn with such a card out, as made in play; without one it gets no counter
+    runner: state => perTurn(state, 0.4 * twinningPlaces(state) * accessWorth(state, 'any'), 'runner'),
     counters: { power: state => accessWorth(state, 'any') }, // One spent: an HQ or R&D access (a held one: counterSteps' stock step)
   },
   // Nyusha "Sable" Sintashta: Symphonic Prodigy (a click the first successful run on the mark each turn)

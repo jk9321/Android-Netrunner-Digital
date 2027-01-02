@@ -298,6 +298,7 @@ describe("the golden boards (leg 1c)", () => {
   // (42 entries over readers and twins, rez and pass both ways); no other reader moves
   // The Runner's decision frame stands on its own view (runner/core.ts): the Corp's average draw (subroutineCosts.ts corpDrawRate) is read
   // on the dealt R&D, not the real one: Botulus's install score on its two grip boards 16.2468 -> 16.0468, the order unchanged
+  // An extra access counts what its steal denies the Corp (effectValues.ts accessWorth): 96 scores and 4 costs move, no order does
   // Damage "when your turn begins" out of the Runner's own turn (cards/answers.ts turnStartDamage; the core deck's Clearinghouse):
   // rankMainActions' scores on 9 boards (18 entries with the twins); Chain Reaction's board reads as its twin. One top pick:
   // Window of Opportunity steps behind Mayfly's install, its scores in the same order, as the click order (bestClick.ts) reads

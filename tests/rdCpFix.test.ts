@@ -54,7 +54,7 @@ describe('R-239: a free card-begun run that buys nothing is not offered', () => 
     // pace: 0.07; the played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): 0.20; R-476 (the pool's
     // odds for HQ and R&D, hiddenPool.ts zoneAgendaOdds; HQ's one card is in truth no agenda): 0.83; the Runner's own run
     // averages (effectValues.ts RUNNER_PACE): 0.81
-    expect(ranked[0].score).toBeCloseTo(0.8090, 3);
+    expect(ranked[0].score).toBeCloseTo(0.7851, 3);
     // The full grip (R-D Part 5): Hannah's run stays cut, and Clean Getaway is the pick, above 0
     const full = rank(structuredClone(board.state));
     expect(full.find(r => same(r.action, hannah))?.score).toBe(-Infinity);
@@ -64,7 +64,7 @@ describe('R-239: a free card-begun run that buys nothing is not offered', () => 
     // learned round 2 (triage V): -0.04; zone odds: -0.38; re-counted run pace: -0.84; the played cards weighing in the HQ
     // count (hiddenPool.ts PLAYED_CARDS_WEIGHT): -0.71; R-476 (the pool's odds for HQ and R&D): -0.08; R-472 (every unseen
     // Archives card at the open Archives share): 0.06; the Runner's own run averages: 0.04
-    expect(full[0].score).toBeCloseTo(0.0434, 3);
+    expect(full[0].score).toBeCloseTo(0.0195, 3);
   });
 
   // The rezzed Regolith is worth what it still pays the Corp at the wait (corpCardWorth reads payoutWorth): three takes
@@ -227,7 +227,7 @@ describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
     expect(l.reaches).toBe(false);
     expect(steps(l)).toEqual(['bypass', 'break', 'corp']);
     expect(letGo(l)).toBe(false);
-    expect(l.worth).toBeCloseTo(0.0842, 3);
+    expect(l.worth).toBeCloseTo(0.0132, 3);
     expect(answer(f)).toBe('yes');
   }, 300_000);
 

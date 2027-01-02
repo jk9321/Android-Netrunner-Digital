@@ -83,7 +83,7 @@ describe("R-C2 Part 2a: a run row on the board's scale", () => {
       // pace: 4.89; the played cards weighing in the HQ count (hiddenPool.ts PLAYED_CARDS_WEIGHT): 2.02;
       // R-476, the pool's odds for HQ (hiddenPool.ts zoneAgendaOdds): -0.27; the Botulus in the stack at what it takes off
       // its host's ice (iceValues.ts trojanRelief), so the average card is worth less: -0.62
-      expect(want).toBeCloseTo(-0.621, 2);
+      expect(want).toBeCloseTo(-0.7784, 2);
       // Not one click on the board (the rev 0 reading, +1.141 on the red team's tree)
       expect(want).toBeLessThan(
         r.worth + r.clicks + evaluate(less(s, 1), "runner") - before - 1,
