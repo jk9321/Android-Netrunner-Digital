@@ -208,7 +208,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
   - 40 more raw `CLICK` reads in src/ai outside cards/ and 36 in cards/ (the tag clear `CLICK + 2` …) [names `damageWorth`]
 - **Not a copy:** `K.agendaClick` is V16 (a different quantity: what an advancing click could have built).
 - **Readers:** `clickPrice` (`src/ai/evaluate.ts:1018`), `clickPrice` (`src/ai/subroutineCosts.ts:712`).
-- **Seam, tracker R-147 (R-C1 W2 bar 9, the Runner rework ruling 2026-11-30 00:14Z;**) [at `onBoard` (`src/ai/runnerAI.ts:317`), `runRow` (`src/ai/runner/read.ts:109`)]
+- **Seam, tracker R-147 (R-C1 W2 bar 9, the Runner rework ruling 2026-11-30 00:14Z;**) [at `onBoard` (`src/ai/runnerAI.ts:317`), `runRow` (`src/ai/runner/read.ts:110`)]
 - **Walk-scale exceptions, tracker R-189 (R-C2 Part 2a), CLOSED by R-D 2c c2 (R-190/R-189):** the … [at `paidBoard` (`src/ai/runnerAI.ts:47`)]
 - **Run-begin trash (Knickknack O'Brian), one owner (R-C1 W2, the Runner rework ruling 2026-11-30 …**) [at `holdRunLine` (`src/ai/runner/inRun.ts:144`), `walkPromptStep` (`src/ai/runner/inRun.ts:156`), `beginCard` (`src/ai/runner/walkView.ts:209`), `derezToCome` (`src/ai/runner/runLine.ts:320`)]
 - **Shred's first end (R-180, R-D 3a c5), a walk fact, priced 0 (c5a):** "The first time the Corp … [at `firstEndUnless` (`src/ai/cards/elevation.ts:163`), `ended` (`src/ai/walk/traversal.ts:1396`)]
@@ -334,7 +334,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 
 ### V13. A game end
 - **Owner:** the rows "Price of a game end" (Corp) and "A game end" (Runner) above: `flatlineWorth` … [at `flatlineWorth` (`src/ai/valueModel.ts:294`), `sampledEndWorth` (`src/ai/valueModel.ts:393`), `sampleWinner` (`src/ai/valueModel.ts:380`), `stealWins` (`src/ai/valueModel.ts:302`), `stealWinWorth` (`src/ai/valueModel.ts:360`)]
-- **The sure-win rule (R-D 2b item 6):** a breach's win chance comes back through `serverValueWin` … [at `runOutcome` (`src/ai/runner/read.ts:184`)]
+- **The sure-win rule (R-D 2b item 6):** a breach's win chance comes back through `serverValueWin` … [at `runOutcome` (`src/ai/runner/read.ts:185`)]
 - **Copies:** `evaluate`'s +-1000 (`src/ai/evaluate.ts:947`) for a certain end on a line (not comparable: a sentinel that sorts a won line above every other, not a price). The dead flat `FLATLINE` was deleted in V-B B6.
 - **Readers:** `flatlineWorth` (`src/ai/damageClock.ts:101`), `stealWorth` (`src/ai/accessPrices.ts:70`), `flatlineWorth` … [at `flatlineWorth` (`src/ai/damageClock.ts:114`), `flatlineWorth` (`src/ai/evaluate.ts:844`), `sampledEndWorth` (`src/ai/runnerReply.ts:583`), `stealWinWorth` (`src/ai/accessPrices.ts:71`), `stealWins` (`src/ai/accessPrices.ts:465`), `stealWinWorth` (`src/ai/corp/pools.ts:178`), `stealSet` (`src/ai/corp/pools.ts:231`), `stealWins` (`src/ai/corp/pools.ts:245`); names `serverWorth`]
 
@@ -347,7 +347,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Copies:** the flat (`runnerCardValue flat`, the no-formula and loop path). [names `payoutWorth`, `payoutSlide`]
 - **Readers:** `runnerCardValue` (`src/ai/evaluate.ts:445`) (the rig), `runnerCardValue` (`src/ai/handValues.ts:109`) (in the grip).
 - **Copies of the loss of a rig card (R-C2 Part 1 review R1, named in Part 2a; doc only):** two sites … [at `addRigCard` (`src/ai/evaluate.ts:416`), `lostCards` (`src/ai/runner/walkWorth.ts:507`), `rigHostsOf` (`src/ai/walk/hosts.ts:11`); names `runnerCardValue`]
-- **The walk's take at a coarser grain (F199 option 3c, a declared approximation, always on since its …**) [at `corpTakes` (`src/ai/walk/traversal.ts:2025`), `grainKeep` (`src/ai/walk/traversal.ts:2051`); names `playedWorth`]
+- **The walk's take at a coarser grain (F199 option 3c, a declared approximation, always on since its …**) [at `corpTakes` (`src/ai/walk/traversal.ts:2027`), `grainKeep` (`src/ai/walk/traversal.ts:2053`); names `playedWorth`]
 - **The rig card's term (ai-tag-loss-bp):** `addRigCard` (`src/ai/evaluate.ts`) is `runnerRigValue`'s … [names `tagLoss`]
 
 ### V16 to V20 (rows a red-team ruling split off: a different quantity, each single today)
@@ -477,7 +477,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 25 |
 | other copy lines, by kind (not counted) | gone 9, reader 7, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 2 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 36504 |
+| lines of src/ai | 36519 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 0, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->
