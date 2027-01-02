@@ -23,6 +23,7 @@ import { pendingAbilitySources } from '../../core/engine/triggers';
 import { RunFlag, runFlagOf } from '../../core/engine/flags';
 import type { RunOptions } from '../runs';
 import { runFire } from '../accessPrices';
+import { runOnce } from '../boards';
 import { frameChecks, pricing } from '../pricing';
 import { Traversal, WALK_BUDGET, WalkBudget, walkWork, workMark, type WalkGrain } from '../walk/traversal';
 import type { BoardMark, LineStep, Reading, WalkPlan, WalkState, WalkStopper } from '../walk/traversal';
@@ -340,7 +341,15 @@ function grainsKept(): Map<string, WalkGrain> | null {
   return kept;
 }
 
+/** One run question, remembered for the decision (boards.ts runOnce); a caller's own worth is a function, in no key, so it is asked each time. */
 function askRun(state: GameState, server: string, options: RunOptions, opts: LineOptions): Asked {
+  if (opts.worth) return walkRun(state, server, options, opts);
+  const { memory, ...card } = options;
+  const question = `${server}|${JSON.stringify([card, memory ? [...memory] : 0, opts.line === false, opts.budget, opts.lost])}`;
+  return runOnce(state, question, () => `${[...(grainsKept() ?? [])]}`, () => walkRun(state, server, options, opts));
+}
+
+function walkRun(state: GameState, server: string, options: RunOptions, opts: LineOptions): Asked {
   const q = gatherRun(state, server, options);
   if (typeof q === 'string') return { worth: -Infinity, reaches: false, first: null, line: [], end: null, rig: [], plans: {}, refused: q };
   const rig = q.rig.map(c => c.instanceId);

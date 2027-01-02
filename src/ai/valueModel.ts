@@ -743,8 +743,8 @@ const madeIn = new WeakMap<Map<string, unknown>, number>();
 export function clearStateEntries<V>(maps: WeakMap<GameState, Map<string, V>>): void {
   generations.set(maps, (generations.get(maps) ?? 0) + 1);
 }
-/** The asked-state tripwire for a by-position map that is not a stateEntries one (handValues drawMoney's memo): `state`, frozen when askedFreeze is on. */
-export function freezeAsked(state: GameState): GameState {
+/** The asked-state tripwire for a by-position map that is not a stateEntries one (handValues drawMoney's memo), and for an answer several callers are served (boards.ts runOnce): `state`, frozen when askedFreeze is on. */
+export function freezeAsked<T extends object>(state: T): T {
   if (askedFreeze.on) freezeDeep(state);
   return state;
 }

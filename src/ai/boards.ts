@@ -1,7 +1,7 @@
 import { CardInstance, GameAction, GameState, SideCode, executeAction } from '../core';
-import { frameKeys, pricing } from './pricing';
+import { type Anchor, frameChecks, frameKeys, pricing } from './pricing';
 import { freezeAsked } from './valueModel';
-import { THIRDS, WORK_UNIT, evalCalls, servedWork, workNow } from './workMeter';
+import { type MeterWork, THIRDS, WORK_UNIT, chargeMeter, evalCalls, meterMark, meterSince, servedWork, workNow } from './workMeter';
 
 /**
  * The board after
@@ -122,4 +122,80 @@ function auditPrice(kept: number, price: () => number): void {
   priceAudit.hits++;
   if (!Object.is(value, kept)) priceAudit.values++;
   if (!plain) priceAudit.work++;
+}
+
+/**
+ * `after`: the metered work a decision's run questions take before it starts to remember them (runOnce), in decisionWork's
+ * unit: about half a second of them. An ordinary decision ends before it, and writing out the board would cost it more than
+ * its few repeats save. `cap`: the answers a decision keeps; past it a run is asked and not kept. Both bound time and memory
+ * only: no value or metered work depends on them.
+ */
+export const RUNS = { after: 1000, cap: 1024 };
+const ids = (zone: readonly CardInstance[]): string[] => zone.map(c => c.instanceId);
+/**
+ * What a run question reads of a board: priceKey, and two things a price reads none of. The open prompts and what is
+ * parked behind them say where in a run the question is asked (walkView.ts). Which copy lies in the stack and the heap, and
+ * the heap's order: a kept card's fetch names the first copy it finds there (keptInstall.ts reach).
+ */
+const runKey = (state: GameState): string => `${priceKey(state, 'runner')}|${JSON.stringify([state.pendingPrompts, state.whenSettled])}|${ids(state.runner.stack)}|${ids(state.runner.heap)}`;
+
+interface KeptRun {
+  answer: object;
+  work: MeterWork;
+}
+/** A decision's run questions, by its anchor: the work they took (in workNow's thirds), and the kept ones. */
+const decisionRuns = new WeakMap<Anchor, { work: number; kept: Map<string, KeptRun> }>();
+/**
+ * Run questions asked through runOnce, one asked inside another included, so a question that asked others is told apart;
+ * `hits`, those served. Never read by a value.
+ */
+export const runCounts = { asked: 0, hits: 0 };
+
+/**
+ * One run question's answer (`ask`, runner/runLine.ts), remembered by what the board holds for the rest of the decision:
+ * the same run is asked again on boards that differ in nothing it reads. `question`: the server and the options. `marks`:
+ * what earlier questions of the decision left for later ones (the walk's grains); it is in the key, and an answer that
+ * changed it is not kept, so a hit leaves it as the run itself would.
+ * The work meter reads the same with or without it: a hit counts the work the answer cost, and an answer whose work can
+ * differ on the next board is not kept, as in priceOnce: one that priced a board, was served an answer that had walked, or
+ * asked another run (a stopper's denial is priced once a decision, stopperDenial.ts). With the frame checks on, a hit is
+ * asked again and its answer and work must be the kept ones. An answer is served to several callers, so none may write to
+ * it (frozen in the tests, freezeAsked).
+ */
+export function runOnce<T extends object>(state: GameState, question: string, marks: () => string, ask: () => T): T {
+  const { anchor } = pricing();
+  const nth = ++runCounts.asked;
+  if (!anchor) return ask();
+  let runs = decisionRuns.get(anchor);
+  if (!runs) decisionRuns.set(anchor, (runs = { work: 0, kept: new Map() }));
+  const { kept } = runs;
+  const before = marks();
+  const key = () => `${question}|${before}|${runKey(state)}`;
+  const looked = kept.size ? key() : undefined;
+  const hit = looked === undefined ? undefined : kept.get(looked);
+  if (hit) {
+    runCounts.hits++;
+    if (frameChecks.on) checkRun(hit, ask);
+    else chargeMeter(hit.work);
+    return hit.answer as T;
+  }
+  const from = meterMark();
+  const start = workNow();
+  const served = servedWork.n;
+  const answer = ask();
+  const work = meterSince(from);
+  runs.work += workNow() - start;
+  if (runs.work < RUNS.after * THIRDS) return answer;
+  if (work.evals === 0 && servedWork.n === served && runCounts.asked === nth && kept.size < RUNS.cap && marks() === before) kept.set(looked ?? key(), { answer: freezeAsked(answer), work });
+  return answer;
+}
+
+/** frameChecks: a served run asked again on the asking board. */
+function checkRun(hit: KeptRun, ask: () => object): void {
+  const from = meterMark();
+  const text = (x: object) => JSON.stringify(x, (_, v: unknown) => (typeof v === 'number' ? String(v) : v));
+  const again = text(ask());
+  if (again !== text(hit.answer)) throw new Error(`a kept run differs from the run asked again: ${text(hit.answer)} ${again}`);
+  const work = meterSince(from);
+  if (text(work) !== text(hit.work)) throw new Error(`a kept run's work differs from the run asked again: ${text(hit.work)} ${text(work)}`);
 }
