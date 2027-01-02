@@ -129,7 +129,7 @@ const STATE_CACHES: Record<string, 'stateEntries' | string> = {
   'evaluate:tagDamageDecks': "not tripwired: keyed by the Corp's state object, whether its live cards hold a damage-clock tag use (a deck fact, no value)",
   'promptChain:runAfters': 'not tripwired: the one-step boards the run term simulated, per answer (outside F3)',
   'promptOutcome:rootRdIds': "not tripwired: the R&D cards the Corp knows the place of, per board (F117 D1 (ii); read from the board's rdKnownToCorp only)",
-  'stopperDenial:byRoot': "not tripwired: a stopper's denial per decision root (its anchor), keyed by the frame, the stopper, its counters and the board read (fingerprint): no entry hangs on the board it prices",
+  'stopperDenial:byRoot': "not tripwired: a stopper's denial per decision root (its anchor), keyed by the frame, the stopper, its counters and the tags of the board priced, read on the root: no entry hangs on the board it prices",
   'promptOutcome:facesShown': "not tripwired: the cards a prompt board's active prompt shows by face (F117 D1 (i); core/view.ts's face rule, read once per prompt state)",
   'cards/systemGateway:rootRd': "not tripwired: the decision root's R&D, carried to its look-aheads (not a value)",
   'runner/prompt:shownByState': "freezeAsked: the cards the engine's view shows the Runner in its prompt, per board (B3; tripwired since B4a, brief rev 1d)",

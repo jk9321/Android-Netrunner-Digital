@@ -77,7 +77,14 @@ describe('R-544: the deciding Runner takes the steal that wins the game more ser
     const fresh = () => read<GameState>(f);
     const [r, c] = [runner(fresh()), corp(fresh())];
     expect(r).toBeGreaterThan(c);
-    expect(c).toBe(at(0, () => runner(fresh())));
+    // The table is the whole difference but for its Anoetic Void in R&D, whose trash only the Runner's own decisions read
+    // as the runs it denies (stopperDenial.ts): compared with that Void gone
+    const noVoid = () => {
+      const s = fresh();
+      s.corp.servers.rd.root = [];
+      return s;
+    };
+    expect(corp(noVoid())).toBe(at(0, () => runner(noVoid())));
     const [a, b] = [fresh(), fresh()];
     expect([runner(a), corp(a)]).toEqual([r, c]);
     expect([corp(b), runner(b)]).toEqual([c, r]);

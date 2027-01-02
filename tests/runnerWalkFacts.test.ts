@@ -280,6 +280,7 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // 1 of 127 moves (asset-cover-r39-t6 remote-1 3.12 -> 1.78)
   // Botulus priced once, by its host's ice (iceValues.ts standingCost, trojanRelief): re-recorded, 11 of 127 move by at
   // most 3.7%, on the two boards whose Runner plays it (asset-cover-r39-t6, bug-report-4-turn13)
+  // A rezzed stopper's trash at the runs it denies (stopperDenial.ts): re-recorded, 1 of 127 moves (bug-report-4-turn13 R&D, its Anoetic Void, 8.75 -> 8.60)
   it("serverValue with no purse gives today's answer exactly (the Corp side's condition; values recorded at beta e1efe7e, re-recorded at part 7)", () => {
     const golden: Record<string, Record<string, number>> = JSON.parse(readFileSync(new URL('./fixtures/w2/server-value-golden.json', import.meta.url), 'utf8'));
     expect(Object.keys(golden).length).toBeGreaterThan(20);

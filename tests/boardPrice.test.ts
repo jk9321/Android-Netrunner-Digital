@@ -170,7 +170,7 @@ describe('the work cap with remembered prices', () => {
 
   it('cuts at the same place: the same pick and the same work, uncapped and at the real cap, which stops this board', () => {
     const s = read('rdF199/leo-1142-t13.json');
-    // Uncapped it meters 10,720, past the real cap (8,000)
+    // Uncapped it meters 11,484, past the real cap (8,000)
     const metered = [Infinity, saved].map(cap => {
       PLANNER.workCap.runner = cap;
       const again = decision(s, true), served = decision(s, false);

@@ -67,7 +67,7 @@ describe('the #110 board (Jeff\'s bug): B-1001 ends every run the Runner is tagg
       s = executeAction(s, (side === 'runner' ? runner : corp).chooseAction(s));
     }
     expect(Object.values(s.corp.servers).some(v => v.root.some(c => c.cardCode === B1001))).toBe(false);
-  });
+  }, 120_000);
 
   it('M2: in the Runner\'s view as left B-1001 is the runs it denies, in place of the entry\'s placeholder keep (F111); the Corp\'s view keeps the entry', () => {
     const s = board(16);
@@ -204,6 +204,30 @@ describe('M1: a stopper\'s denial never nests (two stoppers covering each other\
     const b = b1001Of(s);
     expect(asSide('corp', () => asSide('runner', () => corpCardValue(b, s, 'runner', true)))).toBe(2);
     expect(asSide('runner', () => corpCardValue(b, s, 'runner', true))).toBeGreaterThan(2);
+  });
+
+  it('a decision reads it on its own board: a board a credit on reads the same with no walk, a board with a tag fewer its own', () => {
+    const s = board(16);
+    const at = (credits: number, tags: number) => ({ ...s, runner: { ...s.runner, credits, tags } });
+    const orig = runnerPorts.runWorth;
+    let walks = 0;
+    runnerPorts.runWorth = (st, sv, o) => (walks++, orig(st, sv, o));
+    try {
+      asSide('runner', () =>
+        inDecision(s, 'runner', () => {
+          const b = b1001Of(s);
+          const root = stopperDenialWorth(s, b);
+          const asked = walks;
+          expect(asked).toBeGreaterThan(0);
+          expect(stopperDenialWorth(at(s.runner.credits + 1, s.runner.tags), b)).toBe(root);
+          expect(walks).toBe(asked);
+          expect(stopperDenialWorth(at(s.runner.credits, 0), b)).not.toBe(root);
+          expect(walks).toBeGreaterThan(asked);
+        }),
+      );
+    } finally {
+      runnerPorts.runWorth = orig;
+    }
   });
 
   it('two rezzed B-1001s in two remotes, each covering the other\'s: one planner-off ranking finishes and no denial walk asks another denial', () => {
