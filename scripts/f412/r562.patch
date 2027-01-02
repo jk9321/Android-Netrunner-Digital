@@ -1,0 +1,312 @@
+diff --git a/src/ai/breachWorth.ts b/src/ai/breachWorth.ts
+index c3e843d..7fa5879 100644
+--- a/src/ai/breachWorth.ts
++++ b/src/ai/breachWorth.ts
+@@ -1,12 +1,12 @@
+ import { CardInstance, GameState, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getLegalActions } from '../core';
+ import type { PromptChoice } from '../core/types/prompts';
+ import { STEAL_COST_STEP, cardBreachAccesses, mayAccess, stealCost } from '../core/engine/actions/run';
+-import { certainInArchives, hiddenFromRunner, isAdvanceable } from '../core/engine/helpers';
++import { WINNING_SCORE, certainInArchives, hiddenFromRunner, isAdvanceable } from '../core/engine/helpers';
+ import { firstsThisTurn } from '../core/engine/triggers';
+ import { archivesAgendaShare, hqMix, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
+ import { accessDamage, agendaOdds, placedBeforeAccess, stealDamage } from './effectValues';
+ import { damageWorth, isOpenScoreHit } from './damageClock';
+-import { stealWins } from './valueModel';
++import { memo, progress, stealWins } from './valueModel';
+ import { P, plan } from './pricing';
+ import { arrangeInsteadOf, stolenPointsOf } from './cards';
+ import type { AccessToll, PromptAsk } from './cards/types';
+@@ -15,7 +15,7 @@ import { runnerPorts } from './runnerPorts';
+ import { K } from './params';
+ import { runFactsOf, tagCost } from './subroutineCosts';
+ import { bestBreakPlan } from './breakPlans';
+-import { accessTrap, eachRdPlace, isAgendaCode, isTrap, remoteAgendaOdds, rootDeny, rootTrapShare, sureHqTraps, unseenTraps } from './serverOdds';
++import { accessTrap, eachRdPlace, isAgendaCode, isTrap, remoteAgendaOdds, rootTrapShare, sureHqTraps, unseenTraps } from './serverOdds';
+ import { abilityBreachCost, accessSteal, accessTag, accessTrash, arrangeLineWorth, breachAccesses, breachedServer, type BreachPurse, canPaySteal, fire, freshStealTolls, hurtPrice, knownWins, rdWin, serverDeny, spendOn, spentBoard, type StealAt, stealHit, stealSaves, stealSet, stealTax, stealWorth, tollCards, tollDamage, trapCost, trapHit, trashNet, UNSEEN_AGENDA, unseenAgendas, unseenSteal, useTolls } from './accessPrices';
+ import type { OffClock, RunnerMemory } from './runs';
+ 
+@@ -341,7 +341,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number,
+       // holds only an upgrade (runnerRootKinds; a trap is an asset, isTrap)
+       const trapShare = rootTrapShare(state, card, agenda);
+       if (!noSteal) miss *= 1 - Math.min(1, agenda * fw);
+-      const steal = noSteal ? 0 : unseenSteal(state, serverId, rootDeny(card), purse, grip, { tolled: rootTolled, card });
++      const steal = noSteal ? 0 : unseenSteal(state, serverId, serverDeny(state, serverId), purse, grip, { tolled: rootTolled, card });
+       value += agenda * steal - trapShare * trapHit(state, card.advancementCounters, grip, purse, placed) + (noSteal ? 0 : 1 - agenda - trapShare);
+     } else {
+       // A rezzed card that hurts on access (Angelique Garza Correa: 2 meat if the Corp pays 2) costs
+@@ -382,6 +382,16 @@ export function serverValueWin(state: GameState, serverId: string, extraAccesses
+   const value = priceServer(state, serverId, extraAccesses, memory, rest, grip, out);
+   return { value, ...out };
+ }
++/**
++ * The chance a breach of this server steals agendas worth `points` or more: serverValueWin's chance to win the game on
++ * the same board with the Runner that many points short of it, so every access, mark and steal cost is the breach's own.
++ */
++export function stealChance(state: GameState, serverId: string, points: number): number {
++  return memo(state, `stealChance:${serverId}:${points}`, () => {
++    const score = state.runner.score + WINNING_SCORE - points - progress(state, 'runner');
++    return serverValueWin({ ...state, runner: { ...state.runner, score } }, serverId, 0, undefined, breachRest(state)).win;
++  });
++}
+ /**
+  * serverValueWin with `offered` more accesses the Runner may take as the breach begins ("Pretty" Mary's; rules 7.3.5b): the
+  * better of the breach with them and without, so they are worth max(0, their worth), as freeExtraAccess answers the prompt.
+diff --git a/src/ai/damageClock.ts b/src/ai/damageClock.ts
+index 68064ea..d8d9b38 100644
+--- a/src/ai/damageClock.ts
++++ b/src/ai/damageClock.ts
+@@ -10,7 +10,8 @@ import { cardRate, flatlineWorth, logValue, memo, sideCards, stateEntries, clear
+ import { handValue } from './evaluate';
+ import { requirementAt } from './serverOdds';
+ import { nextHandCounts, scorable, scoreOdds } from './scoreChance';
+-import { P, pricing } from './pricing';
++import { P, pricing, withPricing } from './pricing';
++import { runnerPorts } from './runnerPorts';
+ import { K } from './params';
+ 
+ /**
+@@ -185,7 +186,7 @@ export const clearDamageThreats = (): void => {
+ };
+ 
+ /** The part of a by-position key threatReach reads from the decision's root and not from the board (ownStealOpen). */
+-const stealKey = (state: GameState): string => (state.activePlayer === 'runner' && !ownStealOpen(state) ? ':shut' : '');
++const stealKey = (state: GameState): string => (state.activePlayer !== 'runner' ? '' : !ownStealOpen(state) ? ':shut' : pricing().ownSteal === null ? '' : `:own${pricing().ownSteal}`);
+ 
+ /** One hit of the damage clock: its damage, and what the Runner can pay to stop it (CardAI unlessPays), if anything. */
+ export interface Hit {
+@@ -432,7 +433,43 @@ export const isOpenScoreHit = (state: GameState, card: CardInstance): boolean =>
+ 
+ export function flatlineOdds(state: GameState, grip: number, corpTurn = false, at: ClockAt = {}): number { // Owner, with flatlineWorth, of the Runner's standing flatline exposure (registry V18)
+   const key = `flatline:${grip}:${corpTurn}:${at.credits ?? ''}:${at.certain ?? ''}:${tagKey(state, at.tags)}${ownKey(state, at.ownHand)}${stealKey(state)}`;
+-  return memo(state, key, () => workFlatline(state, grip, corpTurn, at));
++  const steals = stealCases(state);
++  if (!steals) return memo(state, key, () => workFlatline(state, grip, corpTurn, at));
++  return memo(state, `${key}:${steals.map(s => `${s.points}x${s.chance}`).join()}`, () => {
++    const taken = (ownSteal: number) => withPricing({ ownSteal }, () => flatlineOdds(state, grip, corpTurn, at));
++    const none = taken(0);
++    let odds = none, before = none;
++    for (const { points, chance } of steals) {
++      const now = taken(points);
++      odds += chance * (now - before);
++      before = now;
++    }
++    return odds;
++  });
++}
++
++/** Whether a Corp card still live deals damage on its own turn only from a threat level up (its entry reads threatReach). */
++const threatHits = (state: GameState): boolean =>
++  memo(state, 'threatHits', () => liveCorpCards(state).some(c => typeof CARDS[c.cardCode]?.corpTurnDamage === 'function' && cardSynergy(cardDef(c)).when?.includes('threat')));
++
++/**
++ * The Runner's own steal this turn, by the points it takes (ascending, each with the chance of that many or more), where
++ * the clock has to weigh one (threatReach counts it as sure otherwise): the chance the breach's owner gives it on the
++ * decision's root (breachWorth.ts stealChance), over the servers of the run under way at the root and of the successful
++ * runs the line added. None added: the run that steals carries its own danger, so the chance is 0. Undefined where no
++ * such steal counts, no live card reads the threat, a case is being read, or the board has no root to read the run on.
++ */
++function stealCases(state: GameState): { points: number; chance: number }[] | undefined {
++  const { ownSteal, anchor } = pricing();
++  const root = anchor?.root;
++  if (ownSteal !== null || !root || state.activePlayer !== 'runner' || !ownStealOpen(state) || !threatHits(state)) return undefined;
++  const sameTurn = root.activePlayer === 'runner' && root.turnNumber === state.turnNumber;
++  const landed = (s: GameState) => s.runsThisTurn.filter(r => r.successful).map(r => r.server);
++  const added = landed(state).slice(sameTurn ? landed(root).length : 0);
++  const servers = [...new Set([...(root.activeRun ? [root.activeRun.server] : []), ...(state.activeRun ? [state.activeRun.server] : []), ...added])];
++  const from = sameTurn ? root : memo(root, 'rootBeforeRuns', () => ({ ...root, runsThisTurn: [] }));
++  const points = [...new Set(liveCorpCards(state).map(c => cardDef(c)).filter(d => d.type_code === 'agenda').map(d => d.agenda_points ?? 0))].filter(n => n > 0).sort((a, b) => a - b);
++  return points.map(n => ({ points: n, chance: 1 - servers.reduce((miss, id) => miss * (1 - withPricing({ ownSteal: 0 }, () => runnerPorts.stealChance(from, id, n))), 1) }));
+ }
+ 
+ function workFlatline(state: GameState, grip: number, corpTurn: boolean, at: ClockAt): number {
+@@ -790,18 +827,23 @@ function ownStealOpen(state: GameState): boolean {
+   return landed(state) > (root.activePlayer === 'runner' && root.turnNumber === state.turnNumber ? landed(root) : 0);
+ }
+ 
++/** The Corp's cards not yet scored, stolen or trashed faceup. */
++function liveCorpCards(state: GameState): CardInstance[] {
++  const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
++  return sideCards(state, 'corp').filter(c => !gone.has(c.instanceId));
++}
++
+ /**
+  * The most the threat level (1.17.1a) can be when the Corp's next turn plays a threat card, from public cards and the
+  * Corp's decklist (RULE-HIDDEN-INFO): the threat now; the Corp scoring first (free in its paid-ability windows, 5.6.1b,
+  * 5.6.2a) an installed card it can advance to an agenda's requirement with all but one of its next-turn clicks, worth
+  * the most such an agenda is; and, on the Runner's turn, its own steal this turn of the deck's biggest agenda still live,
+- * while one can still come or may be missing from the board (ownStealOpen). An upper bound on purpose: the score, and the
++ * (or of the points flatlineOdds is weighing: pricing ownSteal), while one can still come or may be missing from the board (ownStealOpen). An upper bound on purpose: the score, and the
+  * steal of a run the line added, are not on the boards the Runner prices (the walk's, runOutcome's).
+  */
+ export function threatReach(state: GameState): number {
+   const now = threatLevel(state);
+-  const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
+-  const agendas = sideCards(state, 'corp').filter(c => !gone.has(c.instanceId) && cardDef(c).type_code === 'agenda').map(c => cardDef(c));
++  const agendas = liveCorpCards(state).map(c => cardDef(c)).filter(d => d.type_code === 'agenda');
+   if (agendas.length === 0) return now;
+   let reach = now;
+   const advance = Math.max(0, nextClicks(state) - 1);
+@@ -815,7 +857,7 @@ export function threatReach(state: GameState): number {
+       reach = Math.max(reach, state.corp.score + points);
+     }
+   }
+-  if (ownStealOpen(state)) reach = Math.max(reach, state.runner.score + Math.max(0, ...agendas.map(a => a.agenda_points ?? 0)));
++  if (ownStealOpen(state)) reach = Math.max(reach, state.runner.score + (pricing().ownSteal ?? Math.max(0, ...agendas.map(a => a.agenda_points ?? 0))));
+   return reach;
+ }
+ 
+diff --git a/src/ai/hiddenPool.ts b/src/ai/hiddenPool.ts
+index b937c53..e755c96 100644
+--- a/src/ai/hiddenPool.ts
++++ b/src/ai/hiddenPool.ts
+@@ -229,6 +229,13 @@ export const ICED_REMOTE_AGENDA_FACTOR = 1.6;
+ /** The fewest pieces of ice in front of a remote whose facedown cards read ICED_REMOTE_AGENDA_FACTOR. */
+ export const ICED_REMOTE_MIN_ICE = 2;
+ 
++/**
++ * A root card installed before the Corp's last turn: it has sat a whole Corp turn. Over 3,999 self-play games such a card
++ * behind two or more ice is an agenda .12 to .2 of the time against a pool share of .27, and Jeff's are no oftener than
++ * the pool's share.
++ */
++const hasSat = (state: GameState, card: CardInstance): boolean => card.installedTurn !== undefined && parseInt(card.installedTurn) < state.turnNumber;
++
+ /** A card in the root of a remote with no ice in front of it. */
+ export const inBareRemote = (state: GameState, card: CardInstance): boolean =>
+   Object.values(state.corp.servers).some(s => s.isRemote && s.ice.length === 0 && s.root.some(c => c.instanceId === card.instanceId));
+@@ -291,7 +298,7 @@ export function rootCounts(state: GameState, p: HiddenPool): RootCounts {
+  * advanced card at its advanced share (rootCounts: the agendas over the advanceable assets and upgrades, rule 1.18.3, in
+  * both views); an unadvanced one at rootAgendaOdds, times
+  * BARE_REMOTE_AGENDA_SHARE in a remote with no ice and ICED_REMOTE_AGENDA_FACTOR behind ICED_REMOTE_MIN_ICE or more ice
+- * (capped at 1). The views:
++ * (capped at 1) unless it has sat a whole Corp turn (hasSat). The views:
+  * - 'belief' (where the agendas are: boardNeed, rootCardAccess, the Runner's dealt view; rootAgendaBelief);
+  * - 'check' (the price of checking the card: serverWorth, corpBoardValue's Runner leaf, the Corp's run gate; serverOdds.ts
+  *   remoteAgendaOdds): an unadvanced card in a bare remote keeps the pool's share where `live` (the caller's
+@@ -305,7 +312,7 @@ export function rootAgendaChance(state: GameState, p: HiddenPool, card: CardInst
+   if (inBareRemote(state, card)) return view === 'belief' || !live ? odds * BARE_REMOTE_AGENDA_SHARE : odds;
+   // Not upgrade-only and not bare: a remote with ice (a central root takes only upgrades)
+   const ice = findInstalledCorpCard(state, card.instanceId)?.server.ice.length ?? 0;
+-  return ice >= ICED_REMOTE_MIN_ICE ? Math.min(1, odds * ICED_REMOTE_AGENDA_FACTOR) : odds;
++  return ice >= ICED_REMOTE_MIN_ICE && !hasSat(state, card) ? Math.min(1, odds * ICED_REMOTE_AGENDA_FACTOR) : odds;
+ }
+ 
+ /** Where the Corp's agendas are, for a facedown remote root card: rootAgendaChance's belief view. */
+diff --git a/src/ai/pricing.ts b/src/ai/pricing.ts
+index 131f480..39434b2 100644
+--- a/src/ai/pricing.ts
++++ b/src/ai/pricing.ts
+@@ -110,6 +110,11 @@ export interface Pricing {
+   readonly planning: boolean;
+   /** A steal line is being looked for (runner/stealLine.ts): each set-up play leads to that line's own run. Read by landingTurn.ts alone, no price. */
+   readonly stealSearch: boolean;
++  /**
++   * The points the Runner's own steal this turn is taken to add to the threat (damageClock.ts threatReach), or null: the
++   * most one can add. Set by damageClock.ts flatlineOdds alone, which weighs each case by its chance.
++   */
++  readonly ownSteal: number | null;
+   /** The planner's per-decision seed for its playouts (turnPlanner.ts), or null. */
+   readonly decisionSeed: number | null;
+   /** A breaker is priced by the rig it joins (handValues.ts playedWorth): breakers inside take the rule-based worth. */
+@@ -220,6 +225,7 @@ let current: Pricing = {
+   countingHold: false,
+   planning: false,
+   stealSearch: false,
++  ownSteal: null,
+   decisionSeed: null,
+   pricingBreaker: false,
+   oracleRunning: false,
+@@ -469,6 +475,7 @@ function buildKeys(c: Pricing): FrameKeys {
+     c.countingHold ? 'k' : '',
+     c.planning ? 'c' : '',
+     c.oracleRunning ? 'o' : '',
++    c.ownSteal === null ? '' : `s${c.ownSteal}`,
+   ].join(':');
+   const pricingKey = `${head}:${c.pricingBreaker && !c.averaging ? 'b' : ''}`;
+   const hand = (s: ReadonlySet<string> | null) => (s ? [...s].join(',') : '-');
+diff --git a/src/ai/runner/ports.ts b/src/ai/runner/ports.ts
+index bdfb266..7a51784 100644
+--- a/src/ai/runner/ports.ts
++++ b/src/ai/runner/ports.ts
+@@ -2,10 +2,11 @@ import { registerRunnerPorts } from '../runnerPorts';
+ import { landingAnswers } from '../landingTurn';
+ import { accessPurse, runRest } from './inRun';
+ import { bestServer, runWorth } from './read';
++import { stealChance } from '../breachWorth';
+ 
+ /**
+  * Fills runnerPorts.ts (the seam prompts.ts and the card entries read the Runner's walk readers
+  * through) once as it loads. runnerAI.ts imports it for that alone, so the registration's load-time reads sit outside the
+  * cycle that holds runnerAI.ts (tests/loadOrder.test.ts: that cycle's reads may only shrink).
+  */
+-registerRunnerPorts({ runWorth, bestServer, runRest, accessPurse, landingAnswers });
++registerRunnerPorts({ runWorth, bestServer, runRest, accessPurse, stealChance, landingAnswers });
+diff --git a/src/ai/runnerPorts.ts b/src/ai/runnerPorts.ts
+index f45ae8f..49e18a6 100644
+--- a/src/ai/runnerPorts.ts
++++ b/src/ai/runnerPorts.ts
+@@ -13,6 +13,8 @@ import type { BreachPurse } from './accessPrices';
+  *               on the walk
+  *   accessPurse the live access board's purse, read by the access
+  *               decision (prompts.ts -> breachWorth.ts accessAnswer; runner/walkWorth.ts accessPurse)
++ *   stealChance the chance a breach of a server steals agendas worth `points` or more (breachWorth.ts stealChance), read by
++ *               the damage clock (damageClock.ts flatlineOdds), which the breach's own prices read
+  *   landingAnswers a search's answers that wait for no later turn (landingTurn.ts), read by the generic prompt answer
+  */
+ 
+@@ -23,11 +25,13 @@ export interface RunnerPorts {
+   runRest(state: GameState, memory: RunnerMemory | undefined, lost?: number): number;
+   /** The purse a live access board holds (runner/walkWorth.ts accessPurse). */
+   accessPurse(state: GameState): BreachPurse;
++  /** The chance a breach of `server` on this board steals `points` or more (breachWorth.ts stealChance). */
++  stealChance(state: GameState, server: string, points: number): number;
+   /** The answers to a search that fetch no program before a turn that uses it (landingTurn.ts), as a filter. */
+   landingAnswers(state: GameState, memory: RunnerMemory | undefined): ((a: GameAction) => boolean) | undefined;
+ }
+ const unset = (name: string) => (): never => {
+   throw new Error(`runnerPorts.${name} is not registered: src/ai/runnerAI.ts (which fills it from runner/) has not loaded; import src/ai, not one module alone`);
+ };
+-export const runnerPorts: RunnerPorts = { runWorth: unset('runWorth'), bestServer: unset('bestServer'), runRest: unset('runRest'), accessPurse: unset('accessPurse'), landingAnswers: unset('landingAnswers') };
++export const runnerPorts: RunnerPorts = { runWorth: unset('runWorth'), bestServer: unset('bestServer'), runRest: unset('runRest'), accessPurse: unset('accessPurse'), stealChance: unset('stealChance'), landingAnswers: unset('landingAnswers') };
+ export const registerRunnerPorts = (ports: RunnerPorts): void => void Object.assign(runnerPorts, ports);
+diff --git a/src/ai/serverOdds.ts b/src/ai/serverOdds.ts
+index c95bd0d..2113b8e 100644
+--- a/src/ai/serverOdds.ts
++++ b/src/ai/serverOdds.ts
+@@ -7,16 +7,14 @@ import { HiddenPool, hqMix, onePool, poolAgendas, poolTraps, rootAgendaChance, r
+ import { advancesFrom, corpNextTurn } from './nextTurnMoney';
+ import { accessDamage } from './effectValues';
+ import { memo } from './valueModel';
+-import { P } from './pricing';
+ import { CARDS, agendaCountersOf, countersOneUsePlaces, turnStartPlacesOf } from './cards';
+ import { cardSynergy } from './synergyTags';
+-import { K } from './params';
+ import { runFactsOf } from './subroutineCosts';
+ 
+ /**
+  * The Runner's read of what an unseen card in a server is, from the cards it can see and the Corp's decklist (hiddenPool):
+  * traps (isTrap, accessTrap, trapOdds), a remote root card's agenda and trap shares (remoteAgendaOdds, advancedShares,
+- * rootTrapShare, rootDeny), how many counters a Corp turn can put on a card (counterReach) and whether that scores an
++ * rootTrapShare), how many counters a Corp turn can put on a card (counterReach) and whether that scores an
+  * unadvanced one (bareLiveThreat), R&D's places by the Runner's marks (eachRdPlace) and an HQ access's agenda chance (hqAgendaOdds).
+  * The Corp's own view of the same servers is accessRisk.ts's. It reads no value from runs.ts.
+  */
+@@ -63,17 +61,11 @@ export const sureHqTraps = (state: GameState): string[] =>
+     .slice(0, sureInHand(state, 'corp', isTrap));
+ export const fittingTraps = (state: GameState, advancements: number): string[] =>
+   unseenTraps(state).traps.filter(c => advancements === 0 || isAdvanceableCode(c));
+-/**
+- * The Runner's deny share for a steal from a facedown remote root card, by what it can see: an advanced card is read as
+- * an agenda the Corp is about to score (K.denyRemote), an unadvanced one at the central share (K.denyCentral). Read by
+- * serverValue's root loop and the Corp's run gate (effectValues.ts runnerBreachWorth, through serverValue).
+- */
+-export const rootDeny = (card: Pick<CardInstance, 'advancementCounters'>): number => (card.advancementCounters > 0 ? P(K.denyRemote) : P(K.denyCentral));
+ /**
+  * Chance an unseen card in a remote's root is an agenda, as the price of a run on it: hiddenPool.ts rootAgendaChance's
+  * check view, with this file's live-threat test (bareLiveThreat) for a remote with no ice. Read by the Runner's own
+  * decisions (serverWorth, corpBoardValue's Runner leaf) and the Corp's run gate. An unadvanced card behind ice reads the
+- * pool's share, times the measured iced-remote factor behind 2 or more ice (hiddenPool.ts ICED_REMOTE_AGENDA_FACTOR).
++ * pool's share, times the measured iced-remote factor for a card installed on the Corp's last turn behind 2 or more ice (hiddenPool.ts ICED_REMOTE_AGENDA_FACTOR).
+  */
+ export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[] }, card: CardInstance): number {
+   const p = onePool(state, 'runner');
