@@ -3,19 +3,20 @@
  * this tree's on both sides (`both`), and this tree's Corp against today's Runner (`corp`). Every agent plays from its own copy of
  * src/, so no cache or switch is shared; the engine and the game loop are this tree's in every arm.
  *   ARGS="from=89500000 per=19 beta=<sha>" SHARD=0/256 bun scripts/r562/pair.ts     max=<n>: n deals a shard
+ *   only=<file>: these deals in place of from and per, a JSON list of [range's first seed, place in it] (the ones a stopped runner left out).
  *   held=1: the pairings with a held-back list on either side, totals only: their rows name no list.
  * One JSON line a deal. A game that stopped without a winner has done 0: count it apart, never as a loss.
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { execSync } from 'node:child_process';
-import { existsSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 Object.assign(globalThis, { __ALL_DECKS__: true, __BETA_TOOLS__: true, __APP_VERSION__: 'r562' });
 const src = `${process.env.ARGS ?? ''} ${process.argv.slice(2).join(' ')}`;
 const arg = (k: string, d: string): string => src.match(new RegExp(`(?:^|\\s)${k}=(\\S+)`))?.[1] ?? d;
 const [shard, shards] = (process.env.SHARD ?? '0/1').split('/').map(Number);
-const from = Number(arg('from', '89500000')), per = Number(arg('per', '1')), max = Number(arg('max', '1e9')), held = arg('held', '') === '1', beta = arg('beta', '');
+const from = Number(arg('from', '89500000')), per = Number(arg('per', '1')), max = Number(arg('max', '1e9')), held = arg('held', '') === '1', beta = arg('beta', ''), only = arg('only', '');
 if (!/^[0-9a-f]{40}$/.test(beta)) throw new Error('beta=<full sha> is missing');
 
 const root = process.cwd(), today = join(root, 'src-beta');
@@ -71,8 +72,10 @@ function play(arm: Arm, seed: number, { runner, corp }: { runner: any; corp: any
   return { moves, out: { win: +(s.winner === 'runner'), dead: +dead, mr: +(dead && /Measured Response/.test(killer(s))), done: +!!s.winner, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, put, putIn, runs, pts, cms: Math.round(ms.corp), rms: Math.round(ms.runner) } };
 }
 
-for (let i = shard, n = 0; i < pairings.length * per && n < max; i += shards, n++) {
-  const p = pairings[i % pairings.length], seed = from + i, names = Object.keys(ARMS) as Arm[];
+// The deals, each by its range's first seed and its place in it
+const deals: [number, number][] = only ? JSON.parse(readFileSync(only, 'utf8')) : Array.from({ length: pairings.length * per }, (_, i) => [from, i]);
+for (let k = shard, n = 0; k < deals.length && n < max; k += shards, n++) {
+  const [first, i] = deals[k], p = pairings[i % pairings.length], seed = first + i, names = Object.keys(ARMS) as Arm[];
   const row = { seed, ...(held ? {} : { list: p.runner.id, vs: p.corp.id }) };
   try {
     // The arms take turns at going first, so none has the warm caches on every deal
