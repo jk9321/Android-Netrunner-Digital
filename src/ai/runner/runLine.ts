@@ -28,7 +28,7 @@ import { Traversal, WALK_BUDGET, WalkBudget, walkWork, workMark, type WalkGrain 
 import type { BoardMark, LineStep, Reading, WalkPlan, WalkState, WalkStopper } from '../walk/traversal';
 import { beginCard, gatherRun } from './walkView';
 import type { Refusal, RunnerQuestion } from './walkView';
-import { endParts, endWorth, flatlineLoss, labelPrice, lostCardPrice, outsidePrice, type BreachMemo, type EndParts } from './walkWorth';
+import { endParts, endWorth, flatlineLoss, labelPrice, lostCardPrice, outerIce, outsidePrice, type BreachMemo, type EndParts } from './walkWorth';
 import type { EndBoard, Outside } from './walkWorth';
 
 /** The Runner's walk state: the traversal's, the pool and the end board's fields the walk does not carry. */
@@ -97,7 +97,7 @@ const markOf = (ws: RunnerWalkState, m: BoardMark): RunnerWalkState => {
 };
 
 /** The end board of a way that ended here (its kind, the state as the run ends). */
-export const endBoard = (ws: RunnerWalkState, kind: EndBoard['kind']): EndBoard => ({
+export const endBoard = (ws: RunnerWalkState, kind: EndBoard['kind'], short?: true): EndBoard => ({
   kind,
   pool: ws.pool,
   clicks: ws.clicks,
@@ -123,11 +123,12 @@ export const endBoard = (ws: RunnerWalkState, kind: EndBoard['kind']): EndBoard 
   ...(ws.lost ? { lost: ws.lost } : {}),
   ...(ws.reran ? { reran: true } : {}),
   ...(ws.dest !== undefined ? { dest: ws.dest } : {}),
+  ...(short ? { short } : {}),
 });
 
-/** The end board's memo key: every field the worth reads (the fund too, the purse prices it apart; the ice rezzed; the Corp's cards lost; the redirect's destination). */
+/** The end board's memo key: every field the worth reads (the fund too, the purse prices it apart; the ice rezzed; the Corp's cards lost; the redirect's destination; a jack-out short of the unknown ice). */
 export const endKey = (e: EndBoard): string =>
-  `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.programs}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}|${e.up}|${e.dest ?? ''}${e.gripAt ? `|i${e.gripAt}` : ''}${e.lost ? `|l${e.lost}` : ''}${e.stop ? `|s${e.stop}${e.reran ? 'r' : ''}` : ''}`;
+  `${e.kind}|${e.pool}|${e.clicks}|${e.fund}|${e.hosted}|${e.stealth}|${e.programs}|${e.grip}|${e.damage}|${e.core}|${e.discard}|${e.tags}|${e.virus}|${e.power}|${e.gone}|${e.bounced}|${e.noSteal ? 1 : 0}|${e.labels}|${e.corp}|${e.up}|${e.dest ?? ''}${e.short ? '|n' : ''}${e.gripAt ? `|i${e.gripAt}` : ''}${e.lost ? `|l${e.lost}` : ''}${e.stop ? `|s${e.stop}${e.reran ? 'r' : ''}` : ''}`;
 
 /** The memo key's tail of the marks: all of them, the damage, the no-steal mark and the labels each as they are. */
 export const marksTail = (ws: RunnerWalkState): string => `|${ws.pool}|${ws.damage},${ws.core},${ws.discard}|${ws.bounced}|${ws.noSteal ? 1 : 0}|${ws.labels}`;
@@ -161,12 +162,13 @@ export function labelTotal(state: GameState): (ws: RunnerWalkState) => string {
 /**
  * The Runner's reading over one question: `worth` prices an end board (memoized by its key), `loss` is a flatline,
  * `tail` the memo key's part for the marks (marksTail unless the worth reads less of them).
+ * `outer`: the ice outward of all the unknown ice (walkWorth.ts outerIce); a run made again prices none of it.
  * Exported for the tests (the comparable, rule 1; the members' Runner values).
  */
-export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked' | 'trashable' | 'board'>, worth: (e: EndBoard) => number, loss: number, ends = new Map<string, number>(), tail = marksTail, takePrice?: () => number[], grain?: WalkGrain, budget = WALK_BUDGET): Reading<V, RunnerWalkState> {
+export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked' | 'trashable' | 'board'>, worth: (e: EndBoard) => number, loss: number, ends = new Map<string, number>(), tail = marksTail, takePrice?: () => number[], grain?: WalkGrain, budget = WALK_BUDGET, outer?: Set<string>): Reading<V, RunnerWalkState> {
   const fail = A.of(-Infinity, null);
-  const priced = (ws: RunnerWalkState, kind: EndBoard['kind']): V => {
-    const e = endBoard(ws, kind);
+  const priced = (ws: RunnerWalkState, kind: EndBoard['kind'], after?: string): V => {
+    const e = endBoard(ws, kind, (kind === 'jack' && !ws.reran && after !== undefined && outer?.has(after)) || undefined);
     const k = endKey(e);
     let v = ends.get(k);
     if (v === undefined) {
@@ -189,7 +191,7 @@ export function runnerReading<V>(A: Algebra<V>, q: Pick<RunnerQuestion, 'locked'
     creditsAtMost: (ws, n, next, end) => (ws.pool <= n ? end() : next(ws)),
     corpRicher: (ws, next, end) => (ws.corp > ws.pool ? end() : next(ws)),
     breach: ws => priced(ws, 'breach'),
-    end: (ws, kind) => priced(ws, kind),
+    end: (ws, kind, after) => priced(ws, kind, after),
     cutsEnding: false,
     keysClicks: true,
     keyTail: tail,
@@ -284,8 +286,8 @@ function startOf(state: GameState, server: string, q: RunnerQuestion, outside: O
   return { ...q.first, pool, damage: 0, core: 0, discard: 0, bounced: [], noSteal, labels: [] };
 }
 
-function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number, loss: number, start: RunnerWalkState, ends: Map<string, number>, tail?: (ws: RunnerWalkState) => string, takePrice?: () => number[], grain?: WalkGrain, budget?: number): V {
-  const walk = new Traversal<V, RunnerWalkState>(runnerReading(A, q, worth, loss, ends, tail, takePrice, grain, budget), q.board, [q.target]);
+function ask<V>(q: RunnerQuestion, A: Algebra<V>, worth: (e: EndBoard) => number, loss: number, start: RunnerWalkState, ends: Map<string, number>, tail?: (ws: RunnerWalkState) => string, takePrice?: () => number[], grain?: WalkGrain, budget?: number, outer?: Set<string>): V {
+  const walk = new Traversal<V, RunnerWalkState>(runnerReading(A, q, worth, loss, ends, tail, takePrice, grain, budget, outer), q.board, [q.target]);
   const e = q.entry;
   return e.kind === 'start' || e.kind === 'begin' ? walk.fromRunStart(start) : e.kind === 'movement' ? walk.fromMovement(start, e.pos, e.after) : e.kind === 'server' ? walk.fromServer(start) : e.kind === 'redirect' ? walk.fromRedirect(start) : walk.fromIce(start, e.pos);
 }
@@ -344,6 +346,7 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   const rig = q.rig.map(c => c.instanceId);
   const own = opts.worth;
   const outside = own ? { credits: 0, lost: 0, waste: 0, unknown: [], share: 1 } : outsidePrice(state, q, options);
+  const outer = outside.unknown.length > 0 ? outerIce(state, q, outside) : undefined;
   const start = startOf(state, server, q, outside);
   // One question's memos: the end boards' worths, shared by the search and the line pass,
   // and the breach's worth by the fields it reads (walkWorth.ts endParts, BreachMemo). Each is a number of the question's
@@ -368,13 +371,13 @@ function askRun(state: GameState, server: string, options: RunOptions, opts: Lin
   let grain = grains?.get(big);
   if (grain) runFire(grain === 'jack' ? 'walkJack' : 'walkCoarse');
   const keyed = <V>(A: Algebra<V>): V => {
-    if (tail === marksTail) return ask(q, A, worth, loss, start, ends, tail, takePrice, grain, opts.budget);
+    if (tail === marksTail) return ask(q, A, worth, loss, start, ends, tail, takePrice, grain, opts.budget, outer);
     try {
-      return ask(q, A, worth, loss, start, ends, tail, takePrice, grain, opts.budget);
+      return ask(q, A, worth, loss, start, ends, tail, takePrice, grain, opts.budget, outer);
     } catch (e) {
       if (!(e instanceof NotDyadic)) throw e;
       tail = marksTail;
-      return ask(q, A, worth, loss, start, ends, tail, takePrice, grain, opts.budget);
+      return ask(q, A, worth, loss, start, ends, tail, takePrice, grain, opts.budget, outer);
     }
   };
   const walked = <V>(A: Algebra<V>): V => {

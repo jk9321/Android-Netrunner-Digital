@@ -774,8 +774,8 @@ export interface Reading<V, S extends WalkState = WalkState> {
   corpRicher(ws: S, next: (w: S) => V, end: () => V): V;
   /** The last run's breach (6.9.5): the walk is through. */
   breach(ws: S): V;
-  /** A run that ended before its breach and is not made again (row 4). */
-  end(ws: S, kind: EndKind): V;
+  /** A run that ended before its breach and is not made again (row 4); a jack-out with what it came after (`jacked`). */
+  end(ws: S, kind: EndKind, after?: string): V;
   /** Row 3 (first half): with no retries, a break set that leaves an always-ending subroutine unbroken is skipped. */
   readonly cutsEnding: boolean;
   /**
@@ -1424,7 +1424,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
 
   /** The Runner jacks out (6.1.5; row 14) after `after` (an ice passed, a subroutine, or the server with no ice): the run ends (6.9.6), not made again. */
   private jacked(ws: S, after: string): V {
-    const v = this.r.end(this.runEnds(ws), 'jack');
+    const v = this.r.end(this.runEnds(ws), 'jack', after);
     return this.st ? this.r.step!({ kind: 'jack', after }, v) : v;
   }
 
