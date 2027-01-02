@@ -1,7 +1,7 @@
 import { GameAction, GameState, Prompt, activePrompt, findCardAnywhere, getLegalActions } from '../../core';
 import { CARDS } from '../cards';
 import { rigCardLost } from '../evaluate';
-import { changesIce, gripCard, gripInstaller } from '../keptInstall';
+import { changesIce, gripCard, gripInstaller, searchedPays } from '../keptInstall';
 import { K } from '../params';
 import { P } from '../pricing';
 import { scoreOutcome, simulate } from '../promptOutcome';
@@ -24,7 +24,8 @@ import { asideAnswer } from '../searchUse';
  *    it is kept for the ice to come. A named approximation: nothing prices the ice still ahead itself.
  *
  * Only programs that change this ice are weighed (a trojan put on it, a breaker of its subtype), each with one choice of
- * what to trash (cheapest); and, in a deck built around them (effectValues.ts searchDeck), one brought by a search card of the hand (Muse).
+ * what to trash (cheapest); and, in a deck built around them (effectValues.ts searchDeck), one brought by a search card of the hand (Muse),
+ * for a run that gets in with it only (keptInstall.ts searchedPays).
  * A question the install raises and doesn't turn on has one answer (searchUse.ts asideAnswer).
  * What it doesn't count: a trojan's use in a later run; and part of an advanced card's gain is in the board's terms as
  * well as the run's, which the second condition, on the run alone, is free of.
@@ -155,10 +156,10 @@ export function plannedFetch(state: GameState, legal: GameAction[], iceId: strin
 
 /**
  * The install to start at the ice encountered, with the answers it was priced with, or undefined: go on without. `rest`:
- * what the rest of the run is worth from a board (runner/inRun.ts runRest). `without`: the board "going on without" is
- * read on, the state unless the caller takes out a kept card whose planned fetch can't be made.
+ * what the rest of the run is worth from a board (runner/inRun.ts runRest); `end`: where its line from there ends.
+ * `without`: the board "going on without" is read on, the state unless the caller takes out a kept card whose planned fetch can't be made.
  */
-export function runInstall(state: GameState, legal: GameAction[], memory: RunnerMemory | undefined, rest: (board: GameState) => number, without = state): RunInstall | undefined {
+export function runInstall(state: GameState, legal: GameAction[], memory: RunnerMemory | undefined, rest: (board: GameState) => number, end: (board: GameState) => { kind: string } | null, without = state): RunInstall | undefined {
   const run = state.activeRun!;
   const iceId = run.encounter?.iceId;
   if (!iceId) return undefined;
@@ -177,6 +178,8 @@ export function runInstall(state: GameState, legal: GameAction[], memory: Runner
       }
       const with_ = rest(board);
       if (!(with_ > 0 && with_ - stay.rest > P(K.click))) continue;
+      // Brought by a search card of the hand: for a run that gets in only
+      if (state.runner.grip.some(c => searcher(c) && board.runner.rig.programs.some(p => p.instanceId === c.instanceId)) && !searchedPays(end(board))) continue;
       const ends = board.runner.rig.programs.filter(c => board.activeRun?.trashAtRunEnd.includes(c.instanceId) && !run.trashAtRunEnd.includes(c.instanceId));
       const worth = scoreOutcome(state, board, 'runner', memory) - rigCardLost(board, ends);
       if (worth > (best?.worth ?? stay.worth)) best = { action, answers, worth };

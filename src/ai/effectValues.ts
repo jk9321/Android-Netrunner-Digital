@@ -744,7 +744,9 @@ export function searchDeck(state: GameState): boolean {
   let is = searchDecks.get(key);
   if (is === undefined) {
     const fetches = (c: CardInstance) => ['stack', 'heap'].includes(CARDS[c.cardCode]?.runFacts?.keptInstall?.from ?? '');
-    searchDecks.set(key, (is = deckCount(state, 'runner', searcher) >= 3 && deckCount(state, 'runner', fetches) >= 2));
+    // A card removed from the game was in the list too: a game counted again from the middle (a page refreshed) gets the same answer
+    const count = (test: (c: CardInstance) => boolean) => deckCount(state, 'runner', test) + state.removedFromGame.filter(test).length;
+    searchDecks.set(key, (is = count(searcher) >= 3 && count(fetches) >= 2));
   }
   return is;
 }

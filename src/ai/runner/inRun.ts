@@ -113,7 +113,7 @@ export function walkRunAction(state: GameState, legal: GameAction[], memory: Run
   const other = fetch && runLine(without, run.server, options);
   // Another kept card in its place here is no way in without one
   const spare = other && !other.refused && other.reaches && !fetches(other) ? other : undefined;
-  const put = (fetch && !spare && plannedFetch(state, legal, met!, fetch)) || runInstall(state, legal, memory, board => runRest(board, memory), without);
+  const put = (fetch && !spare && plannedFetch(state, legal, met!, fetch)) || runInstall(state, legal, memory, board => runRest(board, memory), board => runLine(board, run.server, inRunOptions(board, memory)).end, without);
   if (put) {
     note('installs');
     if (holder) holder.install = { key: runKey(state), answers: put.answers };

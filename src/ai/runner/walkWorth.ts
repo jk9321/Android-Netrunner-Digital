@@ -43,6 +43,7 @@ import { accessTrash, arrangeLineWorth, breachAccesses } from '../accessPrices';
 import { corpRezzes, creditNeeds, overUnseen, unknownIcePrice, unrezzedRouteRisk } from '../iceCosts';
 import { runBudget } from '../breakPlans';
 import { heldRelief } from '../iceValues';
+import { searchedPays } from '../keptInstall';
 import { asRezzed, bouncedCardPrice, creditCost, knownSubroutineCost, runClick, spendCost, tagCost, trashedCardCost } from '../subroutineCosts';
 import type { OffClock, RunOptions } from '../runs';
 import type { BreachPurse } from '../accessPrices';
@@ -506,7 +507,7 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
     // rig worth as the board loses it, the hook plus the counters it holds (countersWorth, as addRigCard sums)
     else lostCards += memo(state, `walkLostCard:${rig[i].instanceId}|${e.virus[i]}|${e.power[i]}`, () => lostCardPrice(state, rig[i], e.virus[i], e.power[i]));
   }
-  const ifIn = e.kind === 'breach' ? 0 : placed?.ifIn ?? 0;
+  const ifIn = placed?.ifIn && !searchedPays(e) ? placed.ifIn : 0;
   if (placed) lostCards -= placed.worth - ifIn;
   let labels = 0;
   for (const l of e.labels) labels += labelPrice(state, l);

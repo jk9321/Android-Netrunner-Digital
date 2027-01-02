@@ -20,6 +20,8 @@ import { THIRDS, workNow } from './workMeter';
  * (the ranking's installs, the answers to its search and to the discard to hand size), on the Runner's own turn outside
  * a run. Nothing is priced here: every worth is a run's (runnerPorts.runWorth), compared on two boards.
  *
+ * Where no program has a use by itself, the next card of the hand that waits is asked with it, once (pairUse).
+ *
  * The runs asked are bounded by the Runner's work cap (turnPlanner.ts overWorkCap), counted on these questions alone over
  * the decision: past it a use not shown yet counts as none, so the card waits.
  */
@@ -66,28 +68,33 @@ const worthOf = (s: GameState, server: string, memory: RunnerMemory | undefined)
 /** The same board on the Runner's next turn: its clicks, today's credits. */
 const nextTurnOf = (s: GameState): GameState => ({ ...s, turnFlags: {}, runsThisTurn: [], runner: { ...s.runner, clicks: nextTurnClicks(s, 'runner') } });
 
-/** Whether a run on `board` at one of the servers `at` gains something, and more than on the board `without` the card asked about. */
-function opensRun(board: GameState, without: GameState, at: (server: string) => boolean, memory: RunnerMemory | undefined): boolean {
+/** Whether a run on `board` at one of the servers `at` gains something, and more than on each of the boards `without` one of the programs asked about. */
+function opensRun(board: GameState, without: GameState[], at: (server: string) => boolean, memory: RunnerMemory | undefined): boolean {
   if (board.runner.clicks <= 0) return false;
   return getLegalActions(board, 'runner').some(a => {
     if (a.type !== 'INITIATE_RUN' || !at(a.targetServerId)) return false;
     const worth = worthOf(board, a.targetServerId, memory);
-    return worth > 0 && worth > worthOf(without, a.targetServerId, memory);
+    return worth > 0 && without.every(w => worth > worthOf(w, a.targetServerId, memory));
   });
 }
 
 const seenIce = (s: GameState, memory: RunnerMemory | undefined) => (server: string): CardInstance[] => s.corp.servers[server].ice.filter(i => !hiddenFromRunner(i) || !!memory?.has(i.instanceId));
 
-/** Whether a run uses the program `card` a search put into play on `end`: this turn or the next, with today's credits; Gauss and Euler this turn only, so never `atEnd`, installed as the turn ends. */
-function bringsUse(end: GameState, card: CardInstance, memory: RunnerMemory | undefined, atEnd: boolean): boolean {
-  if (atEnd && landing(card)) return false;
+/** Whether `card` is on the ice `i`, or a breaker that changes it. */
+const worksOn = (s: GameState, i: CardInstance, card: CardInstance): boolean => (card.hostedOnId === i.instanceId || !hasKeyword(card, 'trojan')) && changesIce(s, i, card);
+/**
+ * Whether a run uses every program of `cards`, which searches put into play on `end`: this turn or the next, with today's
+ * credits; Gauss and Euler this turn only, so never `atEnd`, installed as the turn ends.
+ */
+function bringsUse(end: GameState, cards: CardInstance[], memory: RunnerMemory | undefined, atEnd: boolean): boolean {
+  if (atEnd && cards.some(landing)) return false;
   const seen = seenIce(end, memory);
-  // The cheap question first: a server with seen ice the program is on, or breaks
-  const at = (server: string) => seen(server).some(i => (card.hostedOnId === i.instanceId || !hasKeyword(card, 'trojan')) && changesIce(end, i, card));
+  // The cheap question first: a server with seen ice each program is on, or breaks
+  const at = (server: string) => cards.every(card => seen(server).some(i => worksOn(end, i, card)));
   if (!Object.keys(end.corp.servers).some(at) || overWorkCap('runner', askedNow()?.work ?? 0)) return false;
   // Next turn's question holds this turn's too: the same board and credits, with a whole turn's clicks
-  const board = landing(card) ? end : nextTurnOf(end);
-  const without: GameState = { ...board, runner: { ...board.runner, rig: { ...board.runner.rig, programs: board.runner.rig.programs.filter(c => c.instanceId !== card.instanceId) } } };
+  const board = cards.some(landing) ? end : nextTurnOf(end);
+  const without = cards.map(card => ({ ...board, runner: { ...board.runner, rig: { ...board.runner.rig, programs: board.runner.rig.programs.filter(c => c.instanceId !== card.instanceId) } } }));
   return opensRun(board, without, at, memory);
 }
 
@@ -120,8 +127,8 @@ const picked = (s: GameState, a: GameAction): CardInstance | undefined =>
 
 /** The prompts one search may open: the program, its ice, an ability beside it. */
 const MAX_PROMPTS = 5;
-/** Whether one of the boards the search open on `state` can leave has a use for a program it brought; `before`: the board before the search card came down. */
-function someUse(state: GameState, before: GameState, memory: RunnerMemory | undefined, atEnd = false): boolean {
+/** Whether one of the boards the search open on `state` can leave is a use of the programs it `brought`; `before`: the board before the search card came down. */
+function someBoard(state: GameState, before: GameState, memory: RunnerMemory | undefined, use: (end: GameState, brought: CardInstance[]) => boolean): boolean {
   const had = new Set(before.runner.rig.programs.map(c => c.instanceId));
   const seen = new Set<string>();
   const known = Object.keys(state.corp.servers).flatMap(seenIce(state, memory));
@@ -132,7 +139,7 @@ function someUse(state: GameState, before: GameState, memory: RunnerMemory | und
   };
   const go = (s: GameState, depth: number): boolean => {
     const prompt = activePrompt(s);
-    if (!prompt) return s.runner.rig.programs.some(c => !had.has(c.instanceId) && !searcher(c) && bringsUse(s, c, memory, atEnd));
+    if (!prompt) return use(s, s.runner.rig.programs.filter(c => !had.has(c.instanceId) && !searcher(c)));
     if (prompt.side !== 'runner' || depth >= MAX_PROMPTS) return false;
     return [...plainAnswers(s).values()].some(a => {
       if (idle(s, a)) return false;
@@ -146,6 +153,34 @@ function someUse(state: GameState, before: GameState, memory: RunnerMemory | und
   };
   return go(state, 0);
 }
+/** Whether a program the search open on `state` can bring has a use by itself. */
+const someUse = (state: GameState, before: GameState, memory: RunnerMemory | undefined, atEnd = false): boolean =>
+  someBoard(state, before, memory, (end, brought) => brought.some(c => bringsUse(end, [c], memory, atEnd)));
+/**
+ * Whether one has a use together with the next card of the hand that waits (another search card, or a program best on the
+ * turn it is installed): a server with ice of two kinds, where each of the two alone would wait for the other. One card
+ * further only.
+ */
+function pairUse(state: GameState, before: GameState, memory: RunnerMemory | undefined): boolean {
+  const names = new Set<string>();
+  const next = state.runner.grip.filter(c => (searcher(c) || landing(c)) && !names.has(c.cardCode) && !!names.add(c.cardCode));
+  const seen = seenIce(state, memory);
+  if (!next.length || !Object.keys(state.corp.servers).some(s => seen(s).length > 1)) return false;
+  return someBoard(state, before, memory, (end, brought) => {
+    // A program best this turn has its use this turn, so the next card comes down this turn too
+    const on = brought.some(landing) ? end : nextTurnOf(end);
+    if (!brought.length || overWorkCap('runner', askedNow()?.work ?? 0)) return false;
+    const legal = getLegalActions(on, 'runner');
+    return next.some(card => {
+      const trashes = (a: GameAction) => (a.type === 'INSTALL_CARD' ? a.trashFirst?.length ?? 0 : 0);
+      const [install] = legal.filter(a => a.type === 'INSTALL_CARD' && a.cardInstanceId === card.instanceId).sort((a, b) => trashes(a) - trashes(b));
+      const open = install && simulate(on, install);
+      // The first may have been trashed to make room for the second
+      const both = (at: GameState, c: CardInstance) => brought.some(b => at.runner.rig.programs.some(p => p.instanceId === b.instanceId) && bringsUse(at, [b, c], memory, false));
+      return !!open && someBoard(open, on, memory, (at, more) => more.some(c => both(at, c)));
+    });
+  });
+}
 
 /** The search card of the hand (Muse) that `action` installs. */
 export const searchPlay = (state: GameState, action: GameAction): CardInstance | undefined =>
@@ -155,7 +190,7 @@ export const searchPlay = (state: GameState, action: GameAction): CardInstance |
 function searchUsed(state: GameState, action: GameAction, memory: RunnerMemory | undefined, atEnd = false): boolean {
   return once(`use|${atEnd}|${searchPlay(state, action)!.cardCode}|${boardKey(state)}`, () => {
     const open = simulate(state, action);
-    return !!open && someUse(open, state, memory, atEnd);
+    return !!open && (someUse(open, state, memory, atEnd) || (!atEnd && pairUse(open, state, memory)));
   });
 }
 
@@ -186,17 +221,21 @@ export const searchWaits = (state: GameState, action: GameAction, memory: Runner
 /** The answers to a search card's own prompts whose program has a use, as a filter; undefined where none does (the search is being made for another reason: the card would have been lost). */
 export function usedAnswers(state: GameState, memory: RunnerMemory | undefined): ((a: GameAction) => boolean) | undefined {
   const answers = plainAnswers(state);
-  const verdicts = new Map<string, boolean>();
-  const used = (a: GameAction): boolean => {
-    const key = plainKey(a);
-    let v = verdicts.get(key);
-    if (v === undefined) {
-      const after = simulate(state, answers.get(key) ?? a);
-      verdicts.set(key, (v = !!after && once(`answer|${activePrompt(after)?.kind}|${boardKey(after)}`, () => someUse(after, state, memory))));
-    }
-    return v;
-  };
-  return [...answers.values()].some(used) ? used : undefined;
+  // By itself first; where none has one, with the next card that waits
+  for (const [name, use] of [['one', someUse], ['two', pairUse]] as const) {
+    const verdicts = new Map<string, boolean>();
+    const used = (a: GameAction): boolean => {
+      const key = plainKey(a);
+      let v = verdicts.get(key);
+      if (v === undefined) {
+        const after = simulate(state, answers.get(key) ?? a);
+        verdicts.set(key, (v = !!after && once(`${name}|${activePrompt(after)?.kind}|${boardKey(after)}`, () => use(after, state, memory))));
+      }
+      return v;
+    };
+    if ([...answers.values()].some(used)) return used;
+  }
+  return undefined;
 }
 
 /**

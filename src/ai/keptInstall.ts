@@ -216,6 +216,12 @@ export interface GripUse extends KeptUse {
   /** Brought by a search card of the grip (handSearch): the part of `worth` that counts only in a line that reaches the server, so what it leaves behind never pays for a line that stops. */
   ifIn?: number;
 }
+/**
+ * Whether a run's end gives a program brought by a search card of the hand (handSearch) the worth it has after the run: only
+ * where the run gets in. Asked of each end by the walk (walkWorth.ts endParts, GripUse.ifIn) and of the line from the board
+ * it leaves by an install weighed at the ice (runner/runInstall.ts).
+ */
+export const searchedPays = (end: { kind: string } | null): boolean => end?.kind === 'breach';
 /** The program of the grip a run's step names (GripUse, WalkBoard.fromGrip). */
 export const gripCard = (state: GameState, code: string): CardInstance | undefined => state.runner.grip.find(c => c.cardCode === code);
 /** The card of the hand that searches as it is installed (Muse), in a deck built around them: the grip's installer may put it down at an ice. */
