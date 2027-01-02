@@ -325,7 +325,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 - **Copies:**
   - `econValue` was deleted in V-B B2 (ruling 3): its readers (`rez.ts` server importance and …) [at `isEconAsset` (`src/ai/cardValues.ts:59`)]
   - `upgradeValue` (`src/ai/cardValues.ts:64`): `K.econScale` x the formula's `[remote, central]`, or … [names `corpKeepValue`]
-  - `rezzedWorth` (`src/ai/effectValues.ts:746`): the worth once rezzed less the rez cost (an entry's …) [at `rezzedWorth` (`src/ai/rezTiming.ts:146`); names `corpKeepValue`]
+  - `rezzedWorth` (`src/ai/effectValues.ts:746`): the worth once rezzed less the rez cost (an entry's …) [at `rezzedWorth` (`src/ai/rezTiming.ts:134`); names `corpKeepValue`]
   - `unrezzedWorth` with `iced` true is never asked: the owner's bare price is compared against it (V10's self-disagreement).
   - The flat CARD_VALUES `keep` with no state (the owner's last branch, and `serverStake`'s `corpKeepValue` (`src/ai/iceValues.ts:559`), which leaves the state out on purpose to cut a value loop). Comparable: against `corpKeepValue(code, state)`.
 - **The two V-B columns** (the log, ruling 10): for each of the 48 formula cards, the worth as today …
@@ -352,7 +352,7 @@ Counts at the branch head (scripts/value-owners/counts.mjs): see "Counts" at the
 
 ### V16 to V20 (rows a red-team ruling split off: a different quantity, each single today)
 - **V16, a Corp click spent advancing:** the learnable entry `K.agendaClick` (`src/ai/params.ts` …) [names `agendaWorth`]
-- **V17, digging for an answer:** `digValue` (`src/ai/evaluate.ts:70`), the chance the next card … [at `digValue` (`src/ai/rezTiming.ts:113`), `digValue` (`src/ai/runnerAI.ts:506`)]
+- **V17, digging for an answer:** `digValue` (`src/ai/evaluate.ts:70`), the chance the next card … [at `digValue` (`src/ai/rezTiming.ts:101`), `digValue` (`src/ai/runnerAI.ts:506`)]
 - **V18, the Runner's standing flatline exposure:** the board's damage clock in `sideStrength` (the Corp's own decision reads its own HQ there and in `tagDamage` only: `ownHandRead`) … What one score sets off is one sum off the grip at the chance the Corp scores next turn (`scoreOdds`, counters its cards place included): the rezzed cards that hit as it scores and the scored agenda's own damage (`scoreKinds`), then what the turn's clicks still allow. A rezzed card's counters keep the rest of its price (`scoreHitAfterClock`), and trashing it takes it off the playout's board (`EndParts.offClock`) … [at `flatlineOdds` (`src/ai/damageClock.ts:433`), `drawnOdds` (`src/ai/damageClock.ts:543`), `openScoreHits` (`src/ai/damageClock.ts:407`), `scoreKinds` (`src/ai/damageClock.ts:512`), `scoreHitAfterClock` (`src/ai/damageClock.ts:75`), `lifeGrip` (`src/ai/damageClock.ts:153`), `board clock` (`src/ai/evaluate.ts:1143`), `damageClock` (`src/ai/evaluate.ts:837`), `handThreatOdds` (`src/ai/damageClock.ts:366`), `handThreatCounts` (`src/ai/damageClock.ts:370`), `payOff` (`src/ai/damageClock.ts:563`), `ranSuccessfully` (`src/ai/damageClock.ts:386`), `openedStep` (`src/ai/runner/walkWorth.ts:160`), `damageAfterClock` (`src/ai/damageClock.ts:49`), `damageCardsAfterClock` (`src/ai/damageClock.ts:68`); names `lifeCards`, `centralShare`, `corpCardWorth`, `damageWorth`]
 - **V19, a hand slot lost to core damage:** `coreSlotWorth` (`src/ai/damageClock.ts:834`) … [at `coreStep` (`src/ai/damageClock.ts:878`); names `handValue`, `flatlineOdds`; reader of the turn's worth alone `handSlotTurn`; readers of the slots a card adds `handSlotGain`, `slotsWonBack`]
 - **V20, the Corp's damage threat:** `damageThreat` (`src/ai/damageClock.ts:220`): the biggest hit … [at `threatDamage` (`src/ai/damageClock.ts:217`), `cardDamage` (`src/ai/damageClock.ts:170`), `ownTurnDamage` (`src/ai/damageClock.ts:397`), `scoreOdds` (`src/ai/scoreChance.ts:54`), `requirementAt` (`src/ai/serverOdds.ts:238`), `agendaScorable` (`src/ai/damageClock.ts:343`), `scorable` (`src/ai/scoreChance.ts:134`), `counterReach` (`src/ai/serverOdds.ts:195`), `anyAgendaScorable` (`src/ai/damageClock.ts:325`), `threatReach` (`src/ai/damageClock.ts:801`), `ownStealOpen` (`src/ai/damageClock.ts:784`)]
@@ -477,7 +477,7 @@ From `node scripts/value-owners/counts.mjs` (re-run it to recount; the copy coun
 | live copies, all quantities (the live lines of "Copy lines") | 25 |
 | other copy lines, by kind (not counted) | gone 9, reader 7, dead 1, closed (R-D Part 5, 2026-12-03: one owner, creditCost at the success end's pool; runCreditsSlide deleted) 1, not comparable 3, inside owner 2, debt 2 |
 | valuation exports with no reader (allow-list) | 5 |
-| lines of src/ai | 35995 |
+| lines of src/ai | 35978 |
 
 Live copies per quantity: V1 0, V2 3, V3 8, V4 2, V5 2, V6 0, V7 1, V8 0, V9 2, V10 1, V11 1, V12 3, V13 0, V14 0, V15 2, V16 0, V17 0, V18 0, V19 0, V20 0, V21 0, V22 0, V23 0, V24 0, V25 0, V26 0.
 <!-- valuation:end -->
