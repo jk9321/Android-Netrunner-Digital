@@ -178,8 +178,8 @@ export function runInstall(state: GameState, legal: GameAction[], memory: Runner
       }
       const with_ = rest(board);
       if (!(with_ > 0 && with_ - stay.rest > P(K.click))) continue;
-      // Brought by a search card of the hand: for a run that gets in only
-      if (state.runner.grip.some(c => searcher(c) && board.runner.rig.programs.some(p => p.instanceId === c.instanceId)) && !searchedPays(end(board))) continue;
+      // Brought by a search card of the hand, still in play or trashed for its program's memory: for a run that gets in only
+      if (state.runner.grip.some(c => searcher(c) && !board.runner.grip.some(p => p.instanceId === c.instanceId)) && !searchedPays(end(board))) continue;
       const ends = board.runner.rig.programs.filter(c => board.activeRun?.trashAtRunEnd.includes(c.instanceId) && !run.trashAtRunEnd.includes(c.instanceId));
       const worth = scoreOutcome(state, board, 'runner', memory) - rigCardLost(board, ends);
       if (worth > (best?.worth ?? stay.worth)) best = { action, answers, worth };

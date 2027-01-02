@@ -9,13 +9,17 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createAgent } from '../src/ai';
 import { type GameAction, type GameState, activePrompt, cardDef, createInitialGameState, executeAction, findCardAnywhere, getLegalActions, hasKeyword } from '../src/core';
 import { createCardInstance } from '../src/core/engine/gameState';
-import { searchDeck } from '../src/ai/effectValues';
+import { runnerEffect, searchDeck } from '../src/ai/effectValues';
+import { evaluate } from '../src/ai/evaluate';
+import { inDecision } from '../src/ai/handValues';
 import { gripUse } from '../src/ai/keptInstall';
 import { landingAnswers, landsTooSoon } from '../src/ai/landingTurn';
 import { agentDecision } from '../src/ai/pricing';
 import { GameRunner } from '../src/ai/playout';
 import { answerPrompt, promptAnswers } from '../src/ai/prompts';
-import { plannedFetch } from '../src/ai/runner/runInstall';
+import { runOutcome } from '../src/ai/runner/read';
+import { plannedFetch, runInstall } from '../src/ai/runner/runInstall';
+import { runLine } from '../src/ai/runner/runLine';
 import { asideAnswer } from '../src/ai/searchUse';
 import { PLANNER } from '../src/ai/turnPlanner';
 import { deckGameSetup } from '../src/data/decks';
@@ -25,7 +29,7 @@ import { installCorpForTest, installIceForTest, startRunnerTurn } from './helper
 const MUSE = '34091', PROPELLER = '33027', LILYPAD = '34023';
 const EULER = '26087';
 const KESSLEROID = '35075', FLYSWATTER = '35079', SENTRY = '30062'; // barrier, code gate, Ballista
-const AGENDA = '30044';
+const AGENDA = '30044', BOTO = '34109';
 const deck = (id: string) => STANDARD_POOL_DECKS.find(d => d.id === id) as never;
 
 /** The Runner's turn in `list` with `hand` and three events in the grip, nothing in play, every other program in the stack. */
@@ -138,11 +142,39 @@ describe('Muse in a deck built around search cards', () => {
     expect(out).toHaveLength(1);
     expect(out).not.toContain(s.runner.grip.find(c => c.cardCode === MUSE)!.instanceId);
   });
+
+  it('ten cards down to five, the answer built a card at a time, keep it too', () => {
+    const s = board(EMERALD, [MUSE], 9, 0);
+    s.runner.stack.push(...s.runner.grip.splice(1));
+    for (const title of ['Touchstone', 'Dr. Nuka Vrolyck', 'Revolver', 'Creative Commission', 'Simulchip', 'Khusyuk', 'Ritual', 'Coalescence', 'DZMZ Optimizer'])
+      s.runner.grip.push(s.runner.stack.splice(s.runner.stack.findIndex(c => cardDef(c).title === title), 1)[0]);
+    const at = executeAction(s, { type: 'END_TURN', player: 'runner' });
+    const a = agentDecision('runner', () => answerPrompt(at, 'runner'));
+    const out = a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'discard' ? a.choice.cardInstanceIds.map(id => cardDef(findCardAnywhere(at, id)!).title) : [];
+    expect(out).toHaveLength(5);
+    expect(out).not.toContain('Muse');
+  });
+
+  it('takes its whole memory unit once it hosts a program, with nothing for the search', () => {
+    const s = board(EMERALD, [], 12);
+    const muse = { ...createCardInstance(s, MUSE), isRezzed: true };
+    agentDecision('runner', () => {
+      const alone = runnerEffect(s, MUSE, muse)!, hosting = runnerEffect(s, MUSE, { ...muse, hostedCardIds: ['any'] })!;
+      expect(alone).toBeLessThan(0);
+      expect(hosting / alone).toBeCloseTo(1 / 0.3);
+    });
+  });
 });
 
 describe('Muse installed at an ice by Arissana', () => {
-  const met = () => {
+  const inPlay = (s: GameState, title: string) => {
+    const [c] = s.runner.stack.splice(s.runner.stack.findIndex(x => cardDef(x).title === title), 1);
+    s.runner.rig.programs.push({ ...c, isRezzed: true });
+    s.runner.memoryUnitsUsed += cardDef(c).memory_cost ?? 0;
+  };
+  const met = (...rig: string[]) => {
     const s = guarded(board(UMBRELLA, [MUSE], 12));
+    for (const title of rig) inPlay(s, title);
     const ice = s.corp.servers.remote1.ice[0];
     let at = executeAction(s, { type: 'INITIATE_RUN', player: 'runner', targetServerId: 'remote1' });
     for (let n = 0; n < 9 && !at.activeRun!.encounter; n++) at = executeAction(at, getLegalActions(at, 'corp').some(a => a.type === 'PASS') ? { type: 'PASS', player: 'corp' } : { type: 'CONTINUE_RUN', player: 'runner' });
@@ -174,6 +206,35 @@ describe('Muse installed at an ice by Arissana', () => {
     });
     expect(picks).toEqual([['stops', false], ['gets in', true]]);
   }, 60_000);
+  it('a run planned with it that stops short is worth less than none, on the line and with the board it leaves', () => {
+    const s = board(UMBRELLA, [MUSE], 9, 1);
+    s.runner.stack.push(...s.runner.grip.splice(-1));
+    for (const ice of [KESSLEROID, KESSLEROID, BOTO]) installIceForTest(s, ice, 'remote1');
+    const id = installCorpForTest(s, AGENDA, 'remote1');
+    s.corp.servers.remote1.root.find(c => c.instanceId === id)!.advancementCounters = 3;
+    s.corp.credits = 12;
+    inPlay(s, 'Umbrella');
+    agentDecision('runner', () => inDecision(s, 'runner', () => {
+      const line = runLine(s, 'remote1');
+      expect(line.line.some(x => x.kind === 'fetch')).toBe(true);
+      expect(line.reaches).toBe(false);
+      expect(line.worth).toBeLessThan(0);
+      const read = runOutcome(s, 'remote1')!;
+      expect(read.worth + evaluate(read.after, 'runner') - evaluate(s, 'runner')).toBeLessThan(0);
+    }));
+  });
+  it('trashed for the memory of the program it brought, it is still asked whether the run gets in', () => {
+    const { at } = met('Umbrella', 'Propeller', 'Revolver', 'Monkeywrench');
+    const asked: GameState[] = [];
+    const pick = agentDecision('runner', () =>
+      runInstall(at, getLegalActions(at, 'runner'), undefined, b => (b === at ? 0 : 50), b => {
+        asked.push(b);
+        return { kind: 'out' };
+      }),
+    );
+    expect(asked.some(b => b.runner.heap.some(c => c.cardCode === MUSE))).toBe(true);
+    expect(pick).toBeUndefined();
+  });
   it("is not offered to another list's Runner", () => {
     const { at, ice } = met();
     const other = structuredClone(at);
