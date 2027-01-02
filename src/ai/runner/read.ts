@@ -10,7 +10,7 @@ import { runClick, runFactsOf } from '../subroutineCosts';
 import { type CardTake, cardTakes, runPayers, takeRate } from './cardCredits';
 import { runLine } from './runLine';
 import { loweringFlag } from '../iceTrash';
-import { gripCard, gripLeft, installDraws } from '../keptInstall';
+import { gripCard, gripLeft, handSearched, installDraws, searchedLeft } from '../keptInstall';
 import { type EndBoard, cardGain, endPurse, lineHarm, rezzedOn, runSpendSurcharge } from './walkWorth';
 import type { WalkStopper } from '../walk/traversal';
 
@@ -218,13 +218,14 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
     }
   }
   const offClock = p.offClock ?? [];
-  const worth = a.worth - offClock.reduce((n, c) => n + c.worth, 0) - earnedWorth + p.money - unwritten + p.damage + p.tags + p.counters + p.lostCards + (e.gripAt === undefined ? 0 : installDraws(state)) + p.corpMoney - p.corpLoss - (1 - p.win) * p.payoff - runSpendSurcharge(p);
+  const worth = a.worth - offClock.reduce((n, c) => n + c.worth, 0) - earnedWorth + p.money - unwritten + p.damage + p.tags + p.counters + p.lostCards + (e.gripAt === undefined ? 0 : installDraws(state)) - (p.ifIn ?? 0) + p.corpMoney - p.corpLoss - (1 - p.win) * p.payoff - runSpendSurcharge(p);
   const [programs, hardware, resources] = cards.rig;
   const r = { ...r0, rig: { ...r0.rig, programs, hardware, resources } };
   const was = state.runner;
   // The program of the grip the line installed is on the board as the run leaves it (its card drawn is not: the worth keeps that)
   const placed = a.line.find(x => x.kind === 'fetch' && x.card === null);
   const program = placed?.kind === 'fetch' ? gripCard(onto, placed.program) : undefined;
+  const searched = placed?.kind === 'fetch' && !program ? handSearched(onto, placed.program) : undefined;
   const gone = new Set(e.gone.filter(i => !e.bounced.includes(i)).map(i => a.rig[i]));
   const back = new Set(e.bounced.map(i => a.rig[i]));
   const keep = <T extends { instanceId: string }>(list: T[]) => list.filter(c => !gone.has(c.instanceId) && !back.has(c.instanceId));
@@ -243,7 +244,7 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
       return { ...c, tokens };
     });
   // The grip: damage takes cards (which ones is chance; the playout keeps the first ones), a bounce adds the card back
-  const hand = r.grip.filter(c => c !== program);
+  const hand = r.grip.filter(c => c !== program && c !== searched?.by);
   const grip = [...hand.slice(0, Math.max(0, hand.length - e.damage - e.discard)), ...rig.filter(c => back.has(c.instanceId))];
   // The run's record: a run begun on `onto` has its entry (the engine's, at initiation); a plain run's is added
   // A redirected run's record names the server it changed to (the engine's approachServer does the same).
@@ -287,7 +288,7 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
       rig: { ...r.rig, programs: counted(r.rig.programs), hardware: keep(r.rig.hardware), resources: counted(r.rig.resources) },
     },
   };
-  return { worth, after: program && e.gripAt !== undefined ? gripLeft(after, e.gripAt, program) : after };
+  return { worth, after: program && e.gripAt !== undefined ? gripLeft(after, e.gripAt, program) : searched && e.gripAt !== undefined ? searchedLeft(after, e.gripAt, searched.by, searched.found) : after };
 }
 
 /** The Corp's installed cards `ids` off its board and into Archives, faceup if the Runner could see them (rules 4.4.6b) or `rezzed` first (a stopper's use). */

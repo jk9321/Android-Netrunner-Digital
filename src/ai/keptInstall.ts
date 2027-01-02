@@ -13,6 +13,7 @@ import { heldWorth } from './handValues';
 import { usedUpPrice } from './iceCosts';
 import { loweringFlag, loweringSpent } from './iceTrash';
 import { K } from './params';
+import { searchDeck, searcher } from './effectValues';
 import { P, runnerFrame } from './pricing';
 import { memo, RATES } from './valueModel';
 import { plannedSubroutines } from './subroutineCosts';
@@ -100,12 +101,12 @@ const ownCounters = (found: CardInstance) => (spends: PlanSpends): boolean => (!
  * Getting past `ice` with `found` installed at it for `fetch` credits, or undefined: it doesn't, or can't be paid for.
  * `spent`: the installed card that fetches it, gone with it; `trashes`: what may be trashed for it, cheapest first: the
  * first that leaves the memory and a way through is taken. Nothing dearer than `most`. `own`: by a break that spends no
- * counter but those `found` comes with.
+ * counter but those `found` comes with. `host`: the memory of a card that comes down with it (Muse).
  */
-function useOf(state: GameState, ice: CardInstance, found: CardInstance, fetch: number, trashes: (CardInstance | undefined)[], spent?: CardInstance, most = Infinity, own = false): KeptUse | undefined {
+function useOf(state: GameState, ice: CardInstance, found: CardInstance, fetch: number, trashes: (CardInstance | undefined)[], spent?: CardInstance, most = Infinity, own = false, host = 0): KeptUse | undefined {
   const { rig } = state.runner;
   if (fetch > state.runner.credits) return undefined;
-  const free = memoryLimit(state) - state.runner.memoryUnitsUsed + (spent && rig.programs.includes(spent) ? memoryOf(spent) : 0);
+  const free = memoryLimit(state) - state.runner.memoryUnitsUsed - host + (spent && rig.programs.includes(spent) ? memoryOf(spent) : 0);
   const load = CARDS[found.cardCode]?.installLoads;
   const hosted = CARDS[found.cardCode]?.holdFacts?.breaksHostSubroutine;
   const down: CardInstance = { ...found, isRezzed: true, faceUp: true, tokens: load ? { [load.counter]: load.n } : {}, hostedOnId: hasKeyword(found, 'trojan') ? ice.instanceId : undefined };
@@ -212,9 +213,38 @@ export interface GripUse extends KeptUse {
    * evaluate difference; the credits of the install and of this run's breaks are not: the walk pays those.
    */
   worth: number;
+  /** Brought by a search card of the grip (handSearch): the part of `worth` that counts only in a line that reaches the server, so what it leaves behind never pays for a line that stops. */
+  ifIn?: number;
 }
+/**
+ * Whether a run's end gives a program brought by a search card of the hand (handSearch) the worth it has after the run: only
+ * where the run gets in. Asked of each end by the walk (walkWorth.ts endParts, GripUse.ifIn) and of the line from the board
+ * it leaves by an install weighed at the ice (runner/runInstall.ts).
+ */
+export const searchedPays = (end: { kind: string } | null): boolean => end?.kind === 'breach';
 /** The program of the grip a run's step names (GripUse, WalkBoard.fromGrip). */
 export const gripCard = (state: GameState, code: string): CardInstance | undefined => state.runner.grip.find(c => c.cardCode === code);
+/** The card of the hand that searches as it is installed (Muse), in a deck built around them: the grip's installer may put it down at an ice. */
+const handSearch = (state: GameState): CardInstance | undefined => (searchDeck(state) ? state.runner.grip.find(searcher) : undefined);
+/** What it can bring: one program of each name from the stack, the heap and the rest of the hand, itself and its like left out. */
+const searchable = (state: GameState): CardInstance[] =>
+  memo(state, 'handSearchable', () => {
+    const byName = new Map<string, CardInstance>();
+    for (const c of [...state.runner.stack, ...state.runner.heap]) if (cardDef(c).type_code === 'program' && !hasKeyword(c, 'daemon') && !byName.has(c.cardCode)) byName.set(c.cardCode, c);
+    return [...byName.values()].sort((a, b) => a.cardCode.localeCompare(b.cardCode));
+  });
+/** The search card of the hand and the program `code` it brings in a run, where the hand holds no such program itself. */
+export function handSearched(state: GameState, code: string): { by: CardInstance; found: CardInstance } | undefined {
+  const by = handSearch(state);
+  const found = by && searchable(state).find(c => c.cardCode === code);
+  return by && found ? { by, found } : undefined;
+}
+/** gripLeft for a program `found` brought by the search card `by` of the hand. */
+export function searchedLeft(state: GameState, iceId: string, by: CardInstance, found: CardInstance, trash?: CardInstance): GameState {
+  const out = (l: CardInstance[]) => l.filter(c => c.instanceId !== found.instanceId);
+  const at: GameState = { ...state, runner: { ...state.runner, stack: out(state.runner.stack), heap: [...out(state.runner.heap), by], grip: [...state.runner.grip.filter(c => c.instanceId !== by.instanceId), found] } };
+  return gripLeft(at, iceId, found, trash);
+}
 /** The board as a program of the grip installed at the ice `iceId` leaves it once the run is over: out of the hand, a trojan on its ice (any other is trashed as the run ends), `trash` in the heap, the turn's use spent. */
 export function gripLeft(state: GameState, iceId: string, program: CardInstance, trash?: CardInstance): GameState {
   const { rig, grip, heap } = state.runner;
@@ -237,16 +267,33 @@ export function gripUse(state: GameState, ice: CardInstance): GripUse | undefine
     let best: GripUse | undefined;
     // What the installed cards pass it for: an install that saves nothing over that is no step
     const alone = bestBreakPlan(state, ice, plannedSubroutines(state, ice).length);
+    const gained = (after: GameState) => evaluate(ended(after), 'runner') - evaluate(ended(state), 'runner');
+    const weigh = (use: KeptUse | undefined, left: (trash?: CardInstance) => GameState): boolean => {
+      if (!use) return false;
+      const worth = gained(left(use.trash)) + installDraws(state);
+      // The loss of what is trashed is in the worth
+      const price = use.price - (use.trash ? trashPrice(state, use.trash) : 0);
+      if ((alone && use.credits >= alone.credits && price - worth >= alone.credits + alone.value) || (best && price - worth >= best.price - best.worth)) return false;
+      best = { ...use, price, worth };
+      return true;
+    };
     const names = new Set<string>();
     for (const card of state.runner.grip) {
       if (cardDef(card).type_code !== 'program' || names.has(card.cardCode) || !names.add(card.cardCode) || !changesIce(state, ice, card)) continue;
-      const use = handUse(state, ice, card);
-      if (!use) continue;
-      const worth = evaluate(ended(gripLeft(state, ice.instanceId, card, use.trash)), 'runner') - evaluate(ended(state), 'runner') + installDraws(state);
-      // The loss of what is trashed is in the worth
-      const price = use.price - (use.trash ? trashPrice(state, use.trash) : 0);
-      if (alone && use.credits >= alone.credits && price - worth >= alone.credits + alone.value) continue;
-      if (!best || price - worth < best.price - best.worth) best = { ...use, price, worth };
+      weigh(handUse(state, ice, card), trash => gripLeft(state, ice.instanceId, card, trash));
+    }
+    const by = handSearch(state);
+    if (!by) return best;
+    let brought: GameState | undefined;
+    for (const found of searchable(state)) {
+      if (!changesIce(state, ice, found) || names.has(found.cardCode)) continue;
+      const left = (trash?: CardInstance) => searchedLeft(state, ice.instanceId, by, found, trash);
+      if (weigh(useOf(state, ice, found, (cardDef(by).cost ?? 0) + (cardDef(found).cost ?? 0), [undefined, ...losable(state, ice)], undefined, Infinity, false, memoryOf(by)), left)) brought = left(best!.trash);
+    }
+    if (best && brought) {
+      // A line that stops is charged for the board without the program it brought
+      const { rig } = brought.runner;
+      best.ifIn = best.worth - Math.min(0, gained({ ...brought, runner: { ...brought.runner, rig: { ...rig, programs: rig.programs.filter(c => c.instanceId !== best!.program.instanceId) } } }));
     }
     return best;
   });
