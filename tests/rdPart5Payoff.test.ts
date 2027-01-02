@@ -170,7 +170,7 @@ describe('R-D Part 5: a money run event\'s payoff on the success end board', () 
     const o = runEventOptions(CLEAN_GETAWAY, s);
     const l = inDecision(s, 'runner', () => runLine(s, 'hq', o));
     expect(l.reaches).toBe(true);
-    expect(l.end?.reran).toBe(true);
+    expect(l.end?.reran).toBe(1);
     expect(l.parts!.payoff).toBe(0);
     const row = inDecision(s, 'runner', () => runRow(s, 'hq', o));
     expect(row.gain).toBeUndefined();

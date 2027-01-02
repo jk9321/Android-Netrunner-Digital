@@ -12,7 +12,8 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { HeuristicRunnerAI, createAgent } from '../src/ai';
-import { type GameState, actingSide, executeAction } from '../src/core';
+import { type GameState, actingSide, executeAction, getLegalActions } from '../src/core';
+import { findInstalledCorpCard } from '../src/core/engine/helpers';
 import { CARDS } from '../src/ai/cards';
 import { corpCardValue } from '../src/ai/evaluate';
 import { asSide, withPricing } from '../src/ai/pricing';
@@ -21,10 +22,11 @@ import type { RunOptions } from '../src/ai/runs';
 import { runnerPorts } from '../src/ai/runnerPorts';
 import { stopperDenialWorth } from '../src/ai/stopperDenial';
 import { serverStoppers } from '../src/ai/walk/stoppers';
-import { installCorpForTest, installIceForTest } from './helpers';
+import { installCorpForTest, installIceForTest, installProgramForTest } from './helpers';
 import { inDecision } from './helpers/pricing';
 
 const B1001 = '34065', RED_ROOM = '36045', VOID = '30050', LEO = '35035', TRANSPORT = '26121', EVENT_HORIZON = '36058';
+const PALISADE = '30072', CLEAVER = '30006', KESSLEROID = '35075', FLYSWATTER = '35079';
 const board = (turn: 16 | 19): GameState => JSON.parse(readFileSync(new URL(`./fixtures/issue-110-t${turn}.json`, import.meta.url), 'utf8'));
 const b1001Of = (s: GameState) => s.corp.servers['remote-1'].root.find(c => c.cardCode === B1001)!;
 const ask = (s: GameState, server: string, options: RunOptions = {}) => asSide('runner', () => inDecision(s, 'runner', () => runLine(structuredClone(s), server, options)));
@@ -33,6 +35,30 @@ const ranked = (s: GameState) => {
   return asSide('runner', () => ai.rankMainActions(s));
 };
 const runRow = (rows: ReturnType<typeof ranked>, server: string) => rows.find(r => r.action.type === 'INITIATE_RUN' && r.action.targetServerId === server)?.score ?? -Infinity;
+/** T19 with B-1001 behind three rezzed ice and 3 credits: the steal in Remote 16 wins, the trash is out of reach. */
+const walled = (tags: number): GameState => {
+  const s = board(19);
+  for (const ice of [KESSLEROID, FLYSWATTER, KESSLEROID]) installIceForTest(s, ice, 'remote-1', true);
+  s.runner.tags = tags;
+  s.runner.credits = 3;
+  return s;
+};
+/** The Runner's turn played by the Normal agents, the Corp using B-1001 wherever it may: the board it ends on and the runs made. */
+const playTurn = (from: GameState): { end: GameState; runs: number } => {
+  let s = from;
+  let runs = 0;
+  const runner = createAgent('runner', 'normal');
+  const corp = createAgent('corp', 'normal');
+  for (let i = 0; i < 200 && !s.winner && s.turnNumber === from.turnNumber && s.activePlayer === 'runner'; i++) {
+    const side = actingSide(s);
+    if (!side) break;
+    const stop = side === 'corp' && s.activeRun && !s.pendingPrompts.length ? getLegalActions(s, 'corp').find(a => a.type === 'USE_ABILITY' && findInstalledCorpCard(s, a.cardInstanceId)?.card.cardCode === B1001) : undefined;
+    const action = stop ?? (side === 'runner' ? runner : corp).chooseAction(s);
+    if (action.type === 'INITIATE_RUN') runs++;
+    s = executeAction(s, action);
+  }
+  return { end: s, runs };
+};
 /** The #110 board without B-1001 (its Remote 1 empty): for the other stoppers' boards. */
 const without1001 = (s: GameState): GameState => {
   const x = structuredClone(s);
@@ -79,14 +105,39 @@ describe('the #110 board (Jeff\'s bug): B-1001 ends every run the Runner is tagg
     expect(asSide('corp', () => corpCardValue(b, s, 'corp'))).toBe(2);
   });
 
-  it('C2: at 2 tags the walk may clear one, so that B-1001 ends the first run on the last tag and the rerun gets in (tagUseful reads a tag-paid stopper)', () => {
+  it('C2: where a pass costs more than clearing a tag, the walk clears one (tagUseful reads a tag-paid stopper): 2 tags, 3 credits a pass, 11 credits', () => {
     const s = board(19);
+    s.corp.badPublicity = 0;
+    s.corp.servers['remote-16'].ice = [];
+    installIceForTest(s, PALISADE, 'remote-16', true);
+    installProgramForTest(s, CLEAVER);
     s.runner.tags = 2;
-    s.runner.credits = 6;
+    s.runner.credits = 11;
+    // A pass costs 3 and the line gets in with 3 left: three passes ask 12, a tag cleared (2) and two passes 11
     const a = ask(s, 'remote-16');
     expect(a.reaches).toBe(true);
-    expect(a.end).toMatchObject({ tags: 0 });
+    expect(a.end).toMatchObject({ tags: 0, reran: 1 });
   });
+
+  it.each([[1, 2], [2, 3], [3, 4], [4, 5]])('%i tags: a run gets in past B-1001 with %i clicks, not with one fewer (each end takes a tag, each rerun a click, 5.2.7f)', (tags, clicks) => {
+    const at = (n: number): GameState => {
+      const s = board(19);
+      return { ...s, runner: { ...s.runner, tags, clicks: n } };
+    };
+    expect(ask(at(clicks), 'remote-16').reaches).toBe(true);
+    expect(ask(at(clicks - 1), 'remote-16').reaches).toBe(false);
+  });
+
+  it.each([2, 3])('T19 with B-1001 behind three rezzed ice, %i tags and 3 credits: against a Corp that always pays it the Normal Runner runs until it is in, and wins', tags => {
+    const s = walled(tags);
+    const { end, runs } = playTurn(s);
+    expect(end.winner).toBe('runner');
+    expect(runs).toBe(tags + 1);
+  }, 120_000);
+
+  it('the same at 4 tags: one stop more than its clicks allow, so it makes no run', () => {
+    expect(playTurn(walled(4)).runs).toBe(0);
+  }, 120_000);
 });
 
 describe('a stopper is not a lock on every server, and the Corp reads one use', () => {
@@ -127,24 +178,32 @@ describe('the class: a stopper stops as often as its limit lets it (the red team
     expect(Object.entries(r16).filter(([id]) => s.corp.servers['remote-16'].root.some(c => c.instanceId === id) || s.corp.servers['remote-1'].root.some(c => c.instanceId === id)).every(([, t]) => t === undefined)).toBe(true); // Void, B-1001
   });
 
-  it('The Red Room in HQ: 2 counters end the run on Remote 16 and its rerun; 1 counter ends one, the rerun gets in', () => {
+  it('The Red Room in HQ: n counters end n runs on Remote 16, so the Runner needs n + 1 clicks', () => {
     const s = without1001(board(19));
     const red = installCorpForTest(s, RED_ROOM, 'hq', true);
-    const withPower = (power: number): GameState => {
+    const at = (power: number, clicks: number): GameState => {
       const x = structuredClone(s);
       x.corp.servers.hq.root.find(c => c.instanceId === red)!.tokens = { power };
+      x.runner.clicks = clicks;
       return x;
     };
-    expect(ask(withPower(2), 'remote-16').reaches).toBe(false);
-    expect(ask(withPower(1), 'remote-16').reaches).toBe(true);
+    for (const power of [1, 2, 3]) {
+      expect(ask(at(power, power), 'remote-16').reaches, `${power} counters, ${power} clicks`).toBe(false);
+      expect(ask(at(power, power + 1), 'remote-16').reaches, `${power} counters, ${power + 1} clicks`).toBe(true);
+    }
   });
 
-  it('Anoetic Void on Remote 16: the Corp able to pay twice ends both approaches; able to pay once, the rerun gets in', () => {
+  it('Anoetic Void on Remote 16 at 2 clicks: the Corp able to pay twice ends both runs; short of credits or of cards in HQ for the second, the rerun gets in', () => {
     const s = without1001(board(19));
     installCorpForTest(s, VOID, 'remote-16', true);
-    const withCredits = (credits: number): GameState => ({ ...structuredClone(s), corp: { ...structuredClone(s.corp), credits } });
-    expect(ask(withCredits(4), 'remote-16').reaches).toBe(false);
-    expect(ask(withCredits(3), 'remote-16').reaches).toBe(true);
+    s.runner.clicks = 2;
+    const at = (credits: number, hq: number): GameState => ({ ...structuredClone(s), corp: { ...structuredClone(s.corp), credits, hq: s.corp.hq.slice(0, hq) } });
+    expect(ask(at(4, 4), 'remote-16').reaches).toBe(false);
+    expect(ask(at(3, 4), 'remote-16').reaches).toBe(true);
+    expect(ask(at(4, 3), 'remote-16').reaches).toBe(true);
+    const third = at(4, 4);
+    third.runner.clicks = 3;
+    expect(ask(third, 'remote-16').reaches).toBe(true);
   });
 
   it('Anoetic Void fires once at one approach ("whenever the Runner approaches", 6.9.4g): a run Shred keeps going gets in, though the Corp could pay Void again', () => {

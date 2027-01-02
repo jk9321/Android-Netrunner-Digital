@@ -283,7 +283,7 @@ describe('E: Alarm Clock against LEO, the rerun after a card-begun run', () => {
     // Corp lets it in (no LEO stop, no rerun); live and cleared still agree. Jailbreak's HQ breach is still stopped and rerun.
     // R-476 (R&D at the pool's odds, hiddenPool.ts zoneAgendaOdds): Beatriz's breach is stopped and rerun too; live and
     // cleared still agree
-    expect(live.end?.reran).toBe(true);
+    expect(live.end?.reran).toBe(1);
     expect(live.end).toEqual(plain.end);
     expect(live.parts?.breach).toBe(plain.parts?.breach);
   }, 300_000);

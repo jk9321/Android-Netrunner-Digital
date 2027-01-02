@@ -247,12 +247,12 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   const grip = [...hand.slice(0, Math.max(0, hand.length - e.damage - e.discard)), ...rig.filter(c => back.has(c.instanceId))];
   // The run's record: a run begun on `onto` has its entry (the engine's, at initiation); a plain run's is added
   // A redirected run's record names the server it changed to (the engine's approachServer does the same).
-  // A line that ran the server again after a stopper's end (`reran`) made two runs, the first ended: on the server
+  // A line that ran the server again after a stopper's end (`reran`) made that many runs more, all but the last ended: the first on the server
   // of a destination's trigger that ended it (WalkStopper.at; only a redirected first run reaches one, the rerun is
-  // never redirected), else the target
+  // never redirected), else the target, as the others
   const record = { server: e.dest ?? server, successful: e.kind === 'breach' };
   const endedAt = (e.stop ?? []).map(u => a.stoppers?.[Number(u.split('.')[0])]?.at).find(x => x !== undefined);
-  const records = e.reran ? [{ server: endedAt ?? server, successful: false }, record] : [record];
+  const records = [...Array.from({ length: e.reran ?? 0 }, (_, i) => ({ server: (i === 0 ? endedAt : undefined) ?? server, successful: false })), record];
   const runs = onto.activeRun ? [...onto.runsThisTurn.slice(0, -1), ...records] : [...onto.runsThisTurn, ...records];
   // The clicks: the run's own (taken on `onto` if begun there) and those the line spent after it (from the run's start clicks)
   const clicks = onto.runner.clicks - (onto.activeRun ? 0 : 1) - (a.startClicks - e.clicks);

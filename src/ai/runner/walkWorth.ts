@@ -86,8 +86,8 @@ export interface EndBoard {
   stop?: string[];
   /** The Corp's cards its encounter choices lost on the line (WalkState.lost). */
   lost?: string[];
-  /** The line ran the server again after a stopper's end (WalkState.reran): two runs, the first ended. */
-  reran?: boolean;
+  /** How many times the line ran the server again after a stopper's end (WalkState.reran): every run but the last ended. */
+  reran?: number;
   /** The server the line's redirect took the run to (WalkState.dest; Traversal.arrive), breached in place of the target. */
   dest?: string;
 }

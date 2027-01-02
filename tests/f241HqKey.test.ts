@@ -94,7 +94,7 @@ describe('F241 B: a hold question keys HQ size only as its walk reads it', () =>
     // named by the helper all the same, so a later Corp board with them keys them
     const q = counted(() => questions(made([[C.PALISADE, true]], { grip: 5, clicks: 2, hq: 6 }), 'remote1')[0]);
     const target = { server: 'remote1', ice: q.ice };
-    expect(hqAsRead({ ...q.board, hq: 6 }, [{ ...target, stoppers: [{ id: 'x', window: 'trigger', uses: [], credits: 2, hq: 2, tags: 0 }] }], q.first, [], q.maxClicks)).toBe(2);
+    expect(hqAsRead({ ...q.board, hq: 6 }, [{ ...target, stoppers: [{ id: 'x', window: 'trigger', uses: [], credits: 2, hq: 2, tags: 0, times: 1 }] }], q.first, [], q.maxClicks)).toBe(2);
     expect(hqAsRead({ ...q.board, hq: 6, firstEnd: { x: 3 } }, [target], q.first, [], q.maxClicks)).toBe(3);
   });
 

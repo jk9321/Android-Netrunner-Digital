@@ -518,9 +518,9 @@ export interface WalkState {
    * the end board's (the Corp's cards lost, priced by the Runner's worth; the playout's after-board). Absent: none.
    */
   stop?: string[];
-  /** The run was ended by a stopper just now (`reopen`: the Runner may run the target again, once a walk), or was run again (`reran`). */
+  /** The run was ended by a stopper just now (`reopen`: the Runner may run the target again), or was run again (`reran`: how many times). */
   reopen?: boolean;
-  reran?: boolean;
+  reran?: number;
   /** The server the run approaches and breaches after a redirect (WalkRedirect), this run only; absent, the target's. */
   dest?: string;
   /** The Corp's cards lost to its encounter choices, `${ice id}:z` (ZATO: the ice) or `${ice id}:a` (Anvil: its other card), sorted. */
@@ -598,7 +598,8 @@ const inert = (f: SubFacts) => !f.orEndRun && f.does.every(e => INERT.has(e.kind
  * Unsmiling Tsarevna). `useful`: a change can come before a read on one run (the targets' ice outermost first, each
  * ice's rez use then its subroutines in order, then the stoppers; Shred's end and a borrow's lent subroutines anywhere),
  * or the walk makes more than one run (`runs`) and has both. `drops`: the most cards that can leave HQ over `runs` runs
- * (Anemone once a walk each, Boto once a run, a stopper and Shred once a walk). `grows`: the most a run's draws add.
+ * (Anemone once a walk each, Boto once a run, a stopper and Shred once a walk: only the Corp's questions read it, where a
+ * stopper is used once). `grows`: the most a run's draws add.
  */
 export interface HqScan {
   fixed: number;
@@ -612,7 +613,7 @@ export function hqScan(board: WalkBoard, targets: { ice: ScanIce[]; stoppers?: W
   /**
    * One reader or changer as a run meets it: `changes`, HQ moves with the run going on (a draw, Anemone's trash); `ends`,
    * HQ shrinks as the run ends (Boto's, a stopper's trash: a change for later runs only); `again`, it reads on every
-   * run (Boto, Piranhas), else once a walk.
+   * run (Boto, Piranhas, a stopper the Corp can pay again), else once a walk.
    */
   interface Item {
     reads: boolean;
@@ -667,7 +668,7 @@ export function hqScan(board: WalkBoard, targets: { ice: ScanIce[]; stoppers?: W
     for (const x of t.stoppers ?? []) {
       fixed = Math.max(fixed, x.hq);
       stopHq += x.hq;
-      if (x.hq > 0) items.push({ reads: true, changes: false, ends: true, again: false });
+      if (x.hq > 0) items.push({ reads: true, changes: false, ends: true, again: x.times !== 1 });
     }
     if (swapItem) items.push(swapItem);
     order.push(items);
@@ -1040,7 +1041,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // A toll reads no tags (TollFacts has no tag condition), so the approach facts add nothing here: they join tagGains
     this.tagUseful = all.some(f => f.when?.kind === 'runnerTagsAtLeast') || allEffects.some(e => (e.kind === 'endRun' && e.if?.kind === 'runnerTagsAtLeast') || ((e.kind === 'damage' || e.kind === 'tags') && e.n === 'runnerTags') || (e.kind === 'corpGainsCredits' && e.n === 'perRunnerTag')) || targets.some(t => t.stoppers?.some(s => s.tags > 0 && s.times === undefined));
     // More than one run when the turn goes on after an end (retries), runs several targets, begins with the
-    // turn-start run, or may rerun after a stopper's end
+    // turn-start run, or may rerun after a stopper's end (hqScan asks only whether there is a later run, however many)
     const runs = retries || targets.length > 1 || this.startsTurn || targets.some(t => t.stoppers?.length) ? 2 : 1;
     const hq = hqScan(board, targets, lent, runs);
     this.hqKeyed = hq.useful;
@@ -1072,7 +1073,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
 
   /** The walk state in a memo key (run j: the clicks only where they are read, the stack where a run may follow). */
   private wsKey(ws: S, j: number): string {
-    return `${this.clicksRead[j] ? ws.clicks : '-'}|${ws.tags}|${ws.grip}|${this.retries || j < this.targets.length - 1 ? ws.stack : '-'}|${ws.corp}|${ws.fund}|${ws.hosted}|${ws.stealth}|${ws.programs}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.spike ? 1 : 0}|${ws.mayfly}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.retries ? (ws.moved ? '|1' : '|0') : ''}${this.useKey(ws, true)}${this.board.firstEnd ? (ws.endUsed ? '|E' : '|e') : ''}${ws.stop ? `|s${ws.stop}${ws.reran ? 'r' : ''}` : ''}${ws.startRun ? '|S' : ''}${ws.owed ? `|o${ws.owed}` : ''}${ws.swap ? '|W' : ''}${ws.lost ? `|l${ws.lost}` : ''}${this.hqKey(ws)}${this.r.keyTail(ws)}`;
+    return `${this.clicksRead[j] ? ws.clicks : '-'}|${ws.tags}|${ws.grip}|${this.retries || j < this.targets.length - 1 ? ws.stack : '-'}|${ws.corp}|${ws.fund}|${ws.hosted}|${ws.stealth}|${ws.programs}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.spike ? 1 : 0}|${ws.mayfly}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.retries ? (ws.moved ? '|1' : '|0') : ''}${this.useKey(ws, true)}${this.board.firstEnd ? (ws.endUsed ? '|E' : '|e') : ''}${ws.stop ? `|s${ws.stop}${ws.reran ? `r${ws.reran}` : ''}` : ''}${ws.startRun ? '|S' : ''}${ws.owed ? `|o${ws.owed}` : ''}${ws.swap ? '|W' : ''}${ws.lost ? `|l${ws.lost}` : ''}${this.hqKey(ws)}${this.r.keyTail(ws)}`;
   }
 
   /** The line's HQ moves and R&D draws, in a memo key where the walk reads them. */
@@ -1179,7 +1180,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // Service's credits), paid as the run is initiated, from the pool, before the fund is filled (6.9.1b)
     const cost = this.board.runCosts?.[this.targets[j].server];
     if (ws.clicks < runs + (cost?.clicks ?? 0)) return this.r.fail;
-    const key = `b|${this.inner[j][this.targets[j].ice.length - 1] ?? this.targets[j].server}|${this.later[j]}|${ws.clicks}|${ws.tags}|${ws.grip}|${ws.stack}|${ws.corp}|${ws.hosted}|${ws.stealth}|${ws.programs}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.useKey(ws, false)}${ws.stop ? `|s${ws.stop}${ws.reran ? 'r' : ''}` : ''}${this.hqKey(ws)}${this.r.keyTail(ws)}`;
+    const key = `b|${this.inner[j][this.targets[j].ice.length - 1] ?? this.targets[j].server}|${this.later[j]}|${ws.clicks}|${ws.tags}|${ws.grip}|${ws.stack}|${ws.corp}|${ws.hosted}|${ws.stealth}|${ws.programs}|${this.counters(ws)}|${ws.gone}|${ws.up}|${ws.drew ? 1 : 0}|${ws.chose}|${ws.trashed}|${ws.bp}${this.runKey(ws)}${this.useKey(ws, false)}${ws.stop ? `|s${ws.stop}${ws.reran ? `r${ws.reran}` : ''}` : ''}${this.hqKey(ws)}${this.r.keyTail(ws)}`;
     const hit = this.memo.get(key);
     if (hit !== undefined) return hit;
     // 6.9.1b, 10.6.3a: the bad publicity fund is filled as each run begins, with what the Corp took on earlier runs
@@ -1305,7 +1306,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * the Runner's tags) and its end goes through `ended` with the run going on as `on` (Shred's first end: the cost
    * stays paid and the Corp may use another). Each is used as often as it can be paid (WalkStopper.times, the walk
    * state's cost checks) and an approach trigger once per approach (`fired`: the stoppers used in this window, read on
-   * the way on from a first end); after an end, one rerun (`reopen`), which a stopper the Corp can pay again ends too.
+   * the way on from a first end); after an end, a rerun (`reopen`): one a walk where every stopper is
+   * used once (the Corp's decisions read them so), else as many as the clicks allow, each ended as often as the Corp can pay.
    */
   private stops(ws: S, j: number, window: WalkStopper['window'], next: (w: S) => V, fired: readonly number[] = []): V {
     const list = this.targets[j].stoppers;
@@ -1321,6 +1323,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
       const card = list[si].uses[ui].card;
       if (card) gone.add(card);
     }
+    // Run again after every end while some stopper here may be paid more than once (a click each); else once a walk
+    const again = list.some(s => s.times !== 1);
     let end: V | undefined;
     let letIn: V | undefined;
     list.forEach((s, si) => {
@@ -1333,7 +1337,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
         if (u.card && (gone.has(u.card) || (u.ice && (ws.trashed.includes(u.card) || !(u.rezzed || ws.up.includes(u.card)))))) return;
         // An ice the use trashes is gone for the rest of the turn (`trashed`, as an ice that trashed itself)
         const trashed = u.card && u.ice ? [...ws.trashed, u.card].sort() : ws.trashed;
-        const w: S = { ...this.hqMoves(ws, -s.hq), corp: ws.corp - credits, tags: ws.tags - s.tags, trashed, stop: [...used, `${si}.${ui}`].sort(), reopen: !ws.reran };
+        const w: S = { ...this.hqMoves(ws, -s.hq), corp: ws.corp - credits, tags: ws.tags - s.tags, trashed, stop: [...used, `${si}.${ui}`].sort(), reopen: !ws.reran || again };
         letIn ??= next(ws);
         const v0 = this.ended(w, j, x => this.stops({ ...x, reopen: false }, j, window, next, s.window === 'trigger' ? [...fired, si] : fired), letIn);
         const v = this.st ? this.r.step!({ kind: 'corp', what: 'stop', ice: s.id, choice: u.card ?? 'end' }, v0) : v0;
@@ -1420,12 +1424,12 @@ export class Traversal<V, S extends WalkState = WalkState> {
     }
     if (!this.retries || !ws.moved) {
       const out = this.r.end(this.runEnds(ws), 'out');
-      // After a stopper's end the Runner may run the same target again, once, the stopper spent (`stop`): a bait run's
+      // After a stopper's end the Runner may run the same target again (`reopen`), the use spent (`stop`): a bait run's
       // worth is the run it opens. The rerun reads the server without a card a subroutine may have installed there
       // No rerun at the coarser grains (WalkGrain)
       if (!ws.reopen || ws.clicks < 1 || (this.r.grain && this.r.grain !== 'noGrip')) return out;
       if (letIn !== undefined && !f && this.r.value && this.r.value(out) > this.r.value(letIn)) return out;
-      const again = this.beforeRun({ ...ws, reopen: false, reran: true, fund: 0, gone: this.taken(ws.gone, ws.mayfly), mayfly: [], dest: undefined }, j);
+      const again = this.beforeRun({ ...ws, reopen: false, reran: (ws.reran ?? 0) + 1, fund: 0, gone: this.taken(ws.gone, ws.mayfly), mayfly: [], dest: undefined }, j);
       return this.r.runner(out, this.st ? this.r.step!({ kind: 'rerun', server: this.targets[j].server }, again) : again);
     }
     return this.beforeRun({ ...ws, fund: 0, gone: this.taken(ws.gone, ws.mayfly), mayfly: [], dest: undefined }, j);

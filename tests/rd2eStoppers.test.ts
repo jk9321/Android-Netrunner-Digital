@@ -93,7 +93,7 @@ describe('the bait and the rerun (C1, ruled 08:17Z; red team S1)', () => {
     const s3 = withClicks(b, 3);
     const a = asRunner(s3, () => runLine(s3, 'remote-4', { memory: memoryOf(b) }));
     expect(a.reaches).toBe(true);
-    expect(a.end?.reran).toBe(true);
+    expect(a.end?.reran).toBe(1);
     expect(a.end?.stop).toEqual(['0.0']);
     expect(a.parts!.corpLoss).toBeGreaterThan(0);
     // The line is this run's (red team C1-c): it ends at the Corp's stop, the rerun's steps cut
@@ -110,7 +110,7 @@ describe('the bait and the rerun (C1, ruled 08:17Z; red team S1)', () => {
     const s2 = withClicks(b, 2);
     const a = asRunner(s2, () => runLine(s2, 'remote-1', { memory: memoryOf(b) }));
     expect(a.reaches).toBe(true);
-    expect(a.end?.reran).toBe(true);
+    expect(a.end?.reran).toBe(1);
   }, 300_000);
 
   it('twin with no click for the rerun: the line does not run again, LEO\'s end stands', () => {
@@ -140,7 +140,7 @@ describe('the bait and the rerun (C1, ruled 08:17Z; red team S1)', () => {
     const s3 = withClicks(b, 3);
     const a = asRunner(s3, () => runLine(s3, 'remote-4', { memory: memoryOf(b), bonusCredits: 2 }));
     const plain = asRunner(s3, () => runLine(s3, 'remote-4', { memory: memoryOf(b) }));
-    expect(a.end?.reran).toBe(true);
+    expect(a.end?.reran).toBe(1);
     expect(a.end).toEqual(plain.end);
     expect(a.end?.fund).toBe(0);
     expect(a.parts?.breach).toBe(plain.parts?.breach);
