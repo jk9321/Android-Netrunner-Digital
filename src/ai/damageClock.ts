@@ -838,7 +838,7 @@ function liveCorpCards(state: GameState): CardInstance[] {
  * Corp's decklist (RULE-HIDDEN-INFO): the threat now; the Corp scoring first (free in its paid-ability windows, 5.6.1b,
  * 5.6.2a) an installed card it can advance to an agenda's requirement with all but one of its next-turn clicks, worth
  * the most such an agenda is; and, on the Runner's turn, its own steal this turn of the deck's biggest agenda still live,
- * while one can still come or may be missing from the board (ownStealOpen). An upper bound on purpose: the score, and the
+ * (or of the points flatlineOdds is weighing: pricing ownSteal), while one can still come or may be missing from the board (ownStealOpen). An upper bound on purpose: the score, and the
  * steal of a run the line added, are not on the boards the Runner prices (the walk's, runOutcome's).
  */
 export function threatReach(state: GameState): number {

@@ -235,12 +235,13 @@ describe('R-399: an unadvanced card behind two or more ice reads the measured ic
 
   it("a card that has sat a whole Corp turn behind 2 ice keeps the pool's share; one installed on the Corp's last turn reads the factor", () => {
     const s = board(POOL, [{ adv: 0, ice: 2 }]);
-    const p = onePool(s, 'runner');
-    const odds = rootAgendaOdds(s, p, root(s, 1));
-    s.turnNumber = 5;
     for (const [installed, factor] of [['5-corp', ICED_REMOTE_AGENDA_FACTOR], ['4-corp', 1]] as const) {
-      root(s, 1).installedTurn = installed;
-      for (const view of ['belief', 'check'] as const) expect(rootAgendaChance(s, p, root(s, 1), view)).toBeCloseTo(odds * factor, 12);
+      const at = structuredClone(s);
+      at.turnNumber = 5;
+      root(at, 1).installedTurn = installed;
+      const p = onePool(at, 'runner');
+      const pool = rootAgendaOdds(at, p, root(at, 1));
+      for (const view of ['belief', 'check'] as const) expect(rootAgendaChance(at, p, root(at, 1), view)).toBeCloseTo(pool * factor, 12);
     }
   });
 

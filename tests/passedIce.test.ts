@@ -59,8 +59,9 @@ describe('the ice a run has passed', () => {
     expect(picked('order-remote')).toBe('root:inst-6');
   });
 
+  // Report 28's remote 2 holds a fresh facedown card with no counters, which denies the remote share (serverDeny)
   // The Runner's Psi Game bids behind passed ice in recorded games, with what is still to come
-  it.each([[105, 5, 6.02], [105, 7, 5.37], [28, 15, 32.34], [43, 12, 22.5], [144, 5, 17.1]])('report %i, turn %i: the breach alone, %f', (report, turn, worth) => {
+  it.each([[105, 5, 6.02], [105, 7, 5.37], [28, 15, 38.1], [43, 12, 22.5], [144, 5, 17.1]])('report %i, turn %i: the breach alone, %f', (report, turn, worth) => {
     const game = JSON.parse(readFileSync(`tests/fixtures/human-games/report-${report}.json`, 'utf8'));
     let s: GameState = { ...createInitialGameState(deckGameSetup(game.config.seed, game.config.corpDeck, game.config.runnerDeck)), stops: game.startStops };
     const found = (game.moves as GameAction[]).some(move => {

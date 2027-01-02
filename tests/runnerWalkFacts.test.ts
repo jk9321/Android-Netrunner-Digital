@@ -280,6 +280,9 @@ describe("R-C1 W2 commit 2: the breach reads the line's purse (Rev 1 S2)", () =>
   // 1 of 127 moves (asset-cover-r39-t6 remote-1 3.12 -> 1.78)
   // Botulus priced once, by its host's ice (iceValues.ts standingCost, trojanRelief): re-recorded, 11 of 127 move by at
   // most 3.7%, on the two boards whose Runner plays it (asset-cover-r39-t6, bug-report-4-turn13)
+  // An unseen remote card denies the remote share with or without counters (accessPrices.ts serverDeny), and only one
+  // installed on the Corp's last turn reads the iced-remote factor (hiddenPool.ts hasSat): re-recorded, 15 of 127 move, all
+  // remotes: 10 up by at most 2.05, and 5 down whose card had sat behind two or more ice (empty-grip-runner remote-1 51.0 -> 32.3)
   it("serverValue with no purse gives today's answer exactly (the Corp side's condition; values recorded at beta e1efe7e, re-recorded at part 7)", () => {
     const golden: Record<string, Record<string, number>> = JSON.parse(readFileSync(new URL('./fixtures/w2/server-value-golden.json', import.meta.url), 'utf8'));
     expect(Object.keys(golden).length).toBeGreaterThan(20);

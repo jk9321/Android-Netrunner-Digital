@@ -4,7 +4,7 @@ import { createCardInstance, createInitialGameState, executeAction, GameAction, 
 import { deckGameSetup } from '../src/data/decks';
 import { createAgent } from '../src/ai';
 import { stealChance } from '../src/ai/breachWorth';
-import { flatlineOdds } from '../src/ai/damageClock';
+import { flatlineOdds, threatReach } from '../src/ai/damageClock';
 import { runOutcome } from '../src/ai/runner/read';
 import { withPricing } from '../src/ai/pricing';
 import { clearBuildTargets } from '../src/ai/valueModel';
@@ -77,10 +77,28 @@ describe("the threat level weighs the Runner's own steal by its chance (damageCl
     });
   });
 
-  it('no run added: the steal that could still come carries its own danger, so none is charged here', () => {
-    const root = board();
+  it('a real run this turn and none added: the steal that could still come carries its own danger, so none is charged here', () => {
+    const root = { ...board(), runsThisTurn: [{ server: 'rd', successful: true }] };
     inDecision(root, 'runner', () => {
+      expect(withPricing({ ownSteal: 1 }, () => flatlineOdds(root, 3, true))).toBeGreaterThan(0);
       expect(flatlineOdds(root, 3, true)).toBe(withPricing({ ownSteal: 0 }, () => flatlineOdds(root, 3, true)));
+      expect(flatlineOdds(root, 3, true)).toBe(0);
+    });
+  });
+
+  it("the Corp's own score can take the threat to 4: the whole danger stays, with no steal needed", () => {
+    const s = board();
+    s.runner.score = 0;
+    s.corp.score = 3;
+    const card = createCardInstance(s, '30067'); // Offworld Office, facedown with 3 counters: the Corp scores it next turn
+    card.advancementCounters = 3;
+    s.corp.servers['remote-1'] = { id: 'remote-1', name: 'Server 1', isRemote: true, ice: [], root: [card] };
+    const root = { ...s, runsThisTurn: [{ server: 'rd', successful: true }] };
+    inDecision(root, 'runner', () => {
+      const whole = withPricing({ ownSteal: 7 }, () => flatlineOdds(root, 3, true));
+      expect(threatReach(root)).toBeGreaterThanOrEqual(4);
+      expect(whole).toBeGreaterThan(0);
+      expect(flatlineOdds(root, 3, true)).toBe(whole);
     });
   });
 
