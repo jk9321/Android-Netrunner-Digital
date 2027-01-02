@@ -582,7 +582,7 @@ export const DeckPicker: React.FC<DeckPickerProps> = ({
             }}
           >
             {deckColumns.length > 0 && (
-              <div className={`w-full grid gap-2.5 md:gap-6 ${deckColumns.length > 1 ? 'grid-cols-2' : 'max-w-2xl'}`} data-testid="deck-slots">
+              <div className={`w-full grid grid-rows-[auto_auto] gap-x-2.5 md:gap-x-6 gap-y-2 ${deckColumns.length > 1 ? 'grid-cols-2' : 'max-w-2xl'}`} data-testid="deck-slots">
                 {deckColumns.map(({ side, title, opts }) => {
                   const summary = summaries.find(s => s.deck.id === selectedFor(side));
                   if (!summary) return null;
