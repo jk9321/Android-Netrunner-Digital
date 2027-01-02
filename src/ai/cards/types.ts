@@ -709,7 +709,7 @@ export interface CardAI {
   /** An event that only gains credits or draws cards, as it is played ("Gain N credits", "Draw N cards" first, no other cost): a set-up
    * play of a steal line (runner/stealLine.ts). */
   gainOnly?: true;
-  /** "Draw 1 card for each [click] you have remaining": best on the turn's first click (turnPlanner.ts firstClickDraw). */
+  /** "Draw 1 card for each [click] you have remaining": best on the turn's first click (runner/extraPlace.ts firstClickDraw). */
   drawsPerClick?: true;
   /** A program best on the turn it is installed (Gauss's +3 strength, Euler's 0-credit break): it waits for a turn that uses it (landingTurn.ts). */
   landingTurn?: true;

@@ -55,7 +55,7 @@ export function handValue(size: number, limit: number, viewer: SideCode): number
 }
 
 
-const isEcon = (card: CardInstance) => (cardSynergy(cardDef(card)).gives?.econ ?? 0) >= 0.5;
+export const isEcon = (card: CardInstance) => (cardSynergy(cardDef(card)).gives?.econ ?? 0) >= 0.5;
 
 /**
  * Extra worth of drawing a card (Jeff's rule): for each problem the hand

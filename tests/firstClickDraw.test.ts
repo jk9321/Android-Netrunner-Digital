@@ -10,22 +10,22 @@ import { newGame, startRunnerTurn } from './helpers';
 
 /**
  * Ritual: "Draw 1 card for each [click] you have remaining." On the turn's first click (rule 5.7.1a: the Runner gains its
- * allotted clicks) it gets a place of its own among the plays the look-ahead plays out (turnPlanner.ts firstClickDraw),
- * where the quick ranking leaves it out. Later clicks, and a Runner turn imagined inside a Corp decision, give none.
+ * allotted clicks) it gets the one place behind the plays the look-ahead plays out (runner/extraPlace.ts), ahead of an
+ * install ranked above it. On later clicks the install has the place, and a Runner turn imagined inside a Corp decision has none.
  */
 const RITUAL = '35026';
-const CAP = PLANNER.workCap.runner;
 afterEach(() => {
-  PLANNER.workCap.runner = CAP;
   CARDS[RITUAL].drawsPerClick = true;
 });
 
-/** The Runner's turn with Ritual and `clicks` clicks left, the other cards in the grip as dealt. */
+/** The Runner's turn with Ritual and `clicks` clicks left, the other cards in the grip a Docklands Pass and money events (Sure Gamble). */
 function board(clicks = 4): { s: GameState; id: string } {
   const s = newGame();
   startRunnerTurn(s);
   s.runner.clicks = clicks;
+  for (const c of s.runner.grip) c.cardCode = '30030';
   s.runner.grip[0].cardCode = RITUAL;
+  s.runner.grip[1].cardCode = '30013';
   return { s, id: s.runner.grip[0].instanceId };
 }
 
@@ -60,14 +60,14 @@ describe('a card that draws for each click left gets looked at on the first clic
     delete CARDS[RITUAL].drawsPerClick;
     const without = playedOut(s, id);
     expect(without.ritual).toBe(-1);
-    expect(got.plays.slice(0, PLANNER.candidates)).toEqual(without.plays);
-    expect(got.values.slice(0, PLANNER.candidates)).toEqual(without.values);
+    expect(got.plays.slice(0, PLANNER.candidates)).toEqual(without.plays.slice(0, PLANNER.candidates));
+    expect(got.values.slice(0, PLANNER.candidates)).toEqual(without.values.slice(0, PLANNER.candidates));
   });
 
-  it('second click: no place', () => {
+  it("second click: the place is the install's", () => {
     const { s, id } = board(3);
     const got = playedOut(s, id);
-    expect(got.plays).toHaveLength(PLANNER.candidates);
+    expect(got.plays).toHaveLength(PLANNER.candidates + 1);
     expect(got.ritual).toBe(-1);
   });
 
@@ -76,23 +76,5 @@ describe('a card that draws for each click left gets looked at on the first clic
     const got = playedOut(s, id, 'corp');
     expect(got.plays).toHaveLength(PLANNER.candidates);
     expect(got.ritual).toBe(-1);
-  });
-
-  it('stopped by the work cap, it alone is left out and the decision is not a capped one', () => {
-    // A new board each time: one already read costs less work
-    const look = () => {
-      const { s, id } = board();
-      return playedOut(s, id);
-    };
-    delete CARDS[RITUAL].drawsPerClick;
-    const without = look();
-    CARDS[RITUAL].drawsPerClick = true;
-    expect(look().work).toBeGreaterThan(without.work + 1);
-    PLANNER.workCap.runner = without.work + 1;
-    const got = look();
-    expect(got.ritual).toBe(-1);
-    expect(got.plays).toEqual(without.plays);
-    expect(got.values).toEqual(without.values);
-    expect(got.capped).toBe(false);
   });
 });

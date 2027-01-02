@@ -1,7 +1,5 @@
 import { GameAction, GameState, SideCode, activePrompt, cardDef, findCardAnywhere, maxHandSize } from '../core';
 import { profileOf } from './cardProfiles';
-import { CARDS } from './cards';
-import { allottedClicks } from './nextTurnMoney';
 import { ScoredAction } from './agent';
 import { evaluate } from './evaluate';
 import { THIRDS, workNow } from './workMeter';
@@ -17,6 +15,7 @@ import type { HeldSearch } from './runner/searchLine';
 import { certainHandCards } from '../core/engine/helpers';
 import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, corpKnownRdSlots, decisionBudget, guessHidden, guessRunnerView, sampledReply } from './runnerReply';
 import { corpSeenGrip, plannerCandidates } from './oracle';
+import { extraPlace } from './runner/extraPlace';
 import { fingerprint, freezeAsked } from './valueModel';
 import { arrivalHow, discardQuestion, seenArrivals } from './promptOutcome';
 import { withKnownCards } from './handValues';
@@ -686,17 +685,6 @@ function keepNamed(state: GameState, dealt: GameState, named: Set<string>): Game
   return { ...dealt, activeRun: run, corp: { ...dealt.corp, rd }, runner: { ...dealt.runner, grip, stack } };
 }
 
-/**
- * A play that draws a card for each click left (CardAI drawsPerClick), on the turn's first click and outside the plays
- * looked at: it gets a place of its own, played out last. The quick ranking reads the hand as it stands, with no room for
- * the clicks still to come, so it can't price this play; the playout can.
- */
-function firstClickDraw(state: GameState, rest: ScoredAction[]): ScoredAction | undefined {
-  if (state.runner.clicks < allottedClicks(state, 'runner')) return undefined;
-  const draws = (a: GameAction) => a.type === 'PLAY_OPERATION_OR_EVENT' && state.runner.grip.some(c => c.instanceId === a.cardInstanceId && CARDS[c.cardCode]?.drawsPerClick);
-  return rest.find(r => draws(r.action));
-}
-
 export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[], ai: PlannerAI): GameAction | null {
   // A steal line under way is played through (the deciding Runner's only, never one a Corp decision imagines)
   const steal = side === 'runner' && pricing().rootSide === 'runner' ? ai.steal : undefined;
@@ -727,7 +715,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   const open = ranked.filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN' && !(side === 'runner' && plan().runnerDebts.dominated && dominated(state, r.action, ranked)));
   // The first K of the ranking
   const first = open.slice(0, plannerCandidates(side, PLANNER.candidates));
-  const extra = side === 'runner' && pricing().rootSide === 'runner' ? firstClickDraw(state, open.slice(first.length)) : undefined;
+  const extra = side === 'runner' && pricing().rootSide === 'runner' ? extraPlace(state, first, open.slice(first.length)) : undefined;
   const candidates = extra ? [...first, extra] : first;
   if (candidates.length <= 1 || clicksOf(state, side) <= 0) {
     const only = candidates[0]?.action;
@@ -748,16 +736,23 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
     const rounds = budget && replyRounds(ai, budget, meter ?? undefined);
     const scored: { action: GameAction; value: number; line: Line; ends: Ends; reply?: ReplyLine; redeal?: ReadonlySet<string> }[] = [];
     const toReply: { at: number; index: number; state: GameState; leaf: (state: GameState) => number; bonus: number }[] = [];
+    // Whether the Runner's cap stopped one of the first K. Stopped on the extra place, it alone is left out, and the
+    // decision stands as if it had not been offered
+    let firstCut = false;
     for (const c of candidates) {
+      // A play of the first K that wins the game is not put off for the extra place
+      if (c === extra && scored.some(x => x.ends.state?.winner === 'runner')) break;
       // Once the cap has stopped the decision, the candidates left are not played out
-      if (rounds?.capped || runnerStop?.()) break;
+      if (rounds?.capped || runnerStop?.()) {
+        firstCut ||= c !== extra;
+        break;
+      }
       const line: Line = [];
       const ends: Ends = {};
       const played = playLine(root, side, c.action, ai, line, ends, 'rule', runnerStop);
-      // The extra place never costs the others theirs: stopped by the cap, it alone is left out
-      if (c === extra && runnerCapped) {
-        runnerCapped = false;
-        break;
+      if (runnerCapped) {
+        if (c === extra) break;
+        firstCut = true;
       }
       // A line the reply scores is valued once the budget is done; any other now (a failed first action: -Infinity)
       const redeal = played && rounds && !played.state.winner ? redealOf(root, played.state, ends.seen) : undefined;
@@ -770,7 +765,7 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
       scored.push({ action: c.action, value, line, ends, redeal });
     }
     const replied = rounds ? rounds.close() : [];
-    const capped = !!rounds?.capped || runnerCapped;
+    const capped = !!rounds?.capped || firstCut;
     // The replied lines the pick may come from (ReplyBudget.pickable; null: all); a line that needed no reply always may
     const pickable = budget?.pickable?.(replied) ?? null;
     const outOfPick = new Set(pickable ? toReply.filter(r => !pickable.includes(r.index)).map(r => r.at) : []);
