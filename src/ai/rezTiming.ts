@@ -5,6 +5,7 @@ import { rezzedWorth, runTimed } from './effectValues';
 import { CARDS, agendaCountersOf, turnStartPlacesOf } from './cards';
 import { reachablePoints, stakeServer } from './corp/pools';
 import { stealWins } from './valueModel';
+import { isAgenda, remotes } from './corp/kinds';
 import { rootDefenceCost, serverHold, withRootRezzed } from './corp/hold';
 import { rezSetCost } from './rezPayment';
 import { digValue } from './evaluate';
@@ -14,8 +15,8 @@ import { isEconAsset } from './cardValues';
 
 // Rez timing for the Corp (SimpleCorpAI and winNow read it): when a root card's rez is
 // due on the Corp's own turn (its window by the card: turn-start payers, click money, click-only assets, Spin Doctor,
-// La Costa Grid's counter, Clearinghouse's switch), what a rez at a run's window does to the Corp's stop (rezForRun), and
-// whether Archives is worth ice.
+// La Costa Grid's counter, Clearinghouse's switch), what a rez at a run's window does to the Corp's stop (rezForRun) and
+// to the hold on another remote's agenda (opensAgendaRemote), and whether Archives is worth ice.
 
 const type = (card: CardInstance) => cardDef(card).type_code;
 
@@ -57,6 +58,17 @@ export function rezForRun(state: GameState, card: CardInstance): 'rez' | 'pass' 
   if (!withIt.holds) return without.holds ? 'pass' : null;
   if (!without.holds) return wins || stakeServer(run) !== 'rd' ? 'rez' : null;
   return wins && without.rezCost >= withIt.rezCost ? 'rez' : null;
+}
+
+/**
+ * Whether this rez would spend the money that holds another remote with an agenda over the rest of the Runner's turn: it
+ * holds (serverHold 'restOfTurn') with the Corp's credits now and no longer once the rez is paid. A remote that doesn't
+ * hold now has no money to keep.
+ */
+export function opensAgendaRemote(state: GameState, card: CardInstance): boolean {
+  const paid = rezSetCost(state, [card]);
+  const holds = (id: string, corpCredits: number) => serverHold(state, id, { when: 'restOfTurn', corpCredits }).holds;
+  return remotes(state).some(v => v.id !== state.activeRun?.server && v.root.some(isAgenda) && holds(v.id, state.corp.credits) && !holds(v.id, state.corp.credits - paid.pool + paid.back));
 }
 
 // ------------------------------------------------------------- A root card's rez on the Corp's own turn

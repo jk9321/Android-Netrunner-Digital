@@ -39,7 +39,7 @@ import { plan } from './pricing';
 import { keptActions } from './corp/legal';
 import { reachablePoints, stakeServer } from './corp/pools';
 import { stopReadings } from './corp/rez';
-import { type OwnTurnTrigger, onRezOnly, ownTurnTrigger, rezAllowed, rezForRun } from './rezTiming';
+import { type OwnTurnTrigger, onRezOnly, opensAgendaRemote, ownTurnTrigger, rezAllowed, rezForRun } from './rezTiming';
 import { breachAccessesTaken } from './accessPrices';
 import { isTrap } from './serverOdds';
 import { bypassesAhead, counterBreaks, iceCreditNeed } from './iceCosts';
@@ -1606,7 +1606,11 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       // An agenda behind it: rez whatever the Corp can pay for (v1: whatever stops, taxes or fires; a run-ending subroutine
       // the Runner can pass for no credits is still a toll in clicks, a bioroid's (Ansel), or in a breaker's hosted
       // counters)
-      if (stakes && (stops || need > 0 || !blocks || (raw === 0 && (clickBreaks(state, card) || counterBreaks(state, asRezzed(state, card)))))) return rez;
+      if (stakes && (stops || need > 0 || !blocks || (raw === 0 && (clickBreaks(state, card) || counterBreaks(state, asRezzed(state, card)))))) {
+        // For HQ's agendas alone, never with the money that holds an agenda's remote this turn, unless this run could win
+        if (to === 'hq' && !stealWins(state, reachablePoints(state)) && opensAgendaRemote(state, card)) continue;
+        return rez;
+      }
       if (stakes) continue;
       if (credits - pool < reserve) continue;
       if (serverId === 'archives' && !state.corp.archives.faceDown.some(isAgenda) && !state.corp.archives.faceUp.some(isAgenda) && !stops) continue;
