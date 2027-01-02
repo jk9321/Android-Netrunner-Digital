@@ -331,6 +331,7 @@ describe('AI code health (audit guards)', () => {
       'cards/liberation.ts': [2, 'Threat reads the printed score (rules 10.12.3)'],
       'corp/rez.ts': [1, 'a modelled steal adds points to the score itself'],
       'turnPlanner.ts': [2, "the Corp's positionKey (forbidden in F201; tracker F207)"],
+      'breachWorth.ts': [1, 'stealChance: the board copy whose score sits the asked points short of the win, set from progress'],
       'damageClock.ts': [2, "threatReach: the threat level a Corp's scored agenda or the Runner's steal reaches (rules 1.17.1a reads the printed scores)"],
       'cards/elevation.ts': [2, "a Runner-side card price on the Runner's own score: no Runner identity changes its target"],
       'cards/downfall.ts': [1, "Complete Image's play condition: the Runner has 3 or more agenda points (the printed score is the rule)"],

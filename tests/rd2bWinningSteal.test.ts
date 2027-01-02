@@ -86,7 +86,8 @@ describe('R-209: a game-winning steal is priced as the game (10.3.1c)', () => {
     // 3.0894631943388435). The truth here is all 4 HQ cards agendas (R&D 3 of 24): the old count read this board better, and a
     // higher HQ here is an improvement, not a failure
     // R-472 (every unseen facedown Archives card counts, at K.archivesOpenShare 0.10 with Archives open): archives 1.40002 -> 2.3334
-    const beta: Record<string, number> = { hq: 3.9794268697437163, rd: 3.403728795770311, archives: 2.3334, 'remote-1': 1.0757522123893812, 'remote-2': 10.082738931818497 };
+    // An unseen remote card denies the remote share (accessPrices.ts serverDeny), counters or not: remote-2 10.0827 -> 12.3869
+    const beta: Record<string, number> = { hq: 3.9794268697437163, rd: 3.403728795770311, archives: 2.3334, 'remote-1': 1.0757522123893812, 'remote-2': 12.386854131818497 };
     for (const [id, v] of Object.entries(beta)) expect(value(structuredClone(s), id), id).toBe(v);
   });
 

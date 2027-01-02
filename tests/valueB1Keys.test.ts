@@ -263,6 +263,7 @@ function FIELD_CASES(s: GameState): Record<string, Case[]> {
     planning: [one('planning', true)],
     decisionSeed: [one('decisionSeed', 7)],
     stealSearch: [one('stealSearch', true)],
+    ownSteal: [one('ownSteal', 0)],
     pricingBreaker: [one('pricingBreaker', true)],
     oracleRunning: [one('oracleRunning', true)],
     // A table made apart (same values, another id: params.ts makeTable) keys apart (learned round 1 part 1, red team M4)

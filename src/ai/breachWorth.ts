@@ -1,12 +1,12 @@
 import { CardInstance, GameState, activePrompt, cardDef, findCardAnywhere, getCardDefinition, getLegalActions } from '../core';
 import type { PromptChoice } from '../core/types/prompts';
 import { STEAL_COST_STEP, cardBreachAccesses, mayAccess, stealCost } from '../core/engine/actions/run';
-import { certainInArchives, hiddenFromRunner, isAdvanceable } from '../core/engine/helpers';
+import { WINNING_SCORE, certainInArchives, hiddenFromRunner, isAdvanceable } from '../core/engine/helpers';
 import { firstsThisTurn } from '../core/engine/triggers';
 import { archivesAgendaShare, hqMix, sureHqCodes, zoneAgendaOdds } from './hiddenPool';
 import { accessDamage, agendaOdds, placedBeforeAccess, stealDamage } from './effectValues';
 import { damageWorth, isOpenScoreHit } from './damageClock';
-import { stealWins } from './valueModel';
+import { memo, progress, stealWins } from './valueModel';
 import { P, plan } from './pricing';
 import { arrangeInsteadOf, stolenPointsOf } from './cards';
 import type { AccessToll, PromptAsk } from './cards/types';
@@ -15,7 +15,7 @@ import { runnerPorts } from './runnerPorts';
 import { K } from './params';
 import { runFactsOf, tagCost } from './subroutineCosts';
 import { bestBreakPlan } from './breakPlans';
-import { accessTrap, eachRdPlace, isAgendaCode, isTrap, remoteAgendaOdds, rootDeny, rootTrapShare, sureHqTraps, unseenTraps } from './serverOdds';
+import { accessTrap, eachRdPlace, isAgendaCode, isTrap, remoteAgendaOdds, rootTrapShare, sureHqTraps, unseenTraps } from './serverOdds';
 import { abilityBreachCost, accessSteal, accessTag, accessTrash, arrangeLineWorth, breachAccesses, breachedServer, type BreachPurse, canPaySteal, fire, freshStealTolls, hurtPrice, knownWins, rdWin, serverDeny, spendOn, spentBoard, type StealAt, stealHit, stealSaves, stealSet, stealTax, stealWorth, tollCards, tollDamage, trapCost, trapHit, trashNet, UNSEEN_AGENDA, unseenAgendas, unseenSteal, useTolls } from './accessPrices';
 import type { OffClock, RunnerMemory } from './runs';
 
@@ -341,7 +341,7 @@ function serverWorth(state: GameState, serverId: string, extraAccesses: number, 
       // holds only an upgrade (runnerRootKinds; a trap is an asset, isTrap)
       const trapShare = rootTrapShare(state, card, agenda);
       if (!noSteal) miss *= 1 - Math.min(1, agenda * fw);
-      const steal = noSteal ? 0 : unseenSteal(state, serverId, rootDeny(card), purse, grip, { tolled: rootTolled, card });
+      const steal = noSteal ? 0 : unseenSteal(state, serverId, serverDeny(state, serverId), purse, grip, { tolled: rootTolled, card });
       value += agenda * steal - trapShare * trapHit(state, card.advancementCounters, grip, purse, placed) + (noSteal ? 0 : 1 - agenda - trapShare);
     } else {
       // A rezzed card that hurts on access (Angelique Garza Correa: 2 meat if the Corp pays 2) costs
@@ -381,6 +381,16 @@ export function serverValueWin(state: GameState, serverId: string, extraAccesses
   const out: BreachWin = { win: 0, trashes: 0 };
   const value = priceServer(state, serverId, extraAccesses, memory, rest, grip, out);
   return { value, ...out };
+}
+/**
+ * The chance a breach of this server steals agendas worth `points` or more: serverValueWin's chance to win the game on
+ * the same board with the Runner that many points short of it, so every access, mark and steal cost is the breach's own.
+ */
+export function stealChance(state: GameState, serverId: string, points: number): number {
+  return memo(state, `stealChance:${serverId}:${points}`, () => {
+    const score = state.runner.score + WINNING_SCORE - points - progress(state, 'runner');
+    return serverValueWin({ ...state, runner: { ...state.runner, score } }, serverId, 0, undefined, breachRest(state)).win;
+  });
 }
 /**
  * serverValueWin with `offered` more accesses the Runner may take as the breach begins ("Pretty" Mary's; rules 7.3.5b): the

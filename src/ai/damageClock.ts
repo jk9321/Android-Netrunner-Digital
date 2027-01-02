@@ -10,7 +10,8 @@ import { cardRate, flatlineWorth, logValue, memo, sideCards, stateEntries, clear
 import { handValue } from './evaluate';
 import { requirementAt } from './serverOdds';
 import { nextHandCounts, scorable, scoreOdds } from './scoreChance';
-import { P, pricing } from './pricing';
+import { P, pricing, withPricing } from './pricing';
+import { runnerPorts } from './runnerPorts';
 import { K } from './params';
 
 /**
@@ -185,7 +186,7 @@ export const clearDamageThreats = (): void => {
 };
 
 /** The part of a by-position key threatReach reads from the decision's root and not from the board (ownStealOpen). */
-const stealKey = (state: GameState): string => (state.activePlayer === 'runner' && !ownStealOpen(state) ? ':shut' : '');
+const stealKey = (state: GameState): string => (state.activePlayer !== 'runner' ? '' : !ownStealOpen(state) ? ':shut' : pricing().ownSteal === null ? '' : `:own${pricing().ownSteal}`);
 
 /** One hit of the damage clock: its damage, and what the Runner can pay to stop it (CardAI unlessPays), if anything. */
 export interface Hit {
@@ -432,7 +433,43 @@ export const isOpenScoreHit = (state: GameState, card: CardInstance): boolean =>
 
 export function flatlineOdds(state: GameState, grip: number, corpTurn = false, at: ClockAt = {}): number { // Owner, with flatlineWorth, of the Runner's standing flatline exposure (registry V18)
   const key = `flatline:${grip}:${corpTurn}:${at.credits ?? ''}:${at.certain ?? ''}:${tagKey(state, at.tags)}${ownKey(state, at.ownHand)}${stealKey(state)}`;
-  return memo(state, key, () => workFlatline(state, grip, corpTurn, at));
+  const steals = stealCases(state);
+  if (!steals) return memo(state, key, () => workFlatline(state, grip, corpTurn, at));
+  return memo(state, `${key}:${steals.map(s => `${s.points}x${s.chance}`).join()}`, () => {
+    const taken = (ownSteal: number) => withPricing({ ownSteal }, () => flatlineOdds(state, grip, corpTurn, at));
+    const none = taken(0);
+    let odds = none, before = none;
+    for (const { points, chance } of steals) {
+      const now = taken(points);
+      odds += chance * (now - before);
+      before = now;
+    }
+    return odds;
+  });
+}
+
+/** Whether a Corp card still live deals damage on its own turn only from a threat level up (its entry reads threatReach). */
+const threatHits = (state: GameState): boolean =>
+  memo(state, 'threatHits', () => liveCorpCards(state).some(c => typeof CARDS[c.cardCode]?.corpTurnDamage === 'function' && cardSynergy(cardDef(c)).when?.includes('threat')));
+
+/**
+ * The Runner's own steal this turn, by the points it takes (ascending, each with the chance of that many or more), where
+ * the clock has to weigh one (threatReach counts it as sure otherwise): the chance the breach's owner gives it on the
+ * decision's root (breachWorth.ts stealChance), over the servers of the run under way at the root and of the successful
+ * runs the line added. None added: the run that steals carries its own danger, so the chance is 0. Undefined where no
+ * such steal counts, no live card reads the threat, a case is being read, or the board has no root to read the run on.
+ */
+function stealCases(state: GameState): { points: number; chance: number }[] | undefined {
+  const { ownSteal, anchor } = pricing();
+  const root = anchor?.root;
+  if (ownSteal !== null || !root || state.activePlayer !== 'runner' || !ownStealOpen(state) || !threatHits(state)) return undefined;
+  const sameTurn = root.activePlayer === 'runner' && root.turnNumber === state.turnNumber;
+  const landed = (s: GameState) => s.runsThisTurn.filter(r => r.successful).map(r => r.server);
+  const added = landed(state).slice(sameTurn ? landed(root).length : 0);
+  const servers = [...new Set([...(root.activeRun ? [root.activeRun.server] : []), ...(state.activeRun ? [state.activeRun.server] : []), ...added])];
+  const from = sameTurn ? root : memo(root, 'rootBeforeRuns', () => ({ ...root, runsThisTurn: [] }));
+  const points = [...new Set(liveCorpCards(state).map(c => cardDef(c)).filter(d => d.type_code === 'agenda').map(d => d.agenda_points ?? 0))].filter(n => n > 0).sort((a, b) => a - b);
+  return points.map(n => ({ points: n, chance: 1 - servers.reduce((miss, id) => miss * (1 - withPricing({ ownSteal: 0 }, () => runnerPorts.stealChance(from, id, n))), 1) }));
 }
 
 function workFlatline(state: GameState, grip: number, corpTurn: boolean, at: ClockAt): number {
@@ -790,6 +827,12 @@ function ownStealOpen(state: GameState): boolean {
   return landed(state) > (root.activePlayer === 'runner' && root.turnNumber === state.turnNumber ? landed(root) : 0);
 }
 
+/** The Corp's cards not yet scored, stolen or trashed faceup. */
+function liveCorpCards(state: GameState): CardInstance[] {
+  const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
+  return sideCards(state, 'corp').filter(c => !gone.has(c.instanceId));
+}
+
 /**
  * The most the threat level (1.17.1a) can be when the Corp's next turn plays a threat card, from public cards and the
  * Corp's decklist (RULE-HIDDEN-INFO): the threat now; the Corp scoring first (free in its paid-ability windows, 5.6.1b,
@@ -800,8 +843,7 @@ function ownStealOpen(state: GameState): boolean {
  */
 export function threatReach(state: GameState): number {
   const now = threatLevel(state);
-  const gone = new Set([...state.corp.archives.faceUp, ...state.corp.scoreArea, ...state.runner.scoreArea].map(c => c.instanceId));
-  const agendas = sideCards(state, 'corp').filter(c => !gone.has(c.instanceId) && cardDef(c).type_code === 'agenda').map(c => cardDef(c));
+  const agendas = liveCorpCards(state).map(c => cardDef(c)).filter(d => d.type_code === 'agenda');
   if (agendas.length === 0) return now;
   let reach = now;
   const advance = Math.max(0, nextClicks(state) - 1);
@@ -815,7 +857,7 @@ export function threatReach(state: GameState): number {
       reach = Math.max(reach, state.corp.score + points);
     }
   }
-  if (ownStealOpen(state)) reach = Math.max(reach, state.runner.score + Math.max(0, ...agendas.map(a => a.agenda_points ?? 0)));
+  if (ownStealOpen(state)) reach = Math.max(reach, state.runner.score + (pricing().ownSteal ?? Math.max(0, ...agendas.map(a => a.agenda_points ?? 0))));
   return reach;
 }
 

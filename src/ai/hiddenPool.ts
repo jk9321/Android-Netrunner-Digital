@@ -229,6 +229,13 @@ export const ICED_REMOTE_AGENDA_FACTOR = 1.6;
 /** The fewest pieces of ice in front of a remote whose facedown cards read ICED_REMOTE_AGENDA_FACTOR. */
 export const ICED_REMOTE_MIN_ICE = 2;
 
+/**
+ * A root card installed before the Corp's last turn: it has sat a whole Corp turn. Over 3,999 self-play games such a card
+ * behind two or more ice is an agenda .12 to .2 of the time against a pool share of .27, and Jeff's are no oftener than
+ * the pool's share.
+ */
+const hasSat = (state: GameState, card: CardInstance): boolean => card.installedTurn !== undefined && parseInt(card.installedTurn) < state.turnNumber;
+
 /** A card in the root of a remote with no ice in front of it. */
 export const inBareRemote = (state: GameState, card: CardInstance): boolean =>
   Object.values(state.corp.servers).some(s => s.isRemote && s.ice.length === 0 && s.root.some(c => c.instanceId === card.instanceId));
@@ -291,7 +298,7 @@ export function rootCounts(state: GameState, p: HiddenPool): RootCounts {
  * advanced card at its advanced share (rootCounts: the agendas over the advanceable assets and upgrades, rule 1.18.3, in
  * both views); an unadvanced one at rootAgendaOdds, times
  * BARE_REMOTE_AGENDA_SHARE in a remote with no ice and ICED_REMOTE_AGENDA_FACTOR behind ICED_REMOTE_MIN_ICE or more ice
- * (capped at 1). The views:
+ * (capped at 1) unless it has sat a whole Corp turn (hasSat). The views:
  * - 'belief' (where the agendas are: boardNeed, rootCardAccess, the Runner's dealt view; rootAgendaBelief);
  * - 'check' (the price of checking the card: serverWorth, corpBoardValue's Runner leaf, the Corp's run gate; serverOdds.ts
  *   remoteAgendaOdds): an unadvanced card in a bare remote keeps the pool's share where `live` (the caller's
@@ -305,7 +312,7 @@ export function rootAgendaChance(state: GameState, p: HiddenPool, card: CardInst
   if (inBareRemote(state, card)) return view === 'belief' || !live ? odds * BARE_REMOTE_AGENDA_SHARE : odds;
   // Not upgrade-only and not bare: a remote with ice (a central root takes only upgrades)
   const ice = findInstalledCorpCard(state, card.instanceId)?.server.ice.length ?? 0;
-  return ice >= ICED_REMOTE_MIN_ICE ? Math.min(1, odds * ICED_REMOTE_AGENDA_FACTOR) : odds;
+  return ice >= ICED_REMOTE_MIN_ICE && !hasSat(state, card) ? Math.min(1, odds * ICED_REMOTE_AGENDA_FACTOR) : odds;
 }
 
 /** Where the Corp's agendas are, for a facedown remote root card: rootAgendaChance's belief view. */

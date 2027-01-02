@@ -110,6 +110,11 @@ export interface Pricing {
   readonly planning: boolean;
   /** A steal line is being looked for (runner/stealLine.ts): each set-up play leads to that line's own run. Read by landingTurn.ts alone, no price. */
   readonly stealSearch: boolean;
+  /**
+   * The points the Runner's own steal this turn is taken to add to the threat (damageClock.ts threatReach), or null: the
+   * most one can add. Set by damageClock.ts flatlineOdds alone, which weighs each case by its chance.
+   */
+  readonly ownSteal: number | null;
   /** The planner's per-decision seed for its playouts (turnPlanner.ts), or null. */
   readonly decisionSeed: number | null;
   /** A breaker is priced by the rig it joins (handValues.ts playedWorth): breakers inside take the rule-based worth. */
@@ -220,6 +225,7 @@ let current: Pricing = {
   countingHold: false,
   planning: false,
   stealSearch: false,
+  ownSteal: null,
   decisionSeed: null,
   pricingBreaker: false,
   oracleRunning: false,
@@ -469,6 +475,7 @@ function buildKeys(c: Pricing): FrameKeys {
     c.countingHold ? 'k' : '',
     c.planning ? 'c' : '',
     c.oracleRunning ? 'o' : '',
+    c.ownSteal === null ? '' : `s${c.ownSteal}`,
   ].join(':');
   const pricingKey = `${head}:${c.pricingBreaker && !c.averaging ? 'b' : ''}`;
   const hand = (s: ReadonlySet<string> | null) => (s ? [...s].join(',') : '-');

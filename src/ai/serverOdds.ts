@@ -7,16 +7,14 @@ import { HiddenPool, hqMix, onePool, poolAgendas, poolTraps, rootAgendaChance, r
 import { advancesFrom, corpNextTurn } from './nextTurnMoney';
 import { accessDamage } from './effectValues';
 import { memo } from './valueModel';
-import { P } from './pricing';
 import { CARDS, agendaCountersOf, countersOneUsePlaces, turnStartPlacesOf } from './cards';
 import { cardSynergy } from './synergyTags';
-import { K } from './params';
 import { runFactsOf } from './subroutineCosts';
 
 /**
  * The Runner's read of what an unseen card in a server is, from the cards it can see and the Corp's decklist (hiddenPool):
  * traps (isTrap, accessTrap, trapOdds), a remote root card's agenda and trap shares (remoteAgendaOdds, advancedShares,
- * rootTrapShare, rootDeny), how many counters a Corp turn can put on a card (counterReach) and whether that scores an
+ * rootTrapShare), how many counters a Corp turn can put on a card (counterReach) and whether that scores an
  * unadvanced one (bareLiveThreat), R&D's places by the Runner's marks (eachRdPlace) and an HQ access's agenda chance (hqAgendaOdds).
  * The Corp's own view of the same servers is accessRisk.ts's. It reads no value from runs.ts.
  */
@@ -64,16 +62,10 @@ export const sureHqTraps = (state: GameState): string[] =>
 export const fittingTraps = (state: GameState, advancements: number): string[] =>
   unseenTraps(state).traps.filter(c => advancements === 0 || isAdvanceableCode(c));
 /**
- * The Runner's deny share for a steal from a facedown remote root card, by what it can see: an advanced card is read as
- * an agenda the Corp is about to score (K.denyRemote), an unadvanced one at the central share (K.denyCentral). Read by
- * serverValue's root loop and the Corp's run gate (effectValues.ts runnerBreachWorth, through serverValue).
- */
-export const rootDeny = (card: Pick<CardInstance, 'advancementCounters'>): number => (card.advancementCounters > 0 ? P(K.denyRemote) : P(K.denyCentral));
-/**
  * Chance an unseen card in a remote's root is an agenda, as the price of a run on it: hiddenPool.ts rootAgendaChance's
  * check view, with this file's live-threat test (bareLiveThreat) for a remote with no ice. Read by the Runner's own
  * decisions (serverWorth, corpBoardValue's Runner leaf) and the Corp's run gate. An unadvanced card behind ice reads the
- * pool's share, times the measured iced-remote factor behind 2 or more ice (hiddenPool.ts ICED_REMOTE_AGENDA_FACTOR).
+ * pool's share, times the measured iced-remote factor for a card installed on the Corp's last turn behind 2 or more ice (hiddenPool.ts ICED_REMOTE_AGENDA_FACTOR).
  */
 export function remoteAgendaOdds(state: GameState, server: { ice: CardInstance[] }, card: CardInstance): number {
   const p = onePool(state, 'runner');
