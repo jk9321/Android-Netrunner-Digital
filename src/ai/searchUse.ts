@@ -4,11 +4,9 @@ import { hiddenFromRunner } from '../core/engine/helpers';
 import { CARDS } from './cards';
 import { certainHit } from './damageClock';
 import { searcher } from './effectValues';
-import { opensEveryType } from './evaluate';
 import { changesIce } from './keptInstall';
 import { nextTurnClicks } from './nextTurnMoney';
-import { K } from './params';
-import { type Anchor, P, pricing } from './pricing';
+import { type Anchor, pricing } from './pricing';
 import { discardQuestion, simulate } from './promptOutcome';
 import { abilityOrderAnswer, answerPrompt } from './prompts';
 import { runnerPorts } from './runnerPorts';
@@ -21,8 +19,6 @@ import { THIRDS, workNow } from './workMeter';
  * or the next that gains something and is worth more with the program it brings than without it. Asked by landingTurn.ts
  * (the ranking's installs, the answers to its search and to the discard to hand size), on the Runner's own turn outside
  * a run. Nothing is priced here: every worth is a run's (runnerPorts.runWorth), compared on two boards.
- *
- * A use is also a program that pays credits by its own counters (Coalescence), where no program has a run: cashUse.
  *
  * The runs asked are bounded by the Runner's work cap (turnPlanner.ts overWorkCap), counted on these questions alone over
  * the decision: past it a use not shown yet counts as none, so the card waits.
@@ -151,20 +147,6 @@ function someUse(state: GameState, before: GameState, memory: RunnerMemory | und
   return go(state, 0);
 }
 
-/** A program that pays credits by its own counters (HoldFacts.counterCredits: Coalescence). */
-const cashes = (c: CardInstance | undefined): boolean => !!c && !!CARDS[c.cardCode]?.holdFacts?.counterCredits;
-/**
- * Jeff's rule for Muse and Coalescence, with a card down that trashes an installed card for its cost (HoldFacts.firstRunTrashForCost:
- * "Knickknack" O'Brian): "Only if I'm real broke", or "if I got my engine online without muse". Broke: under K.brokeCredits
- * once the search card is paid for (`open`, its search open). Online: the installed breakers open every type of ice, so
- * nothing is left that the search has to find.
- */
-function cashUse(open: GameState): boolean {
-  const { rig, credits } = open.runner;
-  if (![...rig.programs, ...rig.hardware, ...rig.resources].some(c => CARDS[c.cardCode]?.holdFacts?.firstRunTrashForCost)) return false;
-  return credits < P(K.brokeCredits) || opensEveryType(open);
-}
-
 /** The search card of the hand (Muse) that `action` installs. */
 export const searchPlay = (state: GameState, action: GameAction): CardInstance | undefined =>
   action.type === 'INSTALL_CARD' ? state.runner.grip.find(c => c.instanceId === action.cardInstanceId && searcher(c)) : undefined;
@@ -172,12 +154,8 @@ export const searchPlay = (state: GameState, action: GameAction): CardInstance |
 /** Whether the search card `action` installs has a use; `atEnd`: `state` is the next turn's board, and it is installed as this turn ends. */
 function searchUsed(state: GameState, action: GameAction, memory: RunnerMemory | undefined, atEnd = false): boolean {
   return once(`use|${atEnd}|${searchPlay(state, action)!.cardCode}|${boardKey(state)}`, () => {
-    let open = simulate(state, action);
-    if (!open) return false;
-    if (someUse(open, state, memory, atEnd)) return true;
-    if (atEnd) return false;
-    for (let aside = asideAnswer(open); open && aside; aside = open ? asideAnswer(open) : undefined) open = simulate(open, aside);
-    return !!open && cashUse(open) && getLegalActions(open, 'runner').some(a => cashes(picked(open!, a)));
+    const open = simulate(state, action);
+    return !!open && someUse(open, state, memory, atEnd);
   });
 }
 
@@ -218,10 +196,7 @@ export function usedAnswers(state: GameState, memory: RunnerMemory | undefined):
     }
     return v;
   };
-  const all = [...answers.values()];
-  if (all.some(used)) return used;
-  const cash = (a: GameAction) => cashes(picked(state, a));
-  return all.some(cash) && cashUse(state) ? cash : undefined;
+  return [...answers.values()].some(used) ? used : undefined;
 }
 
 /**

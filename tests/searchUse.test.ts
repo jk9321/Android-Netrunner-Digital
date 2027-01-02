@@ -1,9 +1,7 @@
 /**
  * Muse in a deck built around search cards: it waits for a program a run uses (src/ai/searchUse.ts, effectValues.ts searchDeck).
  * Card texts: Muse, "When you install this program, search your stack, heap, or grip for 1 non-daemon program. ... install it
- * on this program"; Coalescence, "When you install this program, place 2 power counters on it. Hosted power counter: Gain
- * 2[credit]. Use this ability only during your turn."; "Knickknack" O'Brian, "The first time each turn you make a successful
- * run, you may trash 1 of your other installed cards. If you do, gain credits equal to its printed install cost ...".
+ * on this program".
  * Comprehensive Rules v26.03: 5.7 (the Runner's turn), 5.7.2a (the discard).
  */
 import { afterEach, describe, expect, it } from 'vitest';
@@ -20,9 +18,9 @@ import { asideAnswer } from '../src/ai/searchUse';
 import { PLANNER } from '../src/ai/turnPlanner';
 import { deckGameSetup } from '../src/data/decks';
 import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
-import { installCorpForTest, installIceForTest, installProgramForTest, startRunnerTurn } from './helpers';
+import { installCorpForTest, installIceForTest, startRunnerTurn } from './helpers';
 
-const MUSE = '34091', KNICKKNACK = '35033', PROPELLER = '33027', LILYPAD = '34023';
+const MUSE = '34091', PROPELLER = '33027', LILYPAD = '34023';
 const KESSLEROID = '35075'; // barrier
 const AGENDA = '30044';
 const deck = (id: string) => STANDARD_POOL_DECKS.find(d => d.id === id) as never;
@@ -48,10 +46,6 @@ function guarded(s: GameState): GameState {
   installIceForTest(s, KESSLEROID, 'remote1');
   const id = installCorpForTest(s, AGENDA, 'remote1');
   s.corp.servers.remote1.root.find(c => c.instanceId === id)!.advancementCounters = 3;
-  return s;
-}
-function withKnickknack(s: GameState): GameState {
-  s.runner.rig.resources.push({ ...createCardInstance(s, KNICKKNACK), isRezzed: true });
   return s;
 }
 const install = (s: GameState, c: string): GameAction => ({ type: 'INSTALL_CARD', player: 'runner', cardInstanceId: s.runner.grip.find(x => x.cardCode === c)!.instanceId });
@@ -105,34 +99,6 @@ describe('Muse in a deck built around search cards', () => {
     const out = a.type === 'RESOLVE_PROMPT' && a.choice.kind === 'discard' ? a.choice.cardInstanceIds : [];
     expect(out).toHaveLength(1);
     expect(out).not.toContain(s.runner.grip.find(c => c.cardCode === MUSE)!.instanceId);
-  });
-});
-
-describe("Muse for Coalescence, with \"Knickknack\" O'Brian installed (Jeff's rule)", () => {
-  it('only when broke once Muse is paid for', () => {
-    const poor = withKnickknack(board(EMERALD, [MUSE], 4));
-    expect(waits(poor)).toBe(false);
-    expect(takes(poor)).toEqual(['Coalescence']);
-    expect(waits(withKnickknack(board(EMERALD, [MUSE], 12)))).toBe(true);
-  });
-  it('or with the engine online: breakers installed for every type of ice', () => {
-    const s = withKnickknack(board(EMERALD, [MUSE], 12));
-    for (const t of ['Propeller', 'Revolver', 'Euler']) {
-      const id = installProgramForTest(s, s.runner.stack.find(c => cardDef(c).title === t)!.cardCode);
-      s.runner.rig.programs.find(c => c.instanceId === id)!.tokens = { power: 4 };
-    }
-    s.runner.rig.hardware.push({ ...createCardInstance(s, s.runner.stack.find(c => cardDef(c).title === 'DZMZ Optimizer')!.cardCode), isRezzed: true });
-    expect(waits(s)).toBe(false);
-    expect(takes(s)).toEqual(['Coalescence']);
-    const two = structuredClone(s);
-    two.runner.rig.programs.pop();
-    expect(waits(two)).toBe(true);
-  });
-  it('not without Knickknack', () => {
-    expect(waits(board(EMERALD, [MUSE], 4))).toBe(true);
-  });
-  it('a program a run uses comes first', () => {
-    expect(takes(guarded(withKnickknack(board(EMERALD, [MUSE], 20))))).not.toContain('Coalescence');
   });
 });
 
