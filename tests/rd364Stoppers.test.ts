@@ -17,6 +17,7 @@ import { CARDS } from '../src/ai/cards';
 import { corpCardValue } from '../src/ai/evaluate';
 import { asSide, withPricing } from '../src/ai/pricing';
 import { runLine } from '../src/ai/runner/runLine';
+import type { RunOptions } from '../src/ai/runs';
 import { runnerPorts } from '../src/ai/runnerPorts';
 import { stopperDenialWorth } from '../src/ai/stopperDenial';
 import { serverStoppers } from '../src/ai/walk/stoppers';
@@ -26,7 +27,7 @@ import { inDecision } from './helpers/pricing';
 const B1001 = '34065', RED_ROOM = '36045', VOID = '30050', LEO = '35035', TRANSPORT = '26121', EVENT_HORIZON = '36058';
 const board = (turn: 16 | 19): GameState => JSON.parse(readFileSync(new URL(`./fixtures/issue-110-t${turn}.json`, import.meta.url), 'utf8'));
 const b1001Of = (s: GameState) => s.corp.servers['remote-1'].root.find(c => c.cardCode === B1001)!;
-const ask = (s: GameState, server: string) => asSide('runner', () => inDecision(s, 'runner', () => runLine(structuredClone(s), server)));
+const ask = (s: GameState, server: string, options: RunOptions = {}) => asSide('runner', () => inDecision(s, 'runner', () => runLine(structuredClone(s), server, options)));
 const ranked = (s: GameState) => {
   const ai = new HeuristicRunnerAI({ planner: false });
   return asSide('runner', () => ai.rankMainActions(s));
@@ -78,9 +79,9 @@ describe('the #110 board (Jeff\'s bug): B-1001 ends every run the Runner is tagg
     expect(asSide('corp', () => corpCardValue(b, s, 'corp'))).toBe(2);
   });
 
-  it('C2: at 1 tag the walk may clear the tag before a run B-1001 would end (tagUseful reads a tag-paid stopper)', () => {
+  it('C2: at 2 tags the walk may clear one, so that B-1001 ends the first run on the last tag and the rerun gets in (tagUseful reads a tag-paid stopper)', () => {
     const s = board(19);
-    s.runner.tags = 1;
+    s.runner.tags = 2;
     s.runner.credits = 6;
     const a = ask(s, 'remote-16');
     expect(a.reaches).toBe(true);
@@ -144,6 +145,21 @@ describe('the class: a stopper stops as often as its limit lets it (the red team
     const withCredits = (credits: number): GameState => ({ ...structuredClone(s), corp: { ...structuredClone(s.corp), credits } });
     expect(ask(withCredits(4), 'remote-16').reaches).toBe(false);
     expect(ask(withCredits(3), 'remote-16').reaches).toBe(true);
+  });
+
+  it('Anoetic Void fires once at one approach ("whenever the Runner approaches", 6.9.4g): a run Shred keeps going gets in, though the Corp could pay Void again', () => {
+    const s = without1001(board(19));
+    s.corp.servers['remote-16'].ice = [];
+    installCorpForTest(s, VOID, 'remote-16', true);
+    installCorpForTest(s, EVENT_HORIZON, 'remote-16', false);
+    // Void's first use leaves 2 cards in HQ: enough for Void again, too few for Shred's 3 (the cards in the root)
+    s.corp.credits = 4;
+    s.corp.hq = s.corp.hq.slice(0, 4);
+    expect(s.corp.hq.length).toBe(4);
+    expect(s.corp.servers['remote-16'].root.length).toBe(3);
+    s.runner.clicks = 1;
+    expect(ask(s, 'remote-16').reaches).toBe(false);
+    expect(ask(s, 'remote-16', { firstEndUnless: 'hqTrashRoot' }).reaches).toBe(true);
   });
 });
 

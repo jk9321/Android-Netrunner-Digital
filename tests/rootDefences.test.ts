@@ -61,6 +61,16 @@ function truth(s0: GameState): string {
   return oracleGetsIn(s, 'remote1', 'runnerTurn', [], undefined, undefined, true).answer;
 }
 
+describe('a Void the Corp can pay twice', () => {
+  // The engine's Corp ends both runs; the Corp's own count reads a stopper used once a turn (walk/stoppers.ts `oneUse`),
+  // so a server is not counted as locked by it
+  it('the Corp counts one use of it: the second click gets in', { timeout: T }, () => {
+    const s = board({ root: [VOID], rezzed: true, corp: 9, hq: 4, credits: 9, clicks: 2 });
+    expect(oracleGetsIn(s, 'remote1', 'runnerTurn', [], undefined, undefined, true).answer).toBe('holds');
+    expect(count(s, true).holds).toBe(false);
+  });
+});
+
 describe('root defences in the runner-turn hold count', () => {
   it.each<[string, Setup, boolean]>([
     ['Manegarm: broke with 2 clicks', { root: [MANEGARM], corp: 5, hq: 0, credits: 0, clicks: 2 }, true],

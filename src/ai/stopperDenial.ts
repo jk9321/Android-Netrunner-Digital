@@ -19,8 +19,10 @@ const byRoot = new WeakMap<GameState, Map<string, number | undefined>>();
  * against with it, on the Runner's next turn after its trash cost is paid (no run under way; the credits left plus what
  * every click but the run's earns, runnerEarnings: a trash that leaves too little to steal now still opens the steal next
  * turn), one run's gain read once, a turn ahead (perTurn over one turn: what it denies is mostly one target, an agenda
- * taken once), 0 for a counter stopper with no counter left. Undefined (the keep stands) for any other card, for a stopper of its own
- * remote only (Anoetic Void there: the breach that trashes it also takes what it guards), and inside its own walks (`pricingStopper`):
+ * taken once). The walks are asked without the Runner's memory of the ice it has seen (evaluate has none): ice it
+ * remembers reads as unseen, with the card and without it alike. Undefined (the keep stands) for any other card, for a
+ * stopper of its own remote only (Anoetic Void there: the breach that trashes it also takes what it guards), and inside
+ * its own walks (`pricingStopper`):
  * a stopper's trash read there is the entry's keep, so two stoppers covering each other's servers never nest. Side split:
  * the Runner's own decisions only (`rootSide` runner); the Corp's imagined Runner (`rootSide` corp) reads the keep, as these
  * walks on each of the Corp's candidate boards miss the memo and cost the Corp's decision its work cap.
@@ -73,10 +75,8 @@ function denial(state: GameState, card: CardInstance, home: string): number | un
       const worth = (s: GameState, id: string) => Math.max(0, runnerPorts.runWorth(s, id, {}));
       let gain = 0;
       for (const id of covered) gain = Math.max(gain, worth(gone, id) - worth(kept, id));
-      // One turn's (the run a turn it ends, read once: what it denies is mostly one target, an agenda taken once), none
-      // for a counter stopper with no counter left
-      const uses = f.cost.kind === 'counter' ? Math.floor((card.tokens?.[f.cost.counter] ?? 0) / f.cost.n) : 1;
-      return perTurn(state, gain, 'runner', 0, Math.min(1, uses));
+      // One turn's (the run a turn it ends, read once: what it denies is mostly one target, an agenda taken once)
+      return perTurn(state, gain, 'runner', 0, 1);
     }),
   );
 }
