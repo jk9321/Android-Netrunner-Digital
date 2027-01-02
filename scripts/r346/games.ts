@@ -4,6 +4,7 @@
  * with a held-back list (93 pairings x 4) from `back`. One JSON line a deal; where the arms part, the first changed choice with its board's facts.
  * `clears`: basic tag clears the Runner made. `added`: the turns an added play was worth the most of those looked at, by card. `tags`: the Runner's at the end.
  * A game that stopped without a winner has done 0: count it apart, never as a loss.
+ * at=, n=: the deals from at up to n (4 runs of 1,347: about 5 a job); only=3,17,...: those deals alone (the ones a run lost to the job's time limit).
  *   ARGS="beta=<sha> from=90000000 back=90100000 n=5388" SHARD=0/256 bun scripts/r346/games.ts
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -80,10 +81,12 @@ function parted(seed: number, corp: any, deck: any, a: any[], b: any[]): any {
   const say = (m: any): string => (m ? [m.player === 'corp' ? 'Corp' : '', m.type, title(m.cardInstanceId), m.targetServerId ?? '', m.choice ? JSON.stringify(m.choice).slice(0, 80) : ''].filter(Boolean).join(' ') : 'none');
   return { i, t: s.turnNumber, hand: s.runner.grip.length, cr: s.runner.credits, tags: s.runner.tags, score: [s.runner.score, s.corp.score], ...(r ? { run: r.server, phase: r.phase, pos: r.icePosition, ice: s.corp.servers[r.server].ice.map((c: any) => `${C.cardDef(c).title}${c.isRezzed ? '' : '?'}`) } : {}), base: say(a[i]), new: say(b[i]) };
 }
-for (let x = k; x < n; x += of) {
+const only = arg('only', ''), at = Number(arg('at', '0')), xs = only ? only.split(',').map(Number) : Array.from({ length: n - at }, (_, i) => at + i);
+for (let y = k; y < xs.length; y += of) {
+  const x = xs[y];
   const seed = x < OPEN ? from + x : fromBack + x - OPEN, [corp, deck] = x < OPEN ? open[x % 132] : back[(x - OPEN) % 93], got: any = {};
   const arms = ['base', 'new'];
-  for (let j = 0; j < 2; j++) { const arm = arms[(j + Math.floor(x / of)) % 2]; try { got[arm] = play(arm, seed, corp, deck); } catch (e) { got[arm] = { error: String(e).slice(0, 200), moves: [] }; } }
+  for (let j = 0; j < 2; j++) { const arm = arms[(j + Math.floor(y / of)) % 2]; try { got[arm] = play(arm, seed, corp, deck); } catch (e) { got[arm] = { error: String(e).slice(0, 200), moves: [] }; } }
   const line: any = { x, seed, held: x < OPEN ? 0 : 1, corpDeck: corp.id, runnerDeck: deck.id };
   for (const arm of arms) { const { moves, ...rest } = got[arm]; line[arm] = rest; if (arm === 'base' || rest.error || got.base.error) continue; rest.same = JSON.stringify(moves) === JSON.stringify(got.base.moves); if (!rest.same) rest.first = parted(seed, corp, deck, got.base.moves, moves); }
   console.log(JSON.stringify(line));

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import '../src/ai'; // the AI entry: corpPortOwners.ts fills the Corp ports and index.ts registers the oracle's play-out
 import { createCardInstance, GameState } from '../src/core';
 import { HeuristicRunnerAI } from '../src/ai/runnerAI';
+import { withDiagnostics } from '../src/ai/diagnostics';
 import { runEventOptions } from '../src/ai/prompts';
 import { runRestWorth } from '../src/ai/runs';
 import { runRank } from './helpers/pricing';
@@ -43,8 +44,15 @@ describe('run pricing', () => {
       // switch plan.measuredTurnsLeft was folded 2026-12-03): on a long one it may keep the card for a guarded server, which
       // is fine (Jeff: holding a card for later is fine); this checks the planner prices the card's run at all
       s.corp.score = 4;
-      const action = new HeuristicRunnerAI({ planner: true }).chooseAction(s);
-      expect('cardInstanceId' in action && action.cardInstanceId === id).toBe(true);
+      // The look-ahead's own values: the pick itself may be a card of the grip put down first (runner/extraPlace.ts)
+      const value: Record<string, number> = {};
+      withDiagnostics(d => {
+        d.onCandidates = (side, values, plays) => {
+          if (side === 'runner') plays.forEach((a, i) => (value[a.type === 'INITIATE_RUN' ? a.targetServerId : 'cardInstanceId' in a ? a.cardInstanceId! : a.type] = values[i]));
+        };
+        new HeuristicRunnerAI({ planner: true }).chooseAction(s);
+      });
+      expect(value[id]).toBeGreaterThan(value.hq);
     });
   }
 

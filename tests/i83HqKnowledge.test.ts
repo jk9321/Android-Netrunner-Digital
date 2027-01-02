@@ -13,6 +13,7 @@ import { serverValue } from '../src/ai/breachWorth';
 import { hqAgendaOdds } from '../src/ai/serverOdds';
 import { planWith, tuning } from '../src/ai/synergy';
 import { withDiagnostics } from '../src/ai/diagnostics';
+import { PLANNER } from '../src/ai/turnPlanner';
 import { giveCard, newGame, play } from './helpers';
 import { sureSoundness } from '../scripts/engine-fuzz-check';
 
@@ -280,18 +281,17 @@ describe('I83 report-83 (issue #83): the Runner and an HQ it has seen', () => {
     expect(hqAgendaOdds(blind, 0.15)).toBeCloseTo(0.15, 2);
     expect(serverValue(s, 'hq')).toBeLessThan(serverValue(blind, 'hq') - 0.5);
     const lines: Record<string, number> = {};
-    let pick: GameAction | undefined;
     withDiagnostics(d => {
       d.onCandidates = (side, values, actions) => {
-        if (side === 'runner') actions.forEach((a, i) => (lines[a.type === 'INITIATE_RUN' ? a.targetServerId : a.type] ??= values[i]));
+        if (side === 'runner') actions.slice(0, PLANNER.candidates).forEach((a, i) => (lines[a.type === 'INITIATE_RUN' ? a.targetServerId : a.type] ??= values[i]));
       };
-      pick = createAgent('runner', 'normal').chooseAction(s);
+      createAgent('runner', 'normal').chooseAction(s);
     });
-    // The pick is a near tie of three lines, so the pin takes any of them: HQ 4.267, the credit 4.257, the draw 4.254
+    // Of the ranking's first plays (an event behind them is picked, runner/extraPlace.ts) the best is a near tie of three lines, so the pin takes any of them: HQ 4.267, the credit 4.257, the draw 4.254
     // (margins 0.010 and 0.013). Before the agenda-chance owner the draw led; now remote-2's advanced card counts its
     // belief (0.75), not 1, so HQ's two unseen cards hold 0.79 agendas (0.64 before) and the HQ line leads by 0.010
     expect(lines.hq).toBeDefined();
-    expect(['hq', 'GAIN_CREDIT', 'DRAW_CARD']).toContain(pick?.type === 'INITIATE_RUN' ? pick.targetServerId : pick?.type);
+    expect(['hq', 'GAIN_CREDIT', 'DRAW_CARD']).toContain(Object.entries(lines).sort((a, b) => b[1] - a[1])[0][0]);
   });
 
   it('0.5 ** repeat is an L-48 debt (plan.runnerDebts.hqRepeat): on is today\'s price, off removes the discount', () => {

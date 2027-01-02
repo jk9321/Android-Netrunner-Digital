@@ -405,7 +405,8 @@ const RECORDED: Record<string, unknown> = {
   // in place of the click for a credit (hand group x1.41: the install's card is worth more against a credit); the counts are the same
   // Learned round 2 (triage V): under the Runner's round 2 table the decider clicks for a credit again (round 0's answer);
   // the counts are the same
-  normalMain: {"answer":"{\"type\":\"GAIN_CREDIT\",\"player\":\"runner\"}","live":2,"frozen":15,"byRole":{"decider":{"instances":1,"remember":1,"rank":1,"start":1,"played":1},"rollout":{"instances":1,"remember":3,"rank":12,"start":12,"played":0}}},
+  // The place behind the first plays (runner/extraPlace.ts): it plays inst-48's install out and picks it; the rollout's counts rise by that line
+  normalMain: {"answer":"{\"type\":\"INSTALL_CARD\",\"player\":\"runner\",\"cardInstanceId\":\"inst-48\"}","live":2,"frozen":20,"byRole":{"decider":{"instances":1,"remember":1,"rank":1,"start":1,"played":1},"rollout":{"instances":1,"remember":5,"rank":15,"start":15,"played":0}}},
   // R-C1 CP2 O (A2): the Runner's discard is the prompt chain's; the answer moves (inst-55 kept, inst-48 discarded), the counts do not
   normalPrompt: {"answer": "{\"type\":\"RESOLVE_PROMPT\",\"player\":\"runner\",\"promptId\":\"prompt-3\",\"choice\":{\"kind\":\"discard\",\"cardInstanceIds\":[\"inst-48\",\"inst-50\",\"inst-43\",\"inst-42\"]}}", "live": 1, "frozen": 0, "byRole": {"decider": {"instances": 1, "remember": 1, "rank": 0, "start": 0, "played": 0}}},
   normalRun: {"answer": "{\"type\":\"CONTINUE_RUN\",\"player\":\"runner\"}", "live": 1, "frozen": 0, "byRole": {"decider": {"instances": 1, "remember": 1, "rank": 0, "start": 0, "played": 0}}},
