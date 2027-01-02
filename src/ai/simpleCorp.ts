@@ -1607,8 +1607,9 @@ function runRez(state: GameState, cards: CardInstance[]): GameAction | null {
       // the Runner can pass for no credits is still a toll in clicks, a bioroid's (Ansel), or in a breaker's hosted
       // counters)
       if (stakes && (stops || need > 0 || !blocks || (raw === 0 && (clickBreaks(state, card) || counterBreaks(state, asRezzed(state, card)))))) {
-        // For HQ's agendas alone, never with the money that holds an agenda's remote this turn, unless this run could win
-        if (to === 'hq' && !stealWins(state, reachablePoints(state)) && opensAgendaRemote(state, card)) continue;
+        // For HQ's agendas alone (ice with an effect of its own on rez is rezzed for that too: Anemone's damage), never with
+        // the money that holds an agenda's remote this turn, unless this run could win
+        if (to === 'hq' && !rezEffectOf(card.cardCode) && !stealWins(state, reachablePoints(state)) && opensAgendaRemote(state, card)) continue;
         return rez;
       }
       if (stakes) continue;

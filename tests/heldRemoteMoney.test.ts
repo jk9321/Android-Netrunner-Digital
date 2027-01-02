@@ -1,9 +1,10 @@
 /**
  * On a run that takes from HQ, the Corp passes a rez that would spend the money holding its agenda's remote this turn.
  *   6.4.3, 6.9.2b: the Corp may rez the approached ice, paying its cost; 6.9.2c: unrezzed ice is passed.
- *   5.7.1, 6.1.1: the Runner may run again in the same turn with a click left.
+ *   5.7.1f-g: the Runner takes another action, so may run again, while it has a click left.
  * Board: the Corp at 6 credits, an agenda behind a facedown Ballista (5 to rez, the Runner has no killer) and an agenda in
- * HQ behind a facedown Palisade (3 to rez, Cleaver passes it for 1). A saved game: Anemone on HQ, two credits owed elsewhere.
+ * HQ behind a facedown Palisade (3 to rez, Cleaver passes it for 1). A saved game: Anemone on HQ (2 net damage when
+ * rezzed), the Runner tagged, a damage kill in HQ: that rez is not for HQ's agendas alone.
  */
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
@@ -58,10 +59,10 @@ describe("a rez on HQ that would spend the agenda remote's money", () => {
     expect(stealWins(s, reachablePoints(s))).toBe(true);
   });
 
-  it('a saved game: Anemone on HQ is passed for the two credits that hold the agenda in remote 2', () => {
+  it('a saved game: Anemone on HQ is still rezzed for its own effect, though remote 2 then stops holding', () => {
     const s: GameState = JSON.parse(readFileSync('tests/fixtures/held-remote-anemone.json', 'utf8'));
     const ice = s.corp.servers.hq.ice.find(c => c.instanceId === 'inst-22')!;
     expect([cardDef(ice).title, s.corp.credits, holds(s, 'remote-2', 4), holds(s, 'remote-2', 1)]).toEqual(['Anemone', 4, true, false]);
-    expect(answer(s)).toBe('pass');
+    expect(answer(s)).toBe('REZ_CARD');
   });
 });
