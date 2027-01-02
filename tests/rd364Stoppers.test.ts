@@ -25,7 +25,7 @@ import { serverStoppers } from '../src/ai/walk/stoppers';
 import { installCorpForTest, installIceForTest, installProgramForTest } from './helpers';
 import { inDecision } from './helpers/pricing';
 
-const B1001 = '34065', RED_ROOM = '36045', VOID = '30050', LEO = '35035', TRANSPORT = '26121', EVENT_HORIZON = '36058';
+const B1001 = '34065', RED_ROOM = '36045', VOID = '30050', LEO = '35035', TRANSPORT = '26121', EVENT_HORIZON = '36058', OPPO_RESEARCH = '34055';
 const PALISADE = '30072', CLEAVER = '30006', KESSLEROID = '35075', FLYSWATTER = '35079';
 const board = (turn: 16 | 19): GameState => JSON.parse(readFileSync(new URL(`./fixtures/issue-110-t${turn}.json`, import.meta.url), 'utf8'));
 const b1001Of = (s: GameState) => s.corp.servers['remote-1'].root.find(c => c.cardCode === B1001)!;
@@ -35,9 +35,13 @@ const ranked = (s: GameState) => {
   return asSide('runner', () => ai.rankMainActions(s));
 };
 const runRow = (rows: ReturnType<typeof ranked>, server: string) => rows.find(r => r.action.type === 'INITIATE_RUN' && r.action.targetServerId === server)?.score ?? -Infinity;
-/** T19 with B-1001 behind three rezzed ice and 3 credits: the steal in Remote 16 wins, the trash is out of reach. */
+/**
+ * T19 with B-1001 behind three rezzed ice and 3 credits: the steal in Remote 16 wins, the trash is out of reach. HQ holds
+ * operations only, so Synapse Global's install as a tag goes can't put a card over the agenda.
+ */
 const walled = (tags: number): GameState => {
   const s = board(19);
+  for (const c of s.corp.hq) c.cardCode = OPPO_RESEARCH;
   for (const ice of [KESSLEROID, FLYSWATTER, KESSLEROID]) installIceForTest(s, ice, 'remote-1', true);
   s.runner.tags = tags;
   s.runner.credits = 3;
