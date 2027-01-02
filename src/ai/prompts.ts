@@ -204,14 +204,17 @@ export function orderQuestion(state: GameState): Extract<Prompt, { kind: 'effect
 const ordersPriced = (side: SideCode): boolean => side === 'corp' && !runnerFrame();
 
 /**
- * An order question the answering side prices (ordersPriced). Each order is played to where the abilities have
- * resolved (answerBoard) and priced there by the generic answer (the Corp's run term, then scoredAnswer), never by a
+ * An order question the answering side prices (ordersPriced): which ability goes first. Each choice is played to where the
+ * abilities have resolved (answerBoard) and priced there by the generic answer (the Corp's run term, then scoredAnswer), never by a
  * per-card block (the question carries its first card's code). A tie keeps option 0, the engine's order.
  */
 function pricedOrder(state: GameState): boolean {
   const p = orderQuestion(state);
   return !!p && ordersPriced(p.side);
 }
+
+/** Option 0 of an order question, the engine's order. */
+const engineOrder = (p: NonNullable<ReturnType<typeof orderQuestion>>): GameAction => ({ type: 'RESOLVE_PROMPT', player: p.side, promptId: p.id, choice: { kind: 'effect_choice', optionId: p.options[0].id } });
 
 /**
  * An order question the side does not price (pricedOrder: the Runner's, and the Corp's in a Runner
@@ -224,18 +227,24 @@ function pricedOrder(state: GameState): boolean {
  */
 export function abilityOrderAnswer(state: GameState): GameAction | undefined {
   const p = orderQuestion(state);
-  if (!p || pricedOrder(state)) return undefined;
-  return { type: 'RESOLVE_PROMPT', player: p.side, promptId: p.id, choice: { kind: 'effect_choice', optionId: p.options[0].id } };
+  return p && !pricedOrder(state) ? engineOrder(p) : undefined;
 }
 
 /**
  * The board an answer leads to, as the scorers price it (scoredAnswer, the run term). An answer to a priced order
  * question (pricedOrder) is played on with each side's own answers until no prompt waits (settled): the orders differ
  * only once the abilities have resolved (one step leaves a different card's question waiting: Anoetic Void's own, or
- * Manegarm Skunkworks' for the Runner). Every other answer: one step (simulate).
+ * Manegarm Skunkworks' for the Runner). Of three or more abilities only the first is weighed: a later order question on
+ * the way takes the engine's order (laterOrder), since pricing it too would play out every order of them all, and the
+ * side is asked it again when it comes up. Every other answer: one step (simulate).
  */
 export function answerBoard(state: GameState, action: GameAction): GameState | null {
-  return pricedOrder(state) ? settled(state, action, 'order') : simulate(state, action);
+  return pricedOrder(state) ? settled(state, action, 'order', undefined, laterOrder) : simulate(state, action);
+}
+/** A prompt met while an order is played out: an order question in the engine's order, any other with its side's own answer. */
+function laterOrder(board: GameState): GameAction {
+  const order = orderQuestion(board);
+  return order ? engineOrder(order) : answerPrompt(board, activePrompt(board)!.side);
 }
 
 function answerAt(state: GameState, side: SideCode, memory: RunnerMemory | undefined, at: ChainAt): GameAction {
