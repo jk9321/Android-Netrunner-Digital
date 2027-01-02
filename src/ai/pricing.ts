@@ -49,8 +49,8 @@ export interface Pricing {
   /** The side whose decision is being made (asSide), or null outside one. */
   readonly side: SideCode | null;
   /**
-   * The side whose decision the outermost asSide makes (the decision being priced), or null outside one. Not in any key:
-   * it acts only through `table`.
+   * The side whose decision the outermost asSide makes (the decision being priced), or null outside one. It acts through
+   * `table` and through serverOdds.ts rootDeny.
    */
   readonly rootSide: SideCode | null;
   /**
@@ -432,7 +432,7 @@ export const runnerFrame = (): boolean => current.side === 'runner';
  * The frame's value-relevant fields as strings, for caches: the one owner of "the part of the context a value reads".
  * Worked out once per frame (a frame is never written) and kept in a WeakMap, not on
  * the frame.
- *   pricing  the side, its plan (named by its side: the switches themselves are the same for every position in a run),
+ *   pricing  the side, whose decision it is, its plan (named by its side: the switches themselves are the same for every position in a run),
  *            the leaves and the guards: valueModel memo and clickWorth's map
  *   deck     pricing less the breaker guard, for the deck averages (handValues.ts): worked out under averaging, it is
  *            never read
@@ -460,6 +460,7 @@ function buildKeys(c: Pricing): FrameKeys {
     c.table.id,
     planSide,
     c.side ?? '',
+    c.rootSide ?? '',
     c.ownHand ? 'h' : '',
     leafHandByCard('corp') ? 'lc' : '',
     leafHandByCard('runner') ? 'lr' : '',

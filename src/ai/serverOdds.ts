@@ -7,7 +7,7 @@ import { HiddenPool, hqMix, onePool, poolAgendas, poolTraps, rootAgendaChance, r
 import { advancesFrom, corpNextTurn } from './nextTurnMoney';
 import { accessDamage } from './effectValues';
 import { memo } from './valueModel';
-import { P } from './pricing';
+import { P, pricing } from './pricing';
 import { CARDS, agendaCountersOf, countersOneUsePlaces, turnStartPlacesOf } from './cards';
 import { cardSynergy } from './synergyTags';
 import { K } from './params';
@@ -64,11 +64,13 @@ export const sureHqTraps = (state: GameState): string[] =>
 export const fittingTraps = (state: GameState, advancements: number): string[] =>
   unseenTraps(state).traps.filter(c => advancements === 0 || isAdvanceableCode(c));
 /**
- * The Runner's deny share for a steal from a facedown remote root card, by what it can see: an advanced card is read as
- * an agenda the Corp is about to score (K.denyRemote), an unadvanced one at the central share (K.denyCentral). Read by
- * serverValue's root loop and the Corp's run gate (effectValues.ts runnerBreachWorth, through serverValue).
+ * The deny share of a steal from a facedown remote root card, by what the Runner can see: an advanced card is read as an
+ * agenda the Corp is about to score (K.denyRemote). An unadvanced one is read by who decides: in the Corp's own decisions, the
+ * Runner it imagines included, it denies as any card in a remote does; in the Runner's, the central share (K.denyCentral). Read
+ * by serverValue's root loop and the Corp's run gate (effectValues.ts runnerBreachWorth, through serverValue).
  */
-export const rootDeny = (card: Pick<CardInstance, 'advancementCounters'>): number => (card.advancementCounters > 0 ? P(K.denyRemote) : P(K.denyCentral));
+export const rootDeny = (card: Pick<CardInstance, 'advancementCounters'>): number =>
+  card.advancementCounters > 0 || pricing().rootSide === 'corp' ? P(K.denyRemote) : P(K.denyCentral);
 /**
  * Chance an unseen card in a remote's root is an agenda, as the price of a run on it: hiddenPool.ts rootAgendaChance's
  * check view, with this file's live-threat test (bareLiveThreat) for a remote with no ice. Read by the Runner's own

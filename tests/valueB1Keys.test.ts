@@ -225,7 +225,6 @@ const NOT_READ: Record<string, string> = {
   plan: "named by its side in the pricing key (sideOff: the switches are the same for every position in a run); leafHandByCard reads its identity, pinned by the leaves case",
   diagnostics: 'no decision reads it (diagnostics.ts writes only)',
   depth: 'how many scopes deep the frame is: read by installTop only',
-  rootSide: 'acts only through `table` (learned round 1 part 1: which table a side reads; pricing.ts asSide, modelling)',
   tables: 'acts only through `table` (the roles\' tables the top frame carries: setTables, withParams)',
   // Not fields: the other side's leftover known slot and a leftover anchor (an earlier decision's) were in the
   // context key until B1b; a frame never holds them (the test above), so they are the only many-to-one change
@@ -239,6 +238,7 @@ function FIELD_CASES(s: GameState): Record<string, Case[]> {
   const one = (f: keyof Pricing, v: unknown, base: Partial<Pricing> = {}): Case => [`${f}=${String(v)}`, base, { [f]: v } as Partial<Pricing>];
   return {
     side: [one('side', 'corp'), one('side', 'runner')],
+    rootSide: [one('rootSide', 'corp', { side: 'runner' }), one('rootSide', 'runner', { side: 'corp' })],
     ownHand: [one('ownHand', true, { side: 'corp' })],
     basePlan: [['basePlan, read by a leaf of the base plan', { plan: planWith(tuning.plan, []), leaves: [{ side: 'corp', plan: p }] }, { basePlan: p }]],
     frozen: [one('frozen', true)],
