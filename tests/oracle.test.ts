@@ -161,13 +161,13 @@ describe('oracle.rd', () => {
 });
 
 describe('oracle.think', () => {
-  it('off: the shipped planner width and reply samples; on: wider for the Corp only', async () => {
-    const { plannerCandidates, replySamples, thinkAlwaysTries, THINK } = await import('../src/ai/oracle');
+  it('off: the shipped reply samples; on: more for the Corp only', async () => {
+    const { replySamples, thinkAlwaysTries, THINK } = await import('../src/ai/oracle');
     const s = newGame(4);
-    expect(inDecision(s, 'corp', () => [plannerCandidates('corp', 4), replySamples(2), thinkAlwaysTries('corp')])).toEqual([4, 2, false]);
+    expect(inDecision(s, 'corp', () => [replySamples(2), thinkAlwaysTries('corp')])).toEqual([2, false]);
     tuning.plan.oracle.think = true;
-    expect(inDecision(s, 'corp', () => [plannerCandidates('corp', 4), replySamples(2), thinkAlwaysTries('corp')])).toEqual([THINK.candidates, THINK.samples, true]);
-    expect(inDecision(s, 'runner', () => [plannerCandidates('runner', 4), replySamples(2), thinkAlwaysTries('runner')])).toEqual([4, 2, false]);
+    expect(inDecision(s, 'corp', () => [replySamples(2), thinkAlwaysTries('corp')])).toEqual([THINK.samples, true]);
+    expect(inDecision(s, 'runner', () => [replySamples(2), thinkAlwaysTries('runner')])).toEqual([2, false]);
   });
 });
 
