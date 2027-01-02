@@ -298,7 +298,8 @@ describe('R-550: the deciding Runner', () => {
       s.corp.knownToRunner = [];
       s.corp.rd = [KARUNA, KARUNA, ...Array<string>(9).fill(AGENDA), ...Array<string>(6).fill(FILLER)].map(c => createCardInstance(s, c));
       for (let i = 0; i < 5; i++) giveCard(s, 'corp', i < 3 ? AGENDA : FILLER);
-      s.runner.grip = [UNITY, UNITY].map(c => createCardInstance(s, c));
+      // More cards than Karunā's 4 damage: the next ice can't kill, so the Runner has no reason to jack out before it
+      s.runner.grip = [UNITY, UNITY, UNITY, UNITY, UNITY].map(c => createCardInstance(s, c));
       const inner = installIceForTest(s, TITHE, 'remote-1', false);
       s.corp.servers['remote-1'].root.push(createCardInstance(s, AGENDA));
       installIceForTest(s, PALISADE, 'remote-1', false);
