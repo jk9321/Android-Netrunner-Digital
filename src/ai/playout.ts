@@ -33,6 +33,8 @@ export class GameRunner {
     private agents: Record<SideCode, Agent>,
     readonly share = false
   ) {
+    // A Corp that is never asked would leave its ice unrezzed in every run
+    if (!agents.corp.chooseRez) throw new Error('GameRunner: the Corp agent has no chooseRez');
     this.state = computerStops(state);
   }
 
@@ -53,7 +55,7 @@ export class GameRunner {
       const ask = wantsStop(state, side, window);
       let choice: GameAction | null = null;
       if (ask && side === 'corp' && (window.step === 'approach_ice' || window.step === 'approach_server')) {
-        choice = this.agents.corp.chooseRez?.(state, rezCandidates(state, window.step)) ?? null;
+        choice = this.agents.corp.chooseRez!(state, rezCandidates(state, window.step));
       } else if (ask && side === 'runner' && window.step === 'corp_action') {
         choice = this.agents.runner.chooseOffTurn?.(state) ?? null;
       }

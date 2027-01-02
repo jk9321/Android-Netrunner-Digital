@@ -86,10 +86,11 @@ export function progress(state: GameState, side: SideCode): number {
   return getCardScript(state[side].identity.cardCode)?.modifiers?.pointsToWin ? score + WINNING_SCORE - pointsToWin(state, side) : score;
 }
 
-/** Worth of a score of `score` points: the sum of its steps. */
+/** Worth of a score of `score` points: the sum of its steps; below 0, less one first step a point (Nightmare Archive's -1). */
 export function pointValue(score: number, scale = 1): number {
   let value = 0;
   for (let s = 1; s <= score; s++) value += P(K.pointStep1 + Math.min(s, 7) - 1);
+  for (let s = 0; s > score; s--) value -= P(K.pointStep1);
   return value * scale;
 }
 

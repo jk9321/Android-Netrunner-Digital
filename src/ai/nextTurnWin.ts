@@ -25,6 +25,8 @@ export const NEXT_TURN_WIN = {
 /** The Corp takes credits with the clicks it has left and ends its turn (its discard aroundKill's, as keepKill plays it, unpriced); the Runner takes credits and ends its own. */
 const idle = (side: 'corp' | 'runner'): Agent => ({
   side,
+  // This Corp never rezzes: nobody runs in the hand-over
+  chooseRez: () => null,
   chooseAction: s => {
     if (activePrompt(s)) return (side === 'corp' ? aroundKill(s, 0) : undefined) ?? answerPrompt(s, side);
     const legal = getLegalActions(s, side);

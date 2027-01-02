@@ -3,7 +3,7 @@
  * Arms: base = beta=<full sha>'s src/, both sides; new = this tree's src/, both sides; corp = this tree's Corp against beta's Runner. 2,112 deals of the open lists (132
  * pairings x 16), then 372 with a held-back list (93 pairings x 4). One JSON line a deal; where an arm parts from base, the first changed
  * choice with its board's facts. `coarse`, `jack`: the walks over WALK_BUDGET (accessFires walkCoarse, walkJack). A game that stopped without a winner has done 0: count it apart, never as a loss.
- * only=3,17,...: those deals alone (the ones a run lost to the job's time limit).
+ * at=, n=: the deals from at up to n. only=3,17,...: those deals alone (the ones a run lost to the job's time limit).
  *   ARGS="beta=<sha> from=89900000 n=2484" SHARD=0/256 bun scripts/r558/games.ts
  */
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -45,17 +45,21 @@ const held = ([c, u]: any): boolean => HELD.includes(c.id) || HELD.includes(u.id
 const open = pairs.filter((p: any) => !held(p)), back = pairs.filter(held);
 if (open.length !== 132 || back.length !== 93) throw new Error(`pairings ${open.length} open, ${back.length} held back`);
 
+/** 1 when `m` rezzes ice. The reader refuses a run with no ice rezzed: an agent that is never asked (chooseRez) leaves every server open. */
+const iceRezzed = (s: any, m: any): number => { const c = m?.type === 'REZ_CARD' && C.findCardAnywhere(s, m.cardInstanceId); return c && C.cardDef(c).type_code === 'ice' ? 1 : 0; };
+
 function play(arm: string, seed: number, corp: any, deck: any): any {
   const t = SIDES[arm].runner, fired = (w: string): number => T.base.fires.accessFires[w] + T.new.fires.accessFires[w], was = { coarse: fired('walkCoarse'), jack: fired('walkJack') }, ms: any = { runner: 0, corp: 0, max: 0 };
   const agent = (side: 'corp' | 'runner'): any => {
     const a = SIDES[arm][side].ai.createAgent(side, 'normal'), timed = (w: () => any): any => { const t0 = performance.now(), x = w(), d = performance.now() - t0; ms[side] += d; if (side === 'runner') ms.max = Math.max(ms.max, d); return x; };
-    return { side, chooseOffTurn: (s: any) => timed(() => a.chooseOffTurn(s)), chooseAction: (s: any) => timed(() => a.chooseAction(s)) };
+    return { side, chooseRez: (s: any, cards: any[]) => timed(() => a.chooseRez?.(s, cards) ?? null), chooseOffTurn: (s: any) => timed(() => a.chooseOffTurn?.(s) ?? null), chooseAction: (s: any) => timed(() => a.chooseAction(s)) };
   };
   const g = new t.playout.GameRunner({ ...t.core.createInitialGameState(t.decks.deckGameSetup(seed, corp, deck)), stops: { corp: 'ai', runner: 'ai' } }, { corp: agent('corp'), runner: agent('runner') });
   const moves: any[] = [];
-  for (let i = 0; i < 20000 && !g.state.winner; i++) { if (!g.step()) break; moves.push(g.last); }
+  let ice = 0;
+  for (let i = 0; i < 20000 && !g.state.winner; i++) { const at = g.state; if (!g.step()) break; moves.push(g.last); ice += iceRezzed(at, g.last); }
   const s: any = g.state;
-  return { done: s.winner ? 1 : 0, win: s.winner ? (s.winner === 'runner' ? 1 : 0) : null, dead: /flatline/i.test(s.winReason ?? '') ? 1 : 0, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, rms: Math.round(ms.runner), cms: Math.round(ms.corp), max: Math.round(ms.max), coarse: fired('walkCoarse') - was.coarse, jack: fired('walkJack') - was.jack, moves };
+  return { done: s.winner ? 1 : 0, win: s.winner ? (s.winner === 'runner' ? 1 : 0) : null, dead: /flatline/i.test(s.winReason ?? '') ? 1 : 0, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, ice, rms: Math.round(ms.runner), cms: Math.round(ms.corp), max: Math.round(ms.max), coarse: fired('walkCoarse') - was.coarse, jack: fired('walkJack') - was.jack, moves };
 }
 /** The first choice the two games make another way, on the board both share. */
 function parted(seed: number, corp: any, deck: any, a: any[], b: any[]): any {
@@ -67,7 +71,7 @@ function parted(seed: number, corp: any, deck: any, a: any[], b: any[]): any {
   const say = (m: any): string => (m ? [m.player === 'corp' ? 'Corp' : '', m.type, title(m.cardInstanceId), m.targetServerId ?? '', m.choice ? JSON.stringify(m.choice).slice(0, 80) : ''].filter(Boolean).join(' ') : 'none');
   return { i, t: s.turnNumber, hand: s.runner.grip.length, cr: s.runner.credits, tags: s.runner.tags, score: [s.runner.score, s.corp.score], ...(r ? { run: r.server, phase: r.phase, pos: r.icePosition, ice: s.corp.servers[r.server].ice.map((c: any) => `${C.cardDef(c).title}${c.isRezzed ? '' : '?'}`) } : {}), base: say(a[i]), new: say(b[i]) };
 }
-const only = arg('only', ''), xs = only ? only.split(',').map(Number) : Array.from({ length: n }, (_, i) => i);
+const only = arg('only', ''), at = Number(arg('at', '0')), xs = only ? only.split(',').map(Number) : Array.from({ length: n - at }, (_, i) => at + i);
 for (let y = k; y < xs.length; y += of) {
   const x = xs[y];
   const seed = from + x, [corp, deck] = x < OPEN ? open[x % 132] : back[(x - OPEN) % 93], got: any = {};
