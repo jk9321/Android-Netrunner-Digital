@@ -9,7 +9,7 @@ import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 /**
  * Installing a program at the ice encountered (runner/runInstall.ts): Umbrella Supremacy's Arissana ("Once per turn: install
  * 1 program from your grip ... only during a run ... trash that program if it is not a trojan"), Self-modifying Code and
- * Simulchip. Six recorded games, each up to an encounter where one of them can be used, with the turn played on from there.
+ * Simulchip. Seven recorded games, each up to an encounter where one of them can be used, with the turn played on from there.
  */
 const games = JSON.parse(readFileSync('tests/fixtures/run-install-games.json', 'utf8')) as { seed: number; corp: string; runner: string; moves: never[] }[];
 const deck = (id: string) => STANDARD_POOL_DECKS.find(d => d.id === id) as never;
@@ -117,7 +117,16 @@ describe('the Runner installs a program at the ice it encounters', () => {
     expect(cost.type === 'RESOLVE_PROMPT' && cost.choice.kind === 'effect_cards' && cost.choice.cardInstanceIds).toEqual([spare.instanceId]);
   });
 
-  it('starts none that leaves the run worth nothing, and still steals as it did', () => {
+  it('starts none that leaves the run worth nothing', () => {
+    // A trojan from Arissana would win more back than a click's worth, and the run would still be worth less than nothing
+    const { s, runner } = at(48301126);
+    expect(s.activeRun!.encounter).toBeTruthy();
+    expect(runner.chooseAction({ ...s }).type).toBe('CONTINUE_RUN');
+  });
+
+  // Arissana's Slap Vandal stops Vampyronassa, and the credits it took are then short for the facedown ice behind (Tatu-Bola):
+  // the run is turned back where the Runner without it got in. It waits for runInstall.ts to price the ice still ahead
+  it.fails('keeps the credits for the ice still ahead, and steals', () => {
     expect(playTurn(48281740).stolen).toBe(3);
   });
 

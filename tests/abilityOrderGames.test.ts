@@ -81,9 +81,11 @@ describe('X-05: the order question does not change self-play (red team S7)', () 
   // ice they open (iceValues.ts paidOnIce): 8109 no longer asks; 8100, 8101, 8103, 8105, 8106, 8108, 8110 and 8111 scanned:
   // 8100, 8105, 8110 and 8111 ask it, 8105 and 8110 the same game without it, 8110 the quicker (430 moves, 148 s v 200 s). In
   // 8100 and 8111 the Corp puts Send a Message's rez before Poétrï's install: its own pick (pricedOrder)
-  it('seed 8110, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 420_000 }, () => {
-    const before = play(8110, 'core-fashion-lab', 'core-dashing-mad', true);
-    const after = play(8110, 'core-fashion-lab', 'core-dashing-mad', false);
+  // An unseen remote card denies the remote share (accessPrices.ts serverDeny): 8110 no longer asks; 8100, 8101, 8103, 8104, 8106,
+  // 8107 and 8111 scanned: 8111 alone asks it, the same game without it (292 moves)
+  it('seed 8111, Fashion Lab v Dashing Mad: the same game with and without the question, which is asked', { timeout: 420_000 }, () => {
+    const before = play(8111, 'core-fashion-lab', 'core-dashing-mad', true);
+    const after = play(8111, 'core-fashion-lab', 'core-dashing-mad', false);
     expect(before.asked).toBe(0);
     expect(after.asked).toBeGreaterThan(0);
     expect(after.moves).toEqual(before.moves);

@@ -252,6 +252,8 @@ describe('ai-tag-loss-bp: a resource priced by its own term plus its share of th
   // Paladin Poemu paid until its upkeep first comes due (effectValues.ts turnsToDue), and DreamNet's credit with a digital
   // identity: 447 of 3,244 boards move, all in the 15 games whose Runner deck holds one of the two, all up but one, at most
   // 72%; reports 148 to 159 join the fixture
+  // A facedown card that has sat a whole Corp turn behind two or more ice keeps the pool's agenda share (hiddenPool.ts hasSat): 4 of
+  // 3,571 boards move, all report-103 (a La Costa Grid), down at most 1%: less to gain by the runs its rig opens; report-160 joins
   it('runnerRigValue is the same number, bit for bit, on boards of Jeff\'s recorded games', () => {
     const fixture = new URL('./fixtures/tag-loss-bp/rig-values.json', import.meta.url);
     const values = recordedRigValues();
