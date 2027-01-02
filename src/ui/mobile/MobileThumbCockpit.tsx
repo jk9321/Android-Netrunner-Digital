@@ -471,21 +471,21 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
           : 'bg-gradient-to-b from-[#130a13] to-[#07050a] border-pink-400/35'
       }`}
     >
-      {/* Inline Recent-Activity Mini-Peek Overlay (floats cleanly above cockpit without reflowing the board) */}
+      {/* Inline Recent-Activity Mini-Peek Overlay (opaque panel floating cleanly above cockpit without reflowing the board) */}
       {isLogPeekOpen && (
         <div
           data-testid="mobile-log-peek"
-          className={`absolute left-0 right-0 bottom-full z-30 border-t shadow-[0_-16px_36px_rgba(0,0,0,0.88)] ${
+          className={`absolute left-0 right-0 bottom-full z-30 border-t shadow-[0_-18px_40px_rgba(0,0,0,0.95)] ${
             !reduced ? 'fx-mobile-bar-swap' : ''
           } ${
             isCorpTheme
-              ? 'bg-[#0b1422]/98 border-sky-300/45'
-              : 'bg-[#120912]/98 border-pink-400/45'
+              ? 'bg-[#0a1220] border-sky-300/45'
+              : 'bg-[#110812] border-pink-400/45'
           }`}
         >
           <div
             className={`px-2.5 py-1.5 flex items-center justify-between gap-2 border-b text-[11px] ${
-              isCorpTheme ? 'border-sky-300/20 bg-white/[0.03]' : 'border-pink-400/20 bg-[#1a0d18]/70'
+              isCorpTheme ? 'border-sky-300/20 bg-[#0e1a2d]' : 'border-pink-400/20 bg-[#1a0d19]'
             }`}
           >
             <span
@@ -522,7 +522,7 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
               </button>
             </div>
           </div>
-          <div className="px-2.5 py-1.5 space-y-1 text-[11px] font-mono">
+          <div className="px-2.5 py-2 space-y-1.5 text-[11px] font-mono">
             {recentLogs.length === 0 ? (
               <div className="text-slate-500 italic">No events yet</div>
             ) : (
@@ -530,7 +530,7 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
                 <div
                   key={`m-log-peek-${entry.index}`}
                   className={`flex items-start gap-1.5 leading-snug ${
-                    idx === recentLogs.length - 1 ? 'text-slate-100' : 'text-slate-400'
+                    idx === recentLogs.length - 1 ? 'text-slate-50 font-semibold' : 'text-slate-300'
                   }`}
                 >
                   <span className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${logDotClass(entry.log.player)}`} aria-hidden="true" />
@@ -549,8 +549,8 @@ export const MobileThumbCockpit: React.FC<MobileThumbCockpitProps> = ({
             isCorpTheme ? 'border-sky-300/20 bg-[#08101c]' : 'border-pink-400/20 bg-[#0f0810]'
           }`}
         >
-          {showCorpWindow && <WindowBar state={state} side="corp" onAction={onAction} />}
-          {showRunnerWindow && <WindowBar state={state} side="runner" onAction={onAction} />}
+          {showCorpWindow && <WindowBar state={state} side="corp" onAction={onAction} compact />}
+          {showRunnerWindow && <WindowBar state={state} side="runner" onAction={onAction} compact />}
         </div>
       )}
 

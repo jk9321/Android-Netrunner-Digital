@@ -47,13 +47,21 @@ export const TurnStatusWire: React.FC<TurnStatusWireProps> = ({
   return (
     <div
       data-testid="turn-status-wire"
-      className={`inline-flex items-center justify-center flex-wrap select-none min-w-0 ${
-        compact ? 'gap-x-2.5 gap-y-0.5 text-[10px] leading-tight' : 'gap-x-3 gap-y-0.5 text-[10.5px] leading-none'
+      className={`inline-flex items-center justify-center select-none min-w-0 ${
+        compact
+          ? `flex-nowrap whitespace-nowrap gap-x-1.5 px-2 py-[1px] text-[9px] leading-tight rounded-full border shadow-md ${
+              isCorpTheme
+                ? 'bg-[#070d17]/95 border-sky-300/30'
+                : 'bg-[#09050b]/95 border-pink-400/30'
+            }`
+          : 'flex-wrap gap-x-3 gap-y-0.5 text-[10.5px] leading-none'
       } ${typo}`}
     >
       {lastTurn.length > 0 && (
-        <span className="inline-flex items-center gap-1.5 min-w-0">
-          <span className="text-slate-500 text-[9.5px] uppercase tracking-wider shrink-0">Last turn</span>
+        <span className="inline-flex items-center gap-1 min-w-0">
+          <span className={`text-slate-500 uppercase tracking-wider shrink-0 ${compact ? 'text-[8.5px]' : 'text-[9.5px]'}`}>
+            Last turn
+          </span>
           {lastTurn.map((item, idx) => (
             <React.Fragment key={item.id}>
               {idx > 0 && (

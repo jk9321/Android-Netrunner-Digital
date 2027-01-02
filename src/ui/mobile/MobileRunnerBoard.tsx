@@ -320,7 +320,7 @@ export const MobileRunnerBoard: React.FC<MobileRunnerBoardProps> = ({
         tone="runner"
         itemSignatures={rigItemSigs}
         className="flex-1"
-        scrollClassName="overflow-x-auto overflow-y-auto overscroll-x-contain p-1 flex flex-col justify-center"
+        scrollClassName="overflow-x-auto overflow-y-auto overscroll-x-contain p-1 flex flex-col"
         testId="mobile-runner-rig"
       >
         {isEmpty ? (
@@ -328,7 +328,7 @@ export const MobileRunnerBoard: React.FC<MobileRunnerBoardProps> = ({
             No rig cards installed
           </div>
         ) : (
-          <div className="w-max min-w-full flex flex-col gap-1">
+          <div className="w-max min-w-full my-auto flex flex-col gap-1">
             {mirrored ? (
               <>
                 {hwResBand}

@@ -457,7 +457,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
           {corpOnBottom && !landscape ? (
             <>
               {runnerBoardEl}
-              <div className="shrink-0 empty:hidden px-1 flex items-center justify-center">
+              <div className="h-0 -my-[1px] relative z-20 pointer-events-none flex items-center justify-center empty:hidden">
                 <TurnStatusWire state={gameState} viewer={viewer} themeSide={mobileThemeSide} compact />
               </div>
               {corpBoardEl}
@@ -465,7 +465,7 @@ export const MobileGameShell: React.FC<MobileGameShellProps> = ({
           ) : !landscape ? (
             <>
               {corpBoardEl}
-              <div className="shrink-0 empty:hidden px-1 flex items-center justify-center">
+              <div className="h-0 -my-[1px] relative z-20 pointer-events-none flex items-center justify-center empty:hidden">
                 <TurnStatusWire state={gameState} viewer={viewer} themeSide={mobileThemeSide} compact />
               </div>
               {runnerBoardEl}
