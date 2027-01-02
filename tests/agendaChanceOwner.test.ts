@@ -233,6 +233,17 @@ describe('R-399: an unadvanced card behind two or more ice reads the measured ic
     for (const view of ['belief', 'check'] as const) expect(rootAgendaChance(s, p, root(s, 4), view)).toBe(rootAgendaOdds(s, p, root(s, 4)));
   });
 
+  it("a card that has sat a whole Corp turn behind 2 ice keeps the pool's share; one installed on the Corp's last turn reads the factor", () => {
+    const s = board(POOL, [{ adv: 0, ice: 2 }]);
+    const p = onePool(s, 'runner');
+    const odds = rootAgendaOdds(s, p, root(s, 1));
+    s.turnNumber = 5;
+    for (const [installed, factor] of [['5-corp', ICED_REMOTE_AGENDA_FACTOR], ['4-corp', 1]] as const) {
+      root(s, 1).installedTurn = installed;
+      for (const view of ['belief', 'check'] as const) expect(rootAgendaChance(s, p, root(s, 1), view)).toBeCloseTo(odds * factor, 12);
+    }
+  });
+
   it('capped at 1: a pool of agendas and nothing else to be', () => {
     const s = board(Array(40).fill(OFFWORLD), [{ adv: 0, ice: 2 }]);
     const p = onePool(s, 'runner');
