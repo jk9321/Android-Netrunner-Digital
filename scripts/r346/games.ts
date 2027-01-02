@@ -44,15 +44,19 @@ const held = ([c, u]: any): boolean => HELD.includes(c.id) || HELD.includes(u.id
 const open = pairs.filter((p: any) => !held(p)), back = pairs.filter(held);
 if (open.length !== 132 || back.length !== 93) throw new Error(`pairings ${open.length} open, ${back.length} held back`);
 
+/** 1 when `m` rezzes ice. The reader refuses a run with no ice rezzed: an agent that is never asked (chooseRez) leaves every server open. */
+const iceRezzed = (s: any, m: any): number => { const c = m?.type === 'REZ_CARD' && C.findCardAnywhere(s, m.cardInstanceId); return c && C.cardDef(c).type_code === 'ice' ? 1 : 0; };
+
 function play(arm: string, seed: number, corp: any, deck: any): any {
   const t = T[arm], ms: any = { runner: 0, corp: 0, max: 0 }, added = new Map<string, string>();
   let clears = 0, looked: { values: number[]; plays: any[] } | undefined;
   const agent = (side: 'corp' | 'runner'): any => {
     const a = t.ai.createAgent(side, 'normal'), timed = (w: () => any): any => { const t0 = performance.now(), x = w(), d = performance.now() - t0; ms[side] += d; if (side === 'runner') ms.max = Math.max(ms.max, d); return x; };
-    return { side, chooseOffTurn: (s: any) => timed(() => a.chooseOffTurn(s)), chooseAction: (s: any) => timed(() => a.chooseAction(s)) };
+    return { side, chooseRez: (s: any, cards: any[]) => timed(() => a.chooseRez?.(s, cards) ?? null), chooseOffTurn: (s: any) => timed(() => a.chooseOffTurn?.(s) ?? null), chooseAction: (s: any) => timed(() => a.chooseAction(s)) };
   };
   const g = new t.playout.GameRunner({ ...t.core.createInitialGameState(t.decks.deckGameSetup(seed, corp, deck)), stops: { corp: 'ai', runner: 'ai' } }, { corp: agent('corp'), runner: agent('runner') });
   const moves: any[] = [];
+  let ice = 0;
   t.diag.withDiagnostics((d: any) => {
     d.onCandidates = (side: string, values: number[], plays: any[]) => { if (side === 'runner' && t.pricing.pricing().rootSide === 'runner') looked = { values, plays }; };
     for (let i = 0; i < 20000 && !g.state.winner; i++) {
@@ -60,6 +64,7 @@ function play(arm: string, seed: number, corp: any, deck: any): any {
       looked = undefined;
       if (!g.step()) break;
       moves.push(g.last);
+      ice += iceRezzed(at, g.last);
       if (g.last.type === 'REMOVE_TAG') clears++;
       const v = (looked as any)?.values;
       if (v?.length === 5 && v[4] > Math.max(...v.slice(0, 4))) {
@@ -69,7 +74,7 @@ function play(arm: string, seed: number, corp: any, deck: any): any {
     }
   });
   const s: any = g.state;
-  return { done: s.winner ? 1 : 0, win: s.winner ? (s.winner === 'runner' ? 1 : 0) : null, dead: /flatline/i.test(s.winReason ?? '') ? 1 : 0, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, rms: Math.round(ms.runner), cms: Math.round(ms.corp), max: Math.round(ms.max), tags: s.runner.tags, clears, added: [...added.values()], moves };
+  return { done: s.winner ? 1 : 0, win: s.winner ? (s.winner === 'runner' ? 1 : 0) : null, dead: /flatline/i.test(s.winReason ?? '') ? 1 : 0, rp: s.runner.score, cp: s.corp.score, turns: s.turnNumber, ice, rms: Math.round(ms.runner), cms: Math.round(ms.corp), max: Math.round(ms.max), tags: s.runner.tags, clears, added: [...added.values()], moves };
 }
 /** The first choice the two games make another way, on the board both share. */
 function parted(seed: number, corp: any, deck: any, a: any[], b: any[]): any {
