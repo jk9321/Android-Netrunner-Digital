@@ -90,6 +90,8 @@ export interface EndBoard {
   reran?: boolean;
   /** The server the line's redirect took the run to (WalkState.dest; Traversal.arrive), breached in place of the target. */
   dest?: string;
+  /** The Runner jacked out before it met any of the unknown ice (outerIce). */
+  short?: true;
 }
 
 /** The outside price of the unknown ice ahead (D4: today's policy, unchanged), and the pool kept back for it. */
@@ -149,6 +151,13 @@ export function outsidePrice(state: GameState, q: RunnerQuestion, options: RunOp
     }
   }
   return out;
+}
+
+/** The ice outward of all the unknown ice: a jack-out after one of them has met none of it (EndBoard.short). */
+export function outerIce(state: GameState, q: RunnerQuestion, outside: Outside): Set<string> {
+  const ice = state.corp.servers[q.server]?.ice ?? [];
+  const first = Math.max(...outside.unknown.map(u => ice.findIndex(c => c.instanceId === u.instanceId)));
+  return new Set(ice.slice(first + 1).map(c => c.instanceId));
 }
 
 /**
@@ -510,10 +519,14 @@ export function endParts(state: GameState, q: RunnerQuestion, asked: RunOptions,
   const moved = first.corp - e.corp;
   const corpMoney = moved !== 0 ? memo(state, `walkCorpMoney:${moved}`, () => -creditsLessCost(state, 'corp', 'runner', moved)) : 0;
   // The unknown ice's damage on top of the line's own, both drawn back once with the clicks the line leaves. On every end,
-  // also one that stops short of that ice (a named approximation: the end board doesn't say how far the line got)
+  // also one that stops short of that ice (a named approximation: the end board doesn't say how far the line got). Only the
+  // chance that the first of it kills is left off a jack-out before it (`short`): going on commits the Runner to that ice
+  // alone, as it may jack out again behind it (6.1.5a, 6.9.4c), so that chance is what the jack-out saves
   const taken = e.damage + e.discard;
-  const risk = outside.unknown.length === 0 ? 0 : outside.share * memo(state, `walkUnseen:${outside.unknown.length}|${taken}|${e.clicks}|${lost}|${landed ?? ''}`, () => unrezzedRouteRisk(state, outside.unknown, t => damageMark(state, taken + t, e.clicks, lost, landed)));
-  const outsideCost = outside.lost + risk + (outside.waste > 0 ? spendCost(state, outside.waste) : 0);
+  const mark = (t: number) => damageMark(state, taken + t, e.clicks, lost, landed);
+  const risk = outside.unknown.length === 0 ? 0 : outside.share * memo(state, `walkUnseen:${outside.unknown.length}|${taken}|${e.clicks}|${lost}|${landed ?? ''}`, () => unrezzedRouteRisk(state, outside.unknown, mark));
+  const saved = !e.short ? 0 : outside.share * memo(state, `walkNextKill:${taken}|${e.clicks}|${lost}`, () => unrezzedRouteRisk(state, outside.unknown.slice(0, 1), t => (taken + t > state.runner.grip.length ? mark(t) : mark(0))));
+  const outsideCost = outside.lost + risk - saved + (outside.waste > 0 ? spendCost(state, outside.waste) : 0);
   let corpLoss = 0;
   for (const u of e.stop ?? []) {
     const [si, ui] = u.split('.').map(Number);
