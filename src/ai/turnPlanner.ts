@@ -14,7 +14,7 @@ import type { HeldSteal, StealLines } from './runner/stealLine';
 import type { HeldSearch } from './runner/searchLine';
 import { certainHandCards } from '../core/engine/helpers';
 import { type ReplyBudget, type ReplyCall, type ReplyLine, type ReplyResult, corpKnownRdSlots, decisionBudget, guessHidden, guessRunnerView, sampledReply } from './runnerReply';
-import { corpSeenGrip, plannerCandidates } from './oracle';
+import { corpSeenGrip } from './oracle';
 import { extraPlace } from './runner/extraPlace';
 import { fingerprint, freezeAsked } from './valueModel';
 import { arrivalHow, discardQuestion, seenArrivals } from './promptOutcome';
@@ -37,7 +37,7 @@ import { withKnownCards } from './handValues';
  */
 
 export const PLANNER = {
-  /** Candidates played out to the end of the turn. */
+  /** The Runner's candidates played out to the end of the turn (the Corp's: every one simpleCorp.ts mainCandidates offers). */
   candidates: 4,
   /** Steps in one playout (a safety net: a turn has at most 4 clicks and a few free actions). */
   maxSteps: 12,
@@ -713,8 +713,9 @@ export function planTurn(state: GameState, side: SideCode, ranked: ScoredAction[
   const runnerStop = side === 'runner' && meter ? () => runnerCapped || (runnerCapped = overWorkCap('runner', meter())) : undefined;
   // The dominated click on the Runner's side only, while the debt plan.runnerDebts.dominated is on; the Corp's look-ahead tries its basic credit click too
   const open = ranked.filter(r => r.score > -Infinity && r.action.type !== 'END_TURN' && r.action.type !== 'START_TURN' && !(side === 'runner' && plan().runnerDebts.dominated && dominated(state, r.action, ranked)));
-  // The first K of the ranking
-  const first = open.slice(0, plannerCandidates(side, PLANNER.candidates));
+  // The Runner ranks every legal play: the first K, then one more place. The Corp's list is made for this look-ahead and bounded there
+  // (simpleCorp.ts mainCandidates: the steps' picks, then its few extras): all of it
+  const first = side === 'corp' ? open : open.slice(0, PLANNER.candidates);
   const extra = side === 'runner' && pricing().rootSide === 'runner' ? extraPlace(state, first, open.slice(first.length)) : undefined;
   const candidates = extra ? [...first, extra] : first;
   if (candidates.length <= 1 || clicksOf(state, side) <= 0) {

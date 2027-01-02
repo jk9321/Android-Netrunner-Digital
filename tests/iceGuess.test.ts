@@ -293,10 +293,11 @@ describe('R-550: the deciding Runner', () => {
       startRunnerTurn(s);
       s.runner.clicks = 2;
       s.corp.credits = 12;
-      s.runner.credits = 6;
+      s.runner.credits = 5;
       s.corp.hq = [];
       s.corp.knownToRunner = [];
-      s.corp.rd = [KARUNA, KARUNA, ...Array<string>(9).fill(AGENDA), ...Array<string>(6).fill(FILLER)].map(c => createCardInstance(s, c));
+      // No unseen ice does enough damage to kill, so no jack-out is for the Runner's life
+      s.corp.rd = [ANSEL, ANSEL, ...Array<string>(9).fill(AGENDA), ...Array<string>(6).fill(FILLER)].map(c => createCardInstance(s, c));
       for (let i = 0; i < 5; i++) giveCard(s, 'corp', i < 3 ? AGENDA : FILLER);
       s.runner.grip = [UNITY, UNITY].map(c => createCardInstance(s, c));
       const inner = installIceForTest(s, TITHE, 'remote-1', false);
