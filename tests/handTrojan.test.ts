@@ -13,7 +13,7 @@ import { P, asSide } from '../src/ai/pricing';
 import { runLine } from '../src/ai/runner/runLine';
 import { runOutcome } from '../src/ai/runner/read';
 import { plannedFetch } from '../src/ai/runner/runInstall';
-import { GameAction, GameState, actingSide, activePrompt, cardDef, createInitialGameState, executeAction, findCardAnywhere, getLegalActions, hasKeyword } from '../src/core';
+import { GameAction, GameState, actingSide, activePrompt, cardDef, createInitialGameState, executeAction, findCardAnywhere, getCardDefinition, getLegalActions, hasKeyword } from '../src/core';
 import { deckGameSetup } from '../src/data/decks';
 import { STANDARD_POOL_DECKS } from '../src/data/testDecks/standardPool';
 
@@ -223,6 +223,12 @@ describe('a program of the grip installed during a run', () => {
       const use = gripUse(s, findCardAnywhere(s, step.ice)!)!;
       expect(s.runner.rig.hardware.some(h => h.hostedOnId === use.trash!.instanceId)).toBe(true);
       expect(line.parts!.lostCards).toBeCloseTo(-use.worth, 5);
+      // The board after the run: both in the heap, the trashed program's memory free and the trojan's used (rules 3.9.3a)
+      const { after } = runOutcome(s, g.server)!;
+      const hosted = s.runner.rig.hardware.filter(h => h.hostedOnId === use.trash!.instanceId);
+      for (const c of [use.trash!, ...hosted]) expect(after.runner.heap.some(h => h.instanceId === c.instanceId)).toBe(true);
+      const memory = (c: { cardCode: string }) => getCardDefinition(c.cardCode).memory_cost ?? 0;
+      expect(after.runner.memoryUnitsUsed).toBe(s.runner.memoryUnitsUsed - memory(use.trash!) + memory(use.program));
     });
   });
 
@@ -234,6 +240,7 @@ describe('a program of the grip installed during a run', () => {
     const code = step.program;
     expect(after.runner.grip.filter(c => c.cardCode === code).length).toBe(before.runner.grip.filter(c => c.cardCode === code).length - 1);
     expect(after.runner.rig.programs.find(c => c.cardCode === code && c.hostedOnId === step.ice)).toBeDefined();
+    expect(after.runner.memoryUnitsUsed).toBe(before.runner.memoryUnitsUsed + (getCardDefinition(code).memory_cost ?? 0));
     expect(asked(after, 'runner', () => gripInstaller(after))).toBeUndefined();
   });
 

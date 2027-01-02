@@ -10,7 +10,8 @@ import { runClick, runFactsOf } from '../subroutineCosts';
 import { type CardTake, cardTakes, runPayers, takeRate } from './cardCredits';
 import { runLine } from './runLine';
 import { loweringFlag } from '../iceTrash';
-import { gripCard, gripLeft, handSearched, installDraws, searchedLeft } from '../keptInstall';
+import { gripCard, gripLeft, handSearched, installDraws, memorySum, searchedLeft } from '../keptInstall';
+import { withHostedInstalled } from '../../core/engine/actions/install';
 import { type EndBoard, cardGain, endPurse, lineHarm, rezzedOn, runSpendSurcharge } from './walkWorth';
 import type { WalkStopper } from '../walk/traversal';
 
@@ -226,6 +227,9 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
   const placed = a.line.find(x => x.kind === 'fetch' && x.card === null);
   const program = placed?.kind === 'fetch' ? gripCard(onto, placed.program) : undefined;
   const searched = placed?.kind === 'fetch' && !program ? handSearched(onto, placed.program) : undefined;
+  // The program trashed to make room for it, with what it hosted, is in the heap and its memory free
+  const roomId = placed?.kind === 'fetch' && placed.trash !== undefined ? a.rig[placed.trash] : undefined;
+  const room = roomId === undefined ? [] : withHostedInstalled(onto, r.rig.programs.filter(c => c.instanceId === roomId));
   const gone = new Set(e.gone.filter(i => !e.bounced.includes(i)).map(i => a.rig[i]));
   const back = new Set(e.bounced.map(i => a.rig[i]));
   const keep = <T extends { instanceId: string }>(list: T[]) => list.filter(c => !gone.has(c.instanceId) && !back.has(c.instanceId));
@@ -278,6 +282,8 @@ export function runOutcome(state: GameState, server: string, options: RunOptions
     corp: stopped ? stopped.corp : corp0,
     runner: {
       ...r,
+      heap: room.length ? [...r.heap, ...room] : r.heap,
+      memoryUnitsUsed: r.memoryUnitsUsed - memorySum(room),
       credits: Math.max(0, r.credits - (was.credits - e.pool)) + gain,
       clicks: Math.max(0, clicks),
       tags: Math.max(0, r.tags + (e.tags - was.tags)),

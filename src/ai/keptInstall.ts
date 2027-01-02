@@ -79,6 +79,8 @@ const trashPrice = (state: GameState, card: CardInstance): number =>
   memo(state, `trashPrice:${card.instanceId}`, () => coverageLost(state, card) + (isIcebreaker(card) ? 0 : RATES.rigCardScale * (CARD_VALUES[card.cardCode]?.rig ?? P(K.defaultRig))));
 
 const memoryOf = (card: CardInstance): number => cardDef(card).memory_cost ?? 0;
+/** The memory the programs among `cards` use (rules 3.9.3a). */
+export const memorySum = (cards: CardInstance[]): number => cards.reduce((n, c) => n + memoryOf(c), 0);
 
 /** The installed programs that may be trashed for an install at `ice`, the cheapest to lose first: none on this server's ice. */
 function losable(state: GameState, ice: CardInstance): CardInstance[] {
@@ -245,7 +247,7 @@ export function searchedLeft(state: GameState, iceId: string, by: CardInstance, 
   const at: GameState = { ...state, runner: { ...state.runner, stack: out(state.runner.stack), heap: [...out(state.runner.heap), by], grip: [...state.runner.grip.filter(c => c.instanceId !== by.instanceId), found] } };
   return gripLeft(at, iceId, found, trash);
 }
-/** The board as a program of the grip installed at the ice `iceId` leaves it once the run is over: out of the hand, a trojan on its ice (any other is trashed as the run ends), `trash` in the heap, the turn's use spent. */
+/** The board as a program of the grip installed at the ice `iceId` leaves it once the run is over: out of the hand, a trojan on its ice with its memory used (any other is trashed as the run ends), `trash` in the heap and its memory free, the turn's use spent. */
 export function gripLeft(state: GameState, iceId: string, program: CardInstance, trash?: CardInstance): GameState {
   const { rig, grip, heap } = state.runner;
   const load = CARDS[program.cardCode]?.installLoads;
@@ -253,9 +255,10 @@ export function gripLeft(state: GameState, iceId: string, program: CardInstance,
   const down = stays ? [{ ...program, isRezzed: true, faceUp: true, tokens: load ? { [load.counter]: load.n } : {}, hostedOnId: iceId }] : [];
   const after = trashedRig(state, trash && rig.programs.includes(trash) ? trash : undefined);
   const gone = [...(stays ? [] : [program]), ...after.gone];
+  const memoryUnitsUsed = state.runner.memoryUnitsUsed + memorySum(down) - memorySum(after.gone);
   const left: GameState = {
     ...state,
-    runner: { ...state.runner, grip: grip.filter(c => c.instanceId !== program.instanceId), heap: [...heap, ...gone], rig: { ...rig, programs: [...after.programs, ...down], hardware: after.hardware } },
+    runner: { ...state.runner, memoryUnitsUsed, grip: grip.filter(c => c.instanceId !== program.instanceId), heap: [...heap, ...gone], rig: { ...rig, programs: [...after.programs, ...down], hardware: after.hardware } },
   };
   const card = installsFromGrip(state);
   return card ? gripUseSpent(left, card) : left;
