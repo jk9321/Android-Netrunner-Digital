@@ -20,6 +20,7 @@ import { corpRezzes, rezzableAside, unseenIcePool } from './iceCosts';
 import { remoteAgendaOdds } from './serverOdds';
 import { plannedSubroutines, trashedCardCost } from './subroutineCosts';
 import { P, plan, pricing, runnerFrame, withPricing } from './pricing';
+import { runnerPorts } from './runnerPorts';
 import { centralShare, onePool, rootAgendaBelief, rootCardOdds } from './hiddenPool';
 import { corpDrawPool, oracleSteal } from './oracle';
 import { breachChance, fixedAgendas, runRate } from './accessRisk';
@@ -494,6 +495,11 @@ export function averagedCardValue(card: CardInstance, state: GameState, viewer: 
 }
 
 function corpCardWorth(card: CardInstance, state: GameState | undefined, viewer: SideCode, left = false): number {
+  // A rezzed run stopper's trash in the Runner's view: the runs it denies, in place of its entry's keep (stopperDenial.ts)
+  if (state && viewer === 'runner' && left && CARDS[card.cardCode]?.stopper?.effect.kind === 'endRun') {
+    const denied = runnerPorts.stopperDenial(state, card);
+    if (denied !== undefined) return denied;
+  }
   const spent = state && card.isRezzed ? CARDS[card.cardCode]?.spent : undefined;
   if (spent) return spent(state!, viewer, card); // a rezzed card whose rez effect is done (Spin Doctor), as `viewer` knows it
   const hosted = counters(card, 'credit');

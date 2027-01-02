@@ -106,6 +106,8 @@ export interface Pricing {
   readonly pricingIce: boolean;
   /** A hold count is open (corp/hold.ts counted): the rez budget inside keeps its stop order (iceValues.ts). */
   readonly countingHold: boolean;
+  /** A run stopper's denial is being priced (stopperDenial.ts): a stopper's trash inside reads its entry's keep. */
+  readonly pricingStopper: boolean;
   /** A card's plan is being priced (cardPlans.ts handPlanWorth): no plan inside a plan. */
   readonly planning: boolean;
   /** A steal line is being looked for (runner/stealLine.ts): each set-up play leads to that line's own run. Read by landingTurn.ts alone, no price. */
@@ -218,6 +220,7 @@ let current: Pricing = {
   pricingTagDamage: false,
   pricingIce: false,
   countingHold: false,
+  pricingStopper: false,
   planning: false,
   stealSearch: false,
   decisionSeed: null,
@@ -467,6 +470,7 @@ function buildKeys(c: Pricing): FrameKeys {
     c.pricingTagDamage ? 'g' : '',
     c.pricingIce ? 'i' : '',
     c.countingHold ? 'k' : '',
+    c.pricingStopper ? 's' : '',
     c.planning ? 'c' : '',
     c.oracleRunning ? 'o' : '',
   ].join(':');

@@ -110,6 +110,7 @@ export const CENSUS_ACTIONS: Record<string, string> = {
   'runner/stealLine:STEAL': STATIC,
   'runner/stealLine:GAIN': STATIC,
   'runner/walkView:walkApproachAsks': STATS,
+  'stopperDenial:byRoot': 'KEY: the frame keys (pricing.ts frameKeys), the stopper and the board read (fingerprint), by the decision\'s anchor root (a WeakMap, dies with its decision)',
   'runner/walkWorth:steppedByRig': 'NONE: the rig places whose card entry has a firstCounter (card facts, by the question\'s rig array; a WeakMap, dies with its question)',
   'runnerAI:HeuristicRunnerAI.freeActions': 'NONE: counts free actions in a row (a loop guard), per instance',
   'runnerAI:HeuristicRunnerAI.memory': 'NONE: the Runner\'s memory of cards seen (facts)',

@@ -292,6 +292,12 @@ export interface WalkStopper {
   /** What the playout's after-board also takes (runner/read.ts runOutcome): the once-per-turn flag set, a hosted counter spent. */
   flag?: string;
   counter?: { kind: 'power' | 'agenda'; n: number };
+  /**
+   * The uses the Corp can pay this turn as the collector reads them (walk/stoppers.ts): 1 for a card that trashes itself or
+   * acts once per turn, its counters' worth for a counter stopper. Absent: no limit but the cost, which the walk state
+   * checks each use (`tags`, `credits`, `hq`: B-1001 while the Runner is tagged, Anoetic Void on every approach).
+   */
+  times?: number;
 }
 /** One way to pay a stopper: the card it trashes (LEO's bioroid, Event Horizon itself), if any. */
 export interface StopUse {
@@ -1032,7 +1038,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
     // With retries a run may be made again, so any damage can add up past the grip
     this.drawUseful = doubling || allEffects.some(e => e.kind === 'endRun' && e.if?.kind === 'hqMoreThanGrip') || Object.values(board.plans).some(list => list.some(p => p.grip > 0)) || gripMost > board.grip || (retries && gripMost > 0) || !!board.swapFirst;
     // A toll reads no tags (TollFacts has no tag condition), so the approach facts add nothing here: they join tagGains
-    this.tagUseful = all.some(f => f.when?.kind === 'runnerTagsAtLeast') || allEffects.some(e => (e.kind === 'endRun' && e.if?.kind === 'runnerTagsAtLeast') || ((e.kind === 'damage' || e.kind === 'tags') && e.n === 'runnerTags') || (e.kind === 'corpGainsCredits' && e.n === 'perRunnerTag'));
+    this.tagUseful = all.some(f => f.when?.kind === 'runnerTagsAtLeast') || allEffects.some(e => (e.kind === 'endRun' && e.if?.kind === 'runnerTagsAtLeast') || ((e.kind === 'damage' || e.kind === 'tags') && e.n === 'runnerTags') || (e.kind === 'corpGainsCredits' && e.n === 'perRunnerTag')) || targets.some(t => t.stoppers?.some(s => s.tags > 0 && s.times === undefined));
     // More than one run when the turn goes on after an end (retries), runs several targets, begins with the
     // turn-start run, or may rerun after a stopper's end
     const runs = retries || targets.length > 1 || this.startsTurn || targets.some(t => t.stoppers?.length) ? 2 : 1;
@@ -1297,9 +1303,11 @@ export class Traversal<V, S extends WalkState = WalkState> {
    * of `window` (WalkStopper), each use it can pay on this state, or to let the run go on (`next`): the reading's `corp`
    * fold (the Runner's, the min: the worst case, as Boto's row 18). A use's cost is carried (`stop`; the Corp's credits,
    * the Runner's tags) and its end goes through `ended` with the run going on as `on` (Shred's first end: the cost
-   * stays paid and the Corp may use another). Each is used once a walk; after its end, one rerun (`reopen`).
+   * stays paid and the Corp may use another). Each is used as often as it can be paid (WalkStopper.times, the walk
+   * state's cost checks) and an approach trigger once per approach (`fired`: the stoppers used in this window, read on
+   * the way on from a first end); after an end, one rerun (`reopen`), which a stopper the Corp can pay again ends too.
    */
-  private stops(ws: S, j: number, window: WalkStopper['window'], next: (w: S) => V): V {
+  private stops(ws: S, j: number, window: WalkStopper['window'], next: (w: S) => V, fired: readonly number[] = []): V {
     const list = this.targets[j].stoppers;
     if (!list) return next(ws);
     // The attacked server's: the destination's on a redirected line (`at`), else the target's
@@ -1316,7 +1324,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
     let end: V | undefined;
     let letIn: V | undefined;
     list.forEach((s, si) => {
-      if (!asked(s) || used.some(u => u.startsWith(`${si}.`))) return;
+      if (!asked(s) || fired.includes(si)) return;
+      if (s.times !== undefined && used.filter(u => u.startsWith(`${si}.`)).length >= s.times) return;
       if (this.hqNow(ws) < s.hq || ws.tags < s.tags) return;
       s.uses.forEach((u, ui) => {
         const credits = s.credits + (u.rez ?? 0);
@@ -1326,7 +1335,7 @@ export class Traversal<V, S extends WalkState = WalkState> {
         const trashed = u.card && u.ice ? [...ws.trashed, u.card].sort() : ws.trashed;
         const w: S = { ...this.hqMoves(ws, -s.hq), corp: ws.corp - credits, tags: ws.tags - s.tags, trashed, stop: [...used, `${si}.${ui}`].sort(), reopen: !ws.reran };
         letIn ??= next(ws);
-        const v0 = this.ended(w, j, x => this.stops({ ...x, reopen: false }, j, window, next), letIn);
+        const v0 = this.ended(w, j, x => this.stops({ ...x, reopen: false }, j, window, next, s.window === 'trigger' ? [...fired, si] : fired), letIn);
         const v = this.st ? this.r.step!({ kind: 'corp', what: 'stop', ice: s.id, choice: u.card ?? 'end' }, v0) : v0;
         end = end === undefined ? v : this.r.corp(end, v);
       });

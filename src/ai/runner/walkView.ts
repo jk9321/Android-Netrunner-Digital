@@ -31,7 +31,7 @@ import { searchIce } from '../walk/traversal';
 import { serverStoppers } from '../walk/stoppers';
 import { corpCardValue } from '../evaluate';
 import { iceWorth } from '../iceValues';
-import { P } from '../pricing';
+import { P, pricing } from '../pricing';
 import { K } from '../params';
 import { cardRate } from '../valueModel';
 import { corpCanRez } from './walkWorth';
@@ -313,7 +313,7 @@ export function gatherRun(state: GameState, server: string, options: RunOptions 
   // The Corp's run stoppers at the server, each card lost at `loss` and an HQ card at the Corp's card in hand now (a
   // counter's use keeps 0 until its re-price). Not where the question asks for none (RunOptions.noStoppers)
   if (!options.noStoppers) {
-    const gather = (at: string) => serverStoppers(state, at, !planning, c => CARDS[c.cardCode]?.stopper, loss, () => cardRate(state, 'corp', 'now'));
+    const gather = (at: string) => serverStoppers(state, at, !planning, c => CARDS[c.cardCode]?.stopper, loss, () => cardRate(state, 'corp', 'now'), pricing().rootSide === 'corp');
     // A redirect destination's approach triggers (6.9.4g, the attacked server changed: Anoetic Void), asked on a line
     // redirected there; its paid stoppers have no window after the change (9.2.8c) and are left out
     const at = (redirect?.to ?? []).flatMap(d => gather(d.server).flatMap(x => (x.window === 'trigger' ? [{ ...x, at: d.server }] : [])));

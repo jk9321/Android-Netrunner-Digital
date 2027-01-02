@@ -24,8 +24,11 @@ import type { StopUse, WalkStopper } from './traversal';
  *
  * `thisRun`: past this run's approach (run.serverApproached, 6.9.4g) no paid ability is left (the reaction window has
  * none, 9.2.8): only a trigger whose prompt is still pending (Anoetic Void), as walk/tolls.ts reads tolls.
+ *
+ * `oneUse`: every stopper used once a walk at most, whatever it can pay. The Corp's decisions read that (its own count of
+ * its defences and its imagined Runner): a stopper it can pay again would read as a lock on the server there.
  */
-export function serverStoppers(state: GameState, server: string, thisRun: boolean, facts: (card: CardInstance) => StopperFacts | undefined, loss: (card: CardInstance) => number, hqCard: () => number): WalkStopper[] {
+export function serverStoppers(state: GameState, server: string, thisRun: boolean, facts: (card: CardInstance) => StopperFacts | undefined, loss: (card: CardInstance) => number, hqCard: () => number, oneUse = false): WalkStopper[] {
   const sv = state.corp.servers[server];
   if (!sv) return [];
   const run = state.activeRun;
@@ -52,8 +55,13 @@ export function serverStoppers(state: GameState, server: string, thisRun: boolea
     if (once.length && once.every(i => state.turnFlags[abilityUsedKey(card.instanceId, i)])) continue;
     const flag = once.length ? abilityUsedKey(card.instanceId, once[0]) : undefined;
     const use = (c: CardInstance): StopUse => ({ card: c.instanceId, ice: isIce(c), rezzed: c.isRezzed, loss: loss(c) });
-    const base = { id: card.instanceId, window, credits: 0, hq: 0, tags: 0, ...(flag ? { flag } : {}) };
     const cost = f.cost;
+    // The uses it can pay this turn (WalkStopper.times): once a turn (LEO Construction, Transport Monopoly), a card that
+    // trashes itself (Event Horizon), a counter stopper its counters (The Red Room), the lesser of those that apply; the
+    // tag and credit stoppers (B-1001, Anoetic Void) are bounded by the walk state's cost alone
+    const limits = [...(oneUse || once.length || cost.kind === 'trashSelf' ? [1] : []), ...(cost.kind === 'counter' ? [Math.floor((card.tokens?.[cost.counter] ?? 0) / cost.n)] : [])];
+    const times = limits.length ? Math.min(...limits) : undefined;
+    const base = { id: card.instanceId, window, credits: 0, hq: 0, tags: 0, ...(flag ? { flag } : {}), ...(times !== undefined ? { times } : {}) };
     switch (cost.kind) {
       case 'trashBioroid': {
         // "Trash 1 rezzed bioroid card in the root of or protecting the attacked server": those the Runner knows, an ice

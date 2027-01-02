@@ -50,7 +50,7 @@ goes in the shared files.
 | Board evaluation | `evaluate.ts`; remembered by what the board holds in a long Runner decision, `boards.ts` `priceOnce` |
 | Which ice subtypes a Runner breaker covers now (every type: script, `alsoBreaks`, counter break; a one-ice breaker, Slap Vandal: its host's) | `evaluate.ts` `breakerTypesNow`, `oneIceShares` (its share of the ice of a type to expect, `iceValues.ts` `iceTypeCounts`); `hostedShares` (a breaker that needs another program on the ice, Umbrella: the share its trojans can open); `runsOnCounters`, `openingsLeft` (a breaker that opens nothing without a hosted counter, Propeller: the ice its counters still open, over `iceToOpen`) |
 | Learnable numbers (`K.<id>`) and switches | `params.ts`; switches `tuning.plan` in `synergy.ts` |
-| A run walked step by step (both sides' reading) | `walk/traversal.ts`; tolls `walk/tolls.ts`, stoppers `walk/stoppers.ts` |
+| A run walked step by step (both sides' reading) | `walk/traversal.ts`; tolls `walk/tolls.ts`, stoppers `walk/stoppers.ts` (a stopper's trash, the runs it denies: `stopperDenial.ts`) |
 | The Corp agent: rules propose, the look-ahead judges | `simpleCorp.ts` (`SimpleCorpAI`) |
 | A Corp deck's one plan (engine, wide or none; first trait in order, each at its own copies: `SIMPLE.engineCopies`, `SIMPLE.wideCopies`), the only reader of the plan traits | `corp/deckPlan.ts` (`deckPlan`) |
 | The engine plan over the Corp's final pick: engine cards behind ice, rezzed at their window, Archives guarded, digging | `corp/enginePlan.ts` (`enginePlay`); the gate `simpleCorp.ts` `engineOverrides` |

@@ -216,7 +216,7 @@ const subsets = <T>(list: T[]): T[][] => list.reduce<T[][]>((all, x) => [...all,
  */
 function rootStopper(state: GameState, server: string, thisRun = false): WalkStopper[] {
   const mine = new Set(state.corp.servers[server]?.root.filter(stopsHere).map(c => c.instanceId));
-  return serverStoppers(state, server, thisRun, card => CARDS[card.cardCode]?.stopper, () => 0, () => 0).filter(s => mine.has(s.id)).slice(0, 1);
+  return serverStoppers(state, server, thisRun, card => CARDS[card.cardCode]?.stopper, () => 0, () => 0, true).filter(s => mine.has(s.id)).slice(0, 1);
 }
 
 /**
