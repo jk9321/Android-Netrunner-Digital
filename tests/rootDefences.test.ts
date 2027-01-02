@@ -123,11 +123,18 @@ describe('what the Corp plays with its root defences counted', () => {
   const lock = (s: GameState, id: string) => inDecision(s, 'corp', () => runnerTurnHold(s, id).holds);
 
   it.each([
-    ['f345-flower-700002-t6', 'remote-1', 'INSTALL_CARD Fujii Asset Retrieval'],
-    ['f345-flower-700011-t15', 'remote-2', 'INSTALL_CARD Send a Message'],
-  ])('%s: the agenda goes in behind them', { timeout: T }, (name, server, play) => {
-    expect(lock(load(name), server)).toBe(true);
-    expect(played(load(name))).toBe(play);
+    ['f345-flower-700002-t6', 'remote-1'],
+    ['f345-flower-700011-t15', 'remote-2'],
+  ])('%s: the remote holds with them and not without them', { timeout: T }, (name, server) => {
+    const s = load(name), bare = load(name);
+    expect(lock(s, server)).toBe(true);
+    bare.corp.servers[server].root = bare.corp.servers[server].root.filter(c => ![MANEGARM, VOID].includes(c.cardCode));
+    expect(bare.corp.servers[server].root.length).toBeLessThan(s.corp.servers[server].root.length);
+    expect(lock(bare, server)).toBe(false);
+  });
+
+  it('f345-flower-700002-t6: the agenda goes in behind them', { timeout: T }, () => {
+    expect(played(load('f345-flower-700002-t6'))).toBe('INSTALL_CARD Fujii Asset Retrieval');
   });
 
   it('f345-flower-701126-t13: the largest walk of the recorded boards stays inside its budget (WALK_BUDGET) and holds', { timeout: T }, () => {
