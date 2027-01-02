@@ -357,8 +357,8 @@ export interface WalkBoard {
    * gone after one ice; the fetched program is not read on the ice further in (a named approximation). Absent: none.
    */
   kept?: { idx: number; ice: Record<string, { credits: number; plans?: WalkPlan[]; program: string; trash?: number }[]> }[];
-  /** A program of the grip installed at the ice met, one a walk (keptInstall.ts gripUse), by ice: the credits and plans as `kept`'s, `worth` (GripUse.worth), and the installed one trashed for its memory. Not once a card of the grip was lost on the way: it may be this one. */
-  fromGrip?: Record<string, { credits: number; plans?: WalkPlan[]; program: string; worth: number; ifIn?: number; trash?: number }>;
+  /** A program of the grip installed at the ice met, one a walk (keptInstall.ts gripUse), by ice: the credits and plans as `kept`'s, `worth` (GripUse.worth), `again` (GripUse.again: on it still when the walk runs the server again), and the installed one trashed for its memory. Not once a card of the grip was lost on the way: it may be this one. */
+  fromGrip?: Record<string, { credits: number; plans?: WalkPlan[]; program: string; worth: number; ifIn?: number; again?: true; trash?: number }>;
   /**
    * The rig's cards that place a power counter on themselves when they fully break an ice (RunFacts.fullBreakGains:
    * Curupira; Lobisomem on a code gate, `subtype`), by rig index. Fully: every subroutine of the encounter broken by
@@ -1817,6 +1817,8 @@ export class Traversal<V, S extends WalkState = WalkState> {
       const v = this.pay(w, g.credits, pass(g.plans));
       best = this.r.runner(best, this.st ? this.r.step!({ kind: 'fetch', ice: ice.id, card: null, program: g.program, ...(g.trash === undefined ? {} : { trash: g.trash }) }, v) : v);
     }
+    // Installed at this ice on an earlier run of the walk (5.2.7f: a rerun is a new run) and still on it: its breaks are paid again, the install is not
+    if (g?.again && ws.gripAt === ice.id && !this.atFloor(best)) best = this.r.runner(best, pass(g.plans)(ws));
     return best;
   }
 

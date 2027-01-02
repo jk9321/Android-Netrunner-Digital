@@ -30,6 +30,7 @@ import { installCorpForTest, installIceForTest, installProgramForTest, startRunn
 
 const MUSE = '34091', PROPELLER = '33027', LILYPAD = '34023';
 const EULER = '26087';
+const B1001 = '34065', REVOLVER = '33018', BOTULUS = '30004';
 const KESSLEROID = '35075', FLYSWATTER = '35079', SENTRY = '30062'; // barrier, code gate, Ballista
 const AGENDA = '30044', BOTO = '34109';
 const deck = (id: string) => STANDARD_POOL_DECKS.find(d => d.id === id) as never;
@@ -243,6 +244,29 @@ describe('Muse installed at an ice by Arissana', () => {
         for (const reran of [undefined, 1, 2]) expect(lost({ ...end!, kind, reran }), `${kind} ${reran}`).toBeCloseTo(want, 9);
       }
     }));
+  });
+  it('a trojan it brings is on the ice when the server is run again after a stop; a breaker is trashed as the run ends, a counter of its own is spent', () => {
+    // One tag for one use of B-1001 ("Remove 1 tag: End the run"), rezzed in another server
+    const stopped = (hand: string[], ice: string, more: string[] = []) => {
+      const s = board(UMBRELLA, hand, 20);
+      s.runner.grip.push(...more.map(c => createCardInstance(s, c)));
+      const at = installIceForTest(s, ice, 'remote1');
+      const agenda = installCorpForTest(s, AGENDA, 'remote1');
+      s.corp.servers.remote1.root.find(c => c.instanceId === agenda)!.advancementCounters = 3;
+      const id = installCorpForTest(s, B1001, 'remote2');
+      Object.assign(s.corp.servers.remote2.root.find(c => c.instanceId === id)!, { isRezzed: true, faceUp: true });
+      s.runner.tags = 1;
+      return agentDecision('runner', () => inDecision(s, 'runner', () => ({ line: runLine(s, 'remote1'), use: gripUse(s, s.corp.servers.remote1.ice.find(c => c.instanceId === at)!)! })));
+    };
+    const trojan = stopped([MUSE], FLYSWATTER);
+    expect(cardDef(trojan.use.program).keywords).toContain('Trojan');
+    expect([trojan.use.again, trojan.line.reaches, trojan.line.end!.reran, trojan.line.end!.gripAt !== undefined]).toEqual([true, true, 1, true]);
+    expect(trojan.line.line.filter(x => x.kind === 'fetch')).toHaveLength(1);
+    // Arissana: "When that run ends, trash that program if it is not a trojan"
+    const breaker = stopped([REVOLVER], SENTRY);
+    expect([breaker.use.program.cardCode, breaker.use.again, breaker.line.reaches]).toEqual([REVOLVER, undefined, false]);
+    const counted = stopped([], FLYSWATTER, [BOTULUS]);
+    expect([counted.use.program.cardCode, counted.use.again, counted.line.reaches]).toEqual([BOTULUS, undefined, false]);
   });
   it('trashed for the memory of the program it brought, it is still asked whether the run gets in', () => {
     const { at } = met('Umbrella', 'Propeller', 'Revolver', 'Monkeywrench');

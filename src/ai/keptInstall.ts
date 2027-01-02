@@ -217,7 +217,11 @@ export interface GripUse extends KeptUse {
   worth: number;
   /** Brought by a search card of the grip (handSearch): the part of `worth` that counts only in a line that reaches the server, so what it leaves behind never pays for a line that stops. */
   ifIn?: number;
+  /** It opens the ice on a later run too (opensAgain). */
+  again?: true;
 }
+/** Whether a program installed at an ice in a run passes that ice again when the server is run again: a trojan stays on it (any other is trashed as the run ends, gripLeft), and its breaks spend no counter of its own (Botulus's are gone). */
+const opensAgain = (program: CardInstance): boolean => hasKeyword(program, 'trojan') && !CARDS[program.cardCode]?.holdFacts?.breaksHostSubroutine;
 /**
  * Whether a run's end gives a program brought by a search card of the hand (handSearch) the worth it has after the run: only
  * where the run gets in. Asked of each end by the walk (walkWorth.ts endParts, GripUse.ifIn) and of the line from the board
@@ -277,7 +281,7 @@ export function gripUse(state: GameState, ice: CardInstance): GripUse | undefine
       // The loss of what is trashed is in the worth
       const price = use.price - (use.trash ? trashPrice(state, use.trash) : 0);
       if ((alone && use.credits >= alone.credits && price - worth >= alone.credits + alone.value) || (best && price - worth >= best.price - best.worth)) return false;
-      best = { ...use, price, worth };
+      best = { ...use, price, worth, ...(opensAgain(use.program) ? { again: true as const } : {}) };
       return true;
     };
     const names = new Set<string>();
