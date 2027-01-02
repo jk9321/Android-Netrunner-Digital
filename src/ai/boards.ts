@@ -160,7 +160,7 @@ export const runCounts = { asked: 0, hits: 0 };
  * differ on the next board is not kept, as in priceOnce: one that priced a board, was served an answer that had walked, or
  * asked another run (a stopper's denial is priced once a decision, stopperDenial.ts). With the frame checks on, a hit is
  * asked again and its answer and work must be the kept ones. An answer is served to several callers, so none may write to
- * it (frozen in the tests, freezeAsked).
+ * it (frozen in the tests, freezeAsked). A hit sends nothing to the lockstep's fire counts (accessPrices.ts runFire) again.
  */
 export function runOnce<T extends object>(state: GameState, question: string, marks: () => string, ask: () => T): T {
   const { anchor } = pricing();
